@@ -269,89 +269,18 @@ export async function buildLivePortalContext(
     const verifiedRole = normalizeKnowledgeRole(user.role) ?? normalizedRole;
 
     if (verifiedRole === "applicant") {
-      const student = await prisma.student.findUnique({
-        where: { userId: user.id },
-        select: {
-          program: { select: { programName: true } },
-          examApplications: {
-            orderBy: { createdAt: "desc" },
-            take: 1,
-            select: {
-              status: true,
-              examDate: true,
-              examTime: true,
-              finalizedAt: true,
-              resultDecision: { select: { decision: true } },
-              score: { select: { status: true } },
-            },
-          },
-          corUploads: {
-            orderBy: { createdAt: "desc" },
-            take: 1,
-            select: { status: true },
-          },
-        },
-      });
-
-      const latestExam = student?.examApplications[0];
-      const latestCor = student?.corUploads[0];
-      const parts: string[] = [];
-      let activeStatusSummary = "Applicant Portal";
-
-      if (!latestExam) {
-        activeStatusSummary = "No Entrance Exam Scheduled Yet";
-        parts.push(
-          "Entrance Examination: Not yet scheduled. Next step is booking an available schedule on the Entrance Exam Schedule page.",
-        );
-      } else {
-        const dateStr = formatDateLabel(latestExam.examDate);
-        const timeStr = formatTimeLabel(latestExam.examTime);
-        const whenStr = [dateStr, timeStr].filter(Boolean).join(" at ");
-
-        if (latestExam.resultDecision?.decision === "PASSED_RECONSIDERED") {
-          activeStatusSummary = "Entrance Exam Passed (Reconsidered)";
-          parts.push("Entrance Examination Outcome: Passed (Reconsidered).");
-        } else if (latestExam.status === "PASSED") {
-          activeStatusSummary = "Entrance Exam Passed";
-          parts.push("Entrance Examination Outcome: Passed.");
-        } else if (latestExam.status === "FAILED") {
-          activeStatusSummary = "Entrance Exam Did Not Meet Threshold";
-          parts.push("Entrance Examination Outcome: Did Not Meet Threshold.");
-        } else if (latestExam.status === "TAKEN" || latestExam.finalizedAt) {
-          activeStatusSummary = "Awaiting Official Exam Result Release";
-          parts.push(
-            "Entrance Examination: Submitted and awaiting essay evaluation or official result release.",
-          );
-        } else if (
-          latestExam.status === "PENDING" ||
-          latestExam.status === "APPROVED"
-        ) {
-          activeStatusSummary = whenStr
-            ? `Entrance Exam Scheduled (${whenStr})`
-            : "Entrance Exam Scheduled";
-          parts.push(
-            `Entrance Examination: Scheduled${whenStr ? ` on ${whenStr}` : ""}.`,
-          );
-        } else {
-          activeStatusSummary = `Entrance Exam (${latestExam.status.toLowerCase()})`;
-          parts.push(
-            `Entrance Examination Status: ${latestExam.status.replace(/_/g, " ")}.`,
-          );
-        }
-      }
-
-      if (latestCor) {
-        parts.push(`COR Upload Status: ${humanizeCorStatus(latestCor.status)}.`);
-      }
+      const applicantPageContext = await buildApplicantPageLiveContext(
+        user.id,
+        pathname,
+        pageTitle,
+      );
 
       return {
         role: "applicant",
         userContext: {
           userName,
-          program: student?.program?.programName,
           pageTitle,
-          activeStatusSummary,
-          liveDetailsSummary: parts.join(" "),
+          ...applicantPageContext,
         },
       };
     }
@@ -429,6 +358,212 @@ interface PageScopedLiveContext {
 function normalizePathname(rawPathname: string): string {
   const clean = (rawPathname ?? "/").trim().split("?")[0]?.split("#")[0] ?? "/";
   return clean.replace(/\/+$/, "") || "/";
+}
+
+function summarizeApplicantExamOutcome(
+  latestExam:
+    | {
+        status: string;
+        examDate: Date | null;
+        examTime: Date | null;
+        finalizedAt: Date | null;
+        resultDecision: { decision: string } | null;
+      }
+    | undefined,
+): { activeStatusSummary: string; detailLine: string; passed: boolean } {
+  if (!latestExam) {
+    return {
+      activeStatusSummary: "No Entrance Exam Scheduled Yet",
+      detailLine:
+        "Entrance Examination: Not yet scheduled. Next step is booking an available schedule on the Entrance Exam Schedule page.",
+      passed: false,
+    };
+  }
+
+  const dateStr = formatDateLabel(latestExam.examDate);
+  const timeStr = formatTimeLabel(latestExam.examTime);
+  const whenStr = [dateStr, timeStr].filter(Boolean).join(" at ");
+
+  if (latestExam.resultDecision?.decision === "PASSED_RECONSIDERED") {
+    return {
+      activeStatusSummary: "Entrance Exam Passed (Reconsidered)",
+      detailLine: "Entrance Examination Outcome: Passed (Reconsidered).",
+      passed: true,
+    };
+  }
+  if (latestExam.status === "PASSED") {
+    return {
+      activeStatusSummary: "Entrance Exam Passed",
+      detailLine: "Entrance Examination Outcome: Passed.",
+      passed: true,
+    };
+  }
+  if (latestExam.status === "FAILED") {
+    return {
+      activeStatusSummary: "Entrance Exam Did Not Meet Threshold",
+      detailLine: "Entrance Examination Outcome: Did Not Meet Threshold.",
+      passed: false,
+    };
+  }
+  if (latestExam.status === "TAKEN" || latestExam.finalizedAt) {
+    return {
+      activeStatusSummary: "Awaiting Official Exam Result Release",
+      detailLine:
+        "Entrance Examination: Submitted and awaiting essay evaluation or official result release (scores remain confidential until officially released).",
+      passed: false,
+    };
+  }
+  if (latestExam.status === "PENDING" || latestExam.status === "APPROVED") {
+    return {
+      activeStatusSummary: whenStr
+        ? `Entrance Exam Scheduled (${whenStr})`
+        : "Entrance Exam Scheduled",
+      detailLine: `Entrance Examination: Scheduled${whenStr ? ` on ${whenStr}` : ""}.`,
+      passed: false,
+    };
+  }
+  return {
+    activeStatusSummary: `Entrance Exam (${latestExam.status.toLowerCase()})`,
+    detailLine: `Entrance Examination Status: ${latestExam.status.replace(/_/g, " ")}.`,
+    passed: false,
+  };
+}
+
+/**
+ * Builds strict current-page-only live data for Applicant portal pages.
+ * Never exposes raw or unreleased exam scores, and returns no live exam
+ * data on /applicant/exam (exam integrity) or non-data pages.
+ */
+async function buildApplicantPageLiveContext(
+  userId: string,
+  rawPathname: string,
+  pageTitle: string,
+): Promise<PageScopedLiveContext> {
+  const pathname = normalizePathname(rawPathname);
+  const scopeHint = `Only live data currently displayed on ${pageTitle} is available here. If the applicant asks about another section of their application, politely direct them to open that page inside their portal (such as Applicant Dashboard, Entrance Exam Schedule, Entrance Exam Results, or COR Upload). Never speculate about unreleased examination scores.`;
+
+  // Non-live / exam-integrity pages (/applicant/exam, /applicant/profile, /applicant/notifications)
+  if (
+    pathname.startsWith("/applicant/exam") ||
+    pathname.startsWith("/applicant/profile") ||
+    pathname.startsWith("/applicant/notifications")
+  ) {
+    return {
+      currentPageScopeHint: `No live exam schedule, result, or COR status is displayed on ${pageTitle}. If the applicant asks about their schedule, released result, or COR upload status, politely direct them to open Applicant Dashboard, Entrance Exam Schedule, Entrance Exam Results, or COR Upload.`,
+    };
+  }
+
+  const student = await prisma.student.findUnique({
+    where: { userId },
+    select: {
+      programId: true,
+      program: { select: { programName: true } },
+      examApplications: {
+        orderBy: { createdAt: "desc" },
+        take: 1,
+        select: {
+          status: true,
+          examDate: true,
+          examTime: true,
+          finalizedAt: true,
+          resultDecision: { select: { decision: true } },
+        },
+      },
+      corUploads: {
+        orderBy: { createdAt: "desc" },
+        take: 1,
+        select: { status: true },
+      },
+    },
+  });
+
+  const programName = student?.program?.programName;
+  const latestExam = student?.examApplications[0];
+  const latestCor = student?.corUploads[0];
+  const examOutcome = summarizeApplicantExamOutcome(latestExam);
+
+  // 1. /applicant/schedule — booking status + available active exam slots for program
+  if (pathname.startsWith("/applicant/schedule")) {
+    const startOfToday = new Date();
+    startOfToday.setUTCHours(0, 0, 0, 0);
+
+    const activeSlots = student?.programId
+      ? await prisma.examSlot.findMany({
+          where: {
+            programId: student.programId,
+            isActive: true,
+            examDate: { gte: startOfToday },
+          },
+          select: { maxSlots: true, slotsTaken: true },
+        })
+      : [];
+
+    const openSlotsCount = activeSlots.filter(
+      (s) => s.maxSlots > s.slotsTaken,
+    ).length;
+    const totalRemainingSeats = activeSlots.reduce(
+      (sum, s) => sum + Math.max(0, s.maxSlots - s.slotsTaken),
+      0,
+    );
+
+    const bookingLine =
+      latestExam &&
+      (latestExam.status === "PENDING" || latestExam.status === "APPROVED")
+        ? examOutcome.detailLine
+        : latestExam
+          ? `Current Exam Application Status: ${examOutcome.activeStatusSummary}.`
+          : "Current Booking: Not yet scheduled.";
+
+    return {
+      program: programName,
+      activeStatusSummary: examOutcome.activeStatusSummary,
+      liveDetailsSummary: `Entrance Exam Schedule: ${bookingLine} Available Upcoming Exam Slots for Your Program: ${openSlotsCount} open slot(s) (${totalRemainingSeats} remaining seat(s)).`,
+      currentPageScopeHint: scopeHint,
+    };
+  }
+
+  // 2. /applicant/results — released outcome ONLY (zero unreleased score leak)
+  if (pathname.startsWith("/applicant/results")) {
+    return {
+      program: programName,
+      activeStatusSummary: examOutcome.activeStatusSummary,
+      liveDetailsSummary: `Entrance Exam Results: ${examOutcome.detailLine}`,
+      currentPageScopeHint: scopeHint,
+    };
+  }
+
+  // 3. /applicant/cor-upload — COR eligibility + latest COR verification status
+  if (pathname.startsWith("/applicant/cor-upload")) {
+    const corLine = latestCor
+      ? `Latest COR Upload Status: ${humanizeCorStatus(latestCor.status)}.`
+      : examOutcome.passed
+        ? "Latest COR Upload Status: Eligible to upload your Certificate of Registration (COR) — not yet uploaded."
+        : "Latest COR Upload Status: Locked until you pass the Entrance Examination and complete enrollment.";
+
+    return {
+      program: programName,
+      activeStatusSummary: latestCor
+        ? humanizeCorStatus(latestCor.status)
+        : examOutcome.passed
+          ? "Eligible for COR Upload"
+          : "COR Upload Not Yet Unlocked",
+      liveDetailsSummary: `COR Upload: ${corLine}`,
+      currentPageScopeHint: scopeHint,
+    };
+  }
+
+  // 4. /applicant/dashboard (or bare /applicant)
+  const parts = [examOutcome.detailLine];
+  if (latestCor) {
+    parts.push(`COR Upload Status: ${humanizeCorStatus(latestCor.status)}.`);
+  }
+
+  return {
+    program: programName,
+    activeStatusSummary: examOutcome.activeStatusSummary,
+    liveDetailsSummary: parts.join(" "),
+    currentPageScopeHint: scopeHint,
+  };
 }
 
 async function fetchStudentCoreRecord(userId: string) {
@@ -1515,7 +1650,9 @@ async function buildAdminPageLiveContext(
     const [admins, panelists, students, applicants, customRoles] =
       await Promise.all([
         prisma.user.count({ where: { role: "ADMIN", isActive: true } }),
-        prisma.user.count({ where: { role: "PANELIST", isActive: true } }),
+        prisma.user.count({
+          where: { role: { in: ["PANELIST", "FACULTY"] }, isActive: true },
+        }),
         prisma.user.count({ where: { role: "STUDENT", isActive: true } }),
         prisma.user.count({ where: { role: "APPLICANT", isActive: true } }),
         prisma.customRole.count(),

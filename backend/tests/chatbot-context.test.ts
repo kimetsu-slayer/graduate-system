@@ -471,3 +471,110 @@ describe("chatbot-context.service — Phase 3 Current-Page-Only Student Context"
     expect(mockGetStudentChecklist).not.toHaveBeenCalled();
   });
 });
+
+describe("chatbot-context.service — Phase 4 Current-Page-Only Applicant Context", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockPrisma.user.findUnique.mockResolvedValue({
+      id: "applicant-1",
+      title: null,
+      firstName: "Carlos",
+      lastName: "Mendoza",
+      suffix: null,
+      role: "APPLICANT",
+      adminAccessLevel: null,
+    });
+  });
+
+  it("exposes available upcoming exam slots and booking status strictly on /applicant/schedule", async () => {
+    mockPrisma.student.findUnique.mockResolvedValueOnce({
+      programId: "prog-mba",
+      program: { programName: "Master in Business Administration (MBA)" },
+      examApplications: [],
+      corUploads: [],
+    });
+    mockPrisma.examSlot.findMany.mockResolvedValueOnce([
+      { maxSlots: 20, slotsTaken: 12 },
+      { maxSlots: 15, slotsTaken: 15 },
+      { maxSlots: 10, slotsTaken: 4 },
+    ]);
+
+    const ctx = await buildLivePortalContext(
+      { userId: "applicant-1", role: "APPLICANT" },
+      "/applicant/schedule",
+    );
+
+    expect(ctx.role).toBe("applicant");
+    expect(ctx.userContext.pageTitle).toBe("Entrance Exam Schedule");
+    expect(ctx.userContext.liveDetailsSummary).toContain(
+      "2 open slot(s) (14 remaining seat(s))",
+    );
+    expect(ctx.userContext.liveDetailsSummary).not.toContain("COR Upload");
+  });
+
+  it("never leaks unreleased exam scores on /applicant/results and isolates /applicant/cor-upload", async () => {
+    mockPrisma.student.findUnique.mockResolvedValueOnce({
+      programId: "prog-mba",
+      program: { programName: "MBA" },
+      examApplications: [
+        {
+          status: "TAKEN",
+          examDate: new Date("2026-11-20T00:00:00.000Z"),
+          examTime: new Date("1970-01-01T09:00:00.000Z"),
+          finalizedAt: new Date("2026-11-20T10:30:00.000Z"),
+          resultDecision: null,
+        },
+      ],
+      corUploads: [{ status: "PENDING" }],
+    });
+
+    const resCtx = await buildLivePortalContext(
+      { userId: "applicant-1", role: "APPLICANT" },
+      "/applicant/results",
+    );
+    expect(resCtx.userContext.pageTitle).toBe("Entrance Exam Results");
+    expect(resCtx.userContext.liveDetailsSummary).toContain(
+      "awaiting essay evaluation or official result release",
+    );
+    expect(resCtx.userContext.liveDetailsSummary).not.toContain("COR Upload");
+
+    mockPrisma.student.findUnique.mockResolvedValueOnce({
+      programId: "prog-mba",
+      program: { programName: "MBA" },
+      examApplications: [
+        {
+          status: "PASSED",
+          examDate: new Date("2026-11-20T00:00:00.000Z"),
+          examTime: new Date("1970-01-01T09:00:00.000Z"),
+          finalizedAt: new Date("2026-11-20T10:30:00.000Z"),
+          resultDecision: null,
+        },
+      ],
+      corUploads: [{ status: "PENDING" }],
+    });
+
+    const corCtx = await buildLivePortalContext(
+      { userId: "applicant-1", role: "APPLICANT" },
+      "/applicant/cor-upload",
+    );
+    expect(corCtx.userContext.pageTitle).toBe("COR Upload");
+    expect(corCtx.userContext.liveDetailsSummary).toContain(
+      "Pending Administrator Verification",
+    );
+  });
+
+  it("returns NO live exam data on /applicant/exam or /applicant/profile", async () => {
+    const examCtx = await buildLivePortalContext(
+      { userId: "applicant-1", role: "APPLICANT" },
+      "/applicant/exam",
+    );
+    expect(examCtx.userContext.liveDetailsSummary).toBeUndefined();
+
+    const profileCtx = await buildLivePortalContext(
+      { userId: "applicant-1", role: "APPLICANT" },
+      "/applicant/profile",
+    );
+    expect(profileCtx.userContext.liveDetailsSummary).toBeUndefined();
+    expect(mockPrisma.student.findUnique).not.toHaveBeenCalled();
+  });
+});
