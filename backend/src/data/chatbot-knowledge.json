@@ -366,8 +366,8 @@
       "Do you offer Ed.D, PhD, DBA, or DPA?",
       "Anong mga Doctoral degree (PhD/EdD/DBA/DPA) ang ino-offer sa EARIST?"
     ],
-    "answerEn": "EARIST Graduate School offers four Professional Track Doctoral Programs (PQF Level 8): 1) Doctor of Education major in Educational Management (Ed.D-EM, Board Res. No. 68, s. 2015), 2) Doctor of Philosophy in Industrial Psychology (PhD-IP, Board Res. No. 29, s. 2006), 3) Doctor of Public Administration (DPA, Board Res. No. 28, s. 2006), and 4) Doctor of Business Administration (DBA, Board Res. No. 28, s. 2006).",
-    "answerTl": "May apat (4) na Doctoral Programs (PQF Level 8, Professional Track) sa EARIST Graduate School: 1) Doctor of Education major in Educational Management (Ed.D-EM), 2) Doctor of Philosophy in Industrial Psychology (PhD-IP), 3) Doctor of Public Administration (DPA), at 4) Doctor of Business Administration (DBA).",
+    "answerEn": "EARIST Graduate School offers four Professional Track Doctoral Programs (PQF Level 8): 1) Doctor of Education major in Educational Management (Ed.D-EM, Board Res. No. 68, s. 2015 — also offered at EARIST Cavite Campus), 2) Doctor of Philosophy in Industrial Psychology (PhD-IP, Board Res. No. 29, s. 2006), 3) Doctor of Public Administration (DPA, Board Res. No. 28, s. 2006), and 4) Doctor of Business Administration (DBA, Board Res. No. 28, s. 2006).\n\nDoctoral Admission Qualifications: Relevant Master's degree with a GWA of 1.75 or better (probationary status requires completing 6 units with a GWA of 1.50 or better); at least 5 years of related professional work experience for Ed.D.-EM, DBA, and DPA; and non-thesis Master's holders must complete Methodology of Research, Seminar in Thesis Writing / Thesis 1, and Thesis Writing / Thesis 2 before admission.",
+    "answerTl": "May apat (4) na Doctoral Programs (PQF Level 8, Professional Track) sa EARIST Graduate School: 1) Doctor of Education major in Educational Management (Ed.D-EM — ino-offer din sa EARIST Cavite Campus), 2) Doctor of Philosophy in Industrial Psychology (PhD-IP), 3) Doctor of Public Administration (DPA), at 4) Doctor of Business Administration (DBA).\n\nDoctoral Qualifications: Relevant Master's degree na may GWA na 1.75 o mas mataas (probationary: 6 units na may GWA na 1.50 o mas mataas); hindi bababa sa 5 taon na related work experience para sa Ed.D.-EM, DBA, at DPA; at para sa non-thesis Master's holders, kailangang kunin muna ang Methodology of Research, Seminar in Thesis Writing / Thesis 1, at Thesis Writing / Thesis 2 bago ang admission.",
     "relatedRoutes": [
       {
         "label": "Graduate Programs",
@@ -410,7 +410,10 @@
       "special needs",
       "special ed",
       "sped units",
-      "education programs"
+      "education programs",
+      "educational management",
+      "hospitality",
+      "hospitality management"
     ],
     "commonInquiries": [
       "What are the majors under MAEd, MAIE, and MAT?",
@@ -419,8 +422,8 @@
       "May SPED o Special Education program ba sa EARIST Graduate School?",
       "Does EARIST offer MAEd Special Education (SPED)?"
     ],
-    "answerEn": "Master's Education & Teaching Programs (PQF Level 7, Academic Track): • Master of Arts in Education (MAEd): majors in Administration & Supervision, Guidance & Counseling, and Special Education (SPED / Special Needs). • Master of Arts in Industrial Education (MAIE): major in Hotel, Restaurant and Management. • Master of Arts in Teaching (MAT): majors in Science, Mathematics, Electronics Technology, and Electrical Technology. Note: If you are inquiring about taking standalone SPED units rather than enrolling in the full MAEd major in Special Education degree, please confirm availability with the Graduate School Office at gs@earist.edu.ph or (02) 8534-8267.",
-    "answerTl": "Mga Master's Programs sa Education at Teaching (PQF Level 7): • MAEd: Administration & Supervision, Guidance & Counseling, at Special Education (SPED / Special Needs) • MAIE: Hotel, Restaurant and Management • MAT: Science, Mathematics, Electronics Technology, at Electrical Technology. Paalala: Nag-o-offer ang EARIST ng full degree na MAEd major in Special Education (SPED); kung standalone SPED units lamang ang hanap, makipag-ugnayan sa Graduate School Office sa gs@earist.edu.ph o (02) 8534-8267 para ma-confirm ang availability.",
+    "answerEn": "Master's Education & Teaching Programs (PQF Level 7, Academic Track): • Master of Arts in Education (MAEd): majors in Administration & Supervision (also offered at EARIST Cavite Campus; referenced under Educational Management in Academic Track Admission), Guidance & Counseling, and Special Education (SPED / Special Needs). • Master of Arts in Industrial Education (MAIE): major in Hotel, Restaurant and Management (HRM). • Master of Arts in Teaching (MAT): majors in Science, Mathematics, Electronics Technology, and Electrical Technology.\n\nMaster's Academic Qualifications: Relevant Bachelor's degree with a GWA of 2.00 or better (probationary admission requires completing 6 units with a GWA of 1.75 or better); 9-unit Bridging Program for unrelated fields; and non-education graduates enrolling in education-oriented programs (such as MAEd or MAT) must earn at least 18 units of Professional Education courses. Note: If you are inquiring about taking standalone SPED units rather than enrolling in the full MAEd major in Special Education degree, please confirm availability with the Graduate School Office at gs@earist.edu.ph or (02) 8534-8267.",
+    "answerTl": "Mga Master's Programs sa Education at Teaching (PQF Level 7, Academic Track): • MAEd: Administration & Supervision (ino-offer din sa EARIST Cavite Campus), Guidance & Counseling, at Special Education (SPED / Special Needs) • MAIE: Hotel, Restaurant and Management (HRM) • MAT: Science, Mathematics, Electronics Technology, at Electrical Technology.\n\nMaster's Qualifications: Relevant Bachelor's degree na may GWA na 2.00 o mas mataas (probationary: 6 units na may GWA na 1.75 o mas mataas); 9-unit Bridging Program kung hindi related ang undergraduate field; at para sa non-education graduates na papasok sa education-oriented programs (tulad ng MAEd o MAT), kailangan ng hindi bababa sa 18 units ng Professional Education courses. Paalala: Nag-o-offer ang EARIST ng full degree na MAEd major in Special Education (SPED); kung standalone SPED units lamang ang hanap, makipag-ugnayan sa Graduate School Office sa gs@earist.edu.ph o (02) 8534-8267 para ma-confirm ang availability.",
     "relatedRoutes": [
       {
         "label": "Graduate Programs",
@@ -457,8 +460,8 @@
       "What non-education Master's programs are offered at EARIST?",
       "May MBA, MPA, Psychology, o MS Math ba sa EARIST Graduate School?"
     ],
-    "answerEn": "Along with Education/Teaching programs, EARIST Graduate School offers four specialized Master's degrees (PQF Level 7, Academic Track): • Master in Business Administration (MBA, Board Res. No. 68, s. 2015) • Master in Public Administration (MPA) • Master of Arts in Industrial Psychology (MAIP, Board Res. No. 29, s. 2006) • Master of Science in Mathematics (MSM, Board Res. No. 30, s. 2000).",
-    "answerTl": "Bukod sa Education programs, nag-o-offer din ang EARIST Graduate School ng: • Master in Business Administration (MBA) • Master in Public Administration (MPA) • Master of Arts in Industrial Psychology (MAIP) • Master of Science in Mathematics (MSM). Bisitahin ang Graduate Programs page para sa buong detalye.",
+    "answerEn": "Along with Education/Teaching programs, EARIST Graduate School offers four specialized Master's degrees (PQF Level 7, Academic Track): • Master in Business Administration (MBA, Board Res. No. 68, s. 2015 — also offered at EARIST Cavite Campus) • Master in Public Administration (MPA) • Master of Arts in Industrial Psychology (MAIP, Board Res. No. 29, s. 2006) • Master of Science in Mathematics (MSM, Board Res. No. 30, s. 2000).\n\nMaster's Academic Qualifications: Relevant Bachelor's degree with a GWA of 2.00 or better (probationary admission requires completing 6 units with a GWA of 1.75 or better), and a 9-unit Bridging Program for applicants with unrelated fields of specialization.",
+    "answerTl": "Bukod sa Education programs, nag-o-offer din ang EARIST Graduate School ng: • Master in Business Administration (MBA — ino-offer din sa EARIST Cavite Campus) • Master in Public Administration (MPA) • Master of Arts in Industrial Psychology (MAIP) • Master of Science in Mathematics (MSM).\n\nMaster's Qualifications: Relevant Bachelor's degree na may GWA na 2.00 o mas mataas (probationary: 6 units na may GWA na 1.75 o mas mataas), at 9-unit Bridging Program para sa may unrelated undergraduate field. Tingnan ang Graduate Programs section para sa buong detalye.",
     "relatedRoutes": [
       {
         "label": "Graduate Programs",
@@ -1266,15 +1269,19 @@
       "third time",
       "disqualify",
       "program chair",
-      "bagsak sa compre"
+      "bagsak sa compre",
+      "written comprehensive examination",
+      "compre requirements",
+      "requirements for compre"
     ],
     "commonInquiries": [
       "What subjects are covered and what is the passing rate for the Written Comprehensive Exam?",
       "What happens if I fail one component or fail the Comprehensive Exam three times?",
-      "Ano ang passing score sa Comprehensive Exam at ilang beses pwedeng mag-retake?"
+      "Ano ang passing score sa Comprehensive Exam at ilang beses pwedeng mag-retake?",
+      "Ano po requirements for compre?"
     ],
-    "answerEn": "Under Sec. 7.15: Written Comprehensive Exams are administered at the end of the semester and intersession terms covering Foundation, Major, and Cognate courses. Passing score is at least 75% of total points. Students who fail any component retake only the failed course(s) once; those failing a whole/component exam the first time get a second chance. Failing the third (3rd) time—whole or component—permanently disqualifies the student from the Graduate School. Checked by the Program Chair; certificates of rating are released by the GS Office.",
-    "answerTl": "Ayon sa Sec. 7.15: Ang Comprehensive Exam ay ibinibigay sa dulo ng semester/intersession (Foundation, Major, at Cognate courses) at 75% ang passing score. Kapag bumagsak sa bahagi o buong exam, may pagkakataon mag-retake; ngunit kapag bumagsak sa ikatlong (3rd) pagkakataon, permanently disqualified na sa Graduate School.",
+    "answerEn": "Under Sec. 7.15: Written Comprehensive Exams are administered at the end of the semester and intersession terms covering Foundation, Major, and Cognate courses. Passing score is at least 75% of total points. Students who fail any component retake only the failed course(s) once; those failing a whole/component exam the first time get a second chance. Failing the third (3rd) time—whole or component—permanently disqualifies the student from the Graduate School. Checked by the Program Chair; certificates of rating are released by the GS Office. Note: No specific documentary checklist or filing forms for the Comprehensive Exam are listed in the Operations Manual—please confirm filing requirements and schedule directly with the Graduate School Office at gs@earist.edu.ph or (02) 8534-8267.",
+    "answerTl": "Ayon sa Sec. 7.15: Ang Written Comprehensive Exam ay ibinibigay sa dulo ng semester at intersession terms at sakop ang Foundation, Major, at Cognate courses. Kailangan ng hindi bababa sa 75% na passing score. Kapag bumagsak sa bahagi o buong exam, may pagkakataon mag-retake; ngunit kapag bumagsak sa ikatlong (3rd) pagkakataon, permanently disqualified na sa Graduate School. Ang exam ay tsine-check ng Program Chair at ang certificate of rating ay inilalabas ng GS Office. Paalala: Walang nakalistang specific documentary checklist para sa pag-file ng Comprehensive Exam sa Operations Manual—makipag-ugnayan sa Graduate School Office sa gs@earist.edu.ph o (02) 8534-8267 para sa eksaktong filing requirements at schedule.",
     "relatedRoutes": [
       {
         "label": "Academic Journey",
@@ -2851,7 +2858,10 @@
       "office",
       "saan ang earist",
       "contact number",
-      "gs@earist.edu.ph"
+      "gs@earist.edu.ph",
+      "facebook page",
+      "official announcements",
+      "academic calendar"
     ],
     "commonInquiries": [
       "How can I contact the EARIST Graduate School Office?",
@@ -2859,8 +2869,8 @@
       "What is the email, phone number, and address of EARIST Graduate School?",
       "Ano ang address, email, at telephone number ng EARIST Graduate School?"
     ],
-    "answerEn": "EARIST Graduate School Office Contact Details:\n- Address: Nagtahan St., Sampaloc, Manila, 1008 Metro Manila (with satellite campus in Gen. Mariano Alvarez, Cavite)\n- Email: gs@earist.edu.ph\n- Telephone: (02) 8534-8267\nFor inquiries, you may also use the Contact section on the Home page or ask me directly here.",
-    "answerTl": "Contact Details ng EARIST Graduate School Office:\n- Address: Nagtahan St., Sampaloc, Manila, 1008 Metro Manila (at satellite campus sa Gen. Mariano Alvarez, Cavite)\n- Email: gs@earist.edu.ph\n- Telephone: (02) 8534-8267\nPara sa karagdagang katanungan, maaari mo ring gamitin ang Contact section sa Home page o magtanong nang direkta dito.",
+    "answerEn": "EARIST Graduate School Office Contact Details:\n- Address: Nagtahan St., Sampaloc, Manila, 1008 Metro Manila (with satellite campus in Gen. Mariano Alvarez, Cavite)\n- Email: gs@earist.edu.ph\n- Telephone: (02) 8534-8267\n- Official Updates: Check the official EARIST Graduate School Facebook Page for academic calendar updates, admission and enrollment opening dates, deadlines, and class or exam suspension advisories.\nFor inquiries, you may also use the Contact section on the Home page or ask me directly here.",
+    "answerTl": "Contact Details ng EARIST Graduate School Office:\n- Address: Nagtahan St., Sampaloc, Manila, 1008 Metro Manila (at satellite campus sa Gen. Mariano Alvarez, Cavite)\n- Email: gs@earist.edu.ph\n- Telephone: (02) 8534-8267\n- Official Updates: Tingnan ang opisyal na EARIST Graduate School Facebook Page para sa academic calendar, petsa ng admission at enrollment, deadlines, at mga anunsyo tungkol sa class o exam suspensions.\nPara sa karagdagang katanungan, maaari mo ring gamitin ang Contact section sa Home page o magtanong nang direkta dito.",
     "relatedRoutes": [
       {
         "label": "Contact Section",

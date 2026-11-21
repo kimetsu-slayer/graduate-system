@@ -216,7 +216,8 @@ router.post(
             reply: deepSeekReply,
             language: retrieval.language,
             mode: "deepseek-rag",
-            isOutOfScope: false,
+            isOutOfScope:
+              retrieval.policyCategory === "OUT_OF_SCOPE_UNDERGRAD",
           });
           return;
         }

@@ -43,9 +43,19 @@ export interface RetrievalHit {
   inquiryScore: number;
 }
 
+export type InquiryPolicyCategory =
+  | "IN_SCOPE_POLICY"
+  | "HYBRID_PARTIAL"
+  | "TIME_SENSITIVE_LIVE"
+  | "OPERATIONAL_TRANSACTIONAL"
+  | "OUT_OF_SCOPE_UNDERGRAD"
+  | "VAGUE_CONVERSATIONAL";
+
 export interface RetrievalResult {
   query: string;
+  normalizedQuery?: string;
   language: QueryLanguage;
+  policyCategory: InquiryPolicyCategory;
   isGreeting: boolean;
   isConversational: boolean;
   isIdentityQuery: boolean;
@@ -67,6 +77,7 @@ export const RAG_CONFIDENCE_THRESHOLD = 0.16;
 
 export const CANONICAL_GS_EMAIL = "gs@earist.edu.ph";
 export const CANONICAL_GS_PHONE = "(02) 8534-8267";
+export const CANONICAL_GS_FB_PAGE = "EARIST Graduate School Facebook Page";
 
 const TAGALOG_MARKERS = new Set([
   "ako",
@@ -797,10 +808,64 @@ const SYNONYM_EXPANSIONS: Array<{ pattern: RegExp; tokens: string[] }> = [
 ];
 
 /**
+ * Pre-Retrieval Query Normalizer / Acronym Expansion Map.
+ * Applied with case-insensitive word-boundary matching BEFORE retrieval so student shorthand
+ * and Taglish acronyms match official Operations Manual terminology without corrupting
+ * partial words (e.g., "mat" inside "mathematics", "inc" inside "include", "tor" inside "doctoral").
+ * Keep the original user query unmodified for LLM generation.
+ */
+export const QUERY_ACRONYM_NORMALIZATION_MAP: Readonly<Record<string, string>> = {
+  "prof ed": "Professional Education 18 units",
+  profed: "Professional Education 18 units",
+  sped: "Special Education (SPED) Special Needs",
+  tf: "tuition fee",
+  compre: "written comprehensive examination",
+  tor: "Transcript of Records",
+  f2f: "face-to-face learning modality",
+  mrr: "Maximum Residence Rule length of study",
+  loa: "Leave of Absence",
+  inc: "Incomplete grade INC",
+  egat: "EARIST Graduate Admission Test entrance exam",
+  maed: "Master of Arts in Education (MAEd)",
+  maie: "Master of Arts in Industrial Education (MAIE)",
+  maip: "Master of Arts in Industrial Psychology (MAIP)",
+  mat: "Master of Arts in Teaching (MAT)",
+  mba: "Master in Business Administration (MBA)",
+  mpa: "Master in Public Administration (MPA)",
+  msm: "Master of Science in Mathematics (MSM)",
+  edd: "Doctor of Education in Educational Management (Ed.D-EM)",
+  phd: "Doctor of Philosophy in Industrial Psychology (PhD-IP)",
+  dba: "Doctor of Business Administration (DBA)",
+  dpa: "Doctor of Public Administration (DPA)",
+};
+
+const ACRONYM_NORMALIZER_REGEX = new RegExp(
+  `\\b(${Object.keys(QUERY_ACRONYM_NORMALIZATION_MAP)
+    .sort((a, b) => b.length - a.length)
+    .map((key) => key.replace(/[.*+?^${}()|[\]\\]/g, "\\$&").replace(/\s+/g, "\\s+"))
+    .join("|")})\\b`,
+  "gi",
+);
+
+/**
+ * Expands EARIST Graduate School acronyms and Filipino student shorthand for retrieval only.
+ */
+export function normalizeQueryForRetrieval(query: string): string {
+  const preNormalized = query
+    .replace(/\bed\.d\.?(?=\b|[-/\s])/gi, "edd")
+    .replace(/\bph\.d\.?(?=\b|[-/\s])/gi, "phd");
+
+  return preNormalized.replace(ACRONYM_NORMALIZER_REGEX, (match) => {
+    const key = match.toLowerCase().replace(/\s+/g, " ");
+    return QUERY_ACRONYM_NORMALIZATION_MAP[key] ?? match;
+  });
+}
+
+/**
  * Off-topic guard patterns for queries clearly outside the EARIST GS domain.
  */
 const EXPLICIT_OUT_OF_SCOPE_PATTERNS: RegExp[] = [
-  /\b(weather|forecast|typhoon|bagyo|temperature|rain)\b/i,
+  /\b(weather|forecast|temperature)\b/i,
   /\b(nba|pba|basketball|football|soccer|boxing|olympics|esports|valorant|mlbb)\b/i,
   /\b(recipe|cook|ulams?|adobo|sinigang|baking|restaurant|menu)\b/i,
   /\b(bitcoin|crypto|ethereum|stock market|forex|trading)\b/i,
@@ -810,6 +875,104 @@ const EXPLICIT_OUT_OF_SCOPE_PATTERNS: RegExp[] = [
   /\b(python script|bubble sort|react native|flutter|laravel|php tutorial)\b/i,
   /\b(capital of|tallest mountain|distance to the moon|solar system)\b/i,
 ];
+
+const WEATHER_WITHOUT_SCHOOL_CONTEXT_PATTERN = /\b(typhoon|bagyo|rain)\b/i;
+const SCHOOL_SUSPENSION_CONTEXT_PATTERN =
+  /\b(class(?:es)?|klase|exam(?:ination)?|enrollment|enrol(?:l)?|pasok|suspend(?:ed|sion)?|postpone(?:d)?|cancel(?:led|ed)?|office|school)\b/i;
+
+const UNDERGRAD_STRONG_PATTERN =
+  /\b(freshm[ae]n|fresh\s+man|1st\s+year\s+college|first\s+year\s+college|incoming\s+(?:1st\s+year|first\s+year|college|freshm[ae]n)|senior\s+high|shs|grade\s*12|g12|form\s*138|sf9|good\s+moral|tech[\s-]?voc|techvocv?|undergrad(?:uate)?\s+(?:admission|course|program|degree|student|enrol(?:l)?ment)|admission\s+for\s+college|college\s+(?:admission|entrance|freshm[ae]n|criminolog\w*|course|degree|enrol(?:l)?ment)|hindi\s+(?:po\s+)?napipindot\s+ang\s+techvoc|why\s+po\s+graduate\s+lng)\b/i;
+
+const UNDERGRAD_COURSE_PATTERN =
+  /\b(bsit|bscs|bsis|bsn|bsba|bsed|beed|bsce|bsee|bsme|bsarch|bscrim|bsa|bshm|bstm|architecture|criminology|criminologist|nursing|engineering\s+course)\b/i;
+
+const GRADUATE_SCHOOL_CONTEXT_PATTERN =
+  /\b(master(?:'?s|al)?|doctoral|doctorate|graduate\s+school|grad\s+school|graduate\s+stud(?:y|ies)|maed|maie|maip|mat|mba|mpa|msm|edd|ed\.d|phd|ph\.d|dba|dpa|egat|bridging|prof\s*ed|profed|undergraduate\s+student\s+handbook|discipline|thesis|dissertation|compre(?:hensive)?|sped)\b/i;
+
+const UNDERGRAD_EXPLICIT_COMPLAINT_PATTERN =
+  /\b(freshm[ae]n|fresh\s+man|1st\s+year\s+college|first\s+year\s+college|senior\s+high|shs|grade\s*12|g12|form\s*138|sf9|tech[\s-]?voc|techvocv?|undergraduate\s+admission|why\s+po\s+graduate\s+lng)\b/i;
+
+const TIME_SENSITIVE_LIVE_PATTERN =
+  /\b(accepting\s+(?:new\s+|more\s+)?(?:students?|enrollees?|applicants?)|still\s+(?:open|accepting)|open\s+(?:na|pa)\s+(?:po\s+)?ba|open\s+ba\s+(?:po\s+)?(?:ang|for)|pwede\s+pa\s+(?:po\s+)?ba\s+mag[\s-]?(?:exam|apply|enroll|enrol)|tapos\s+na\s+(?:po\s+)?ba\s+ang\s+(?:admission|application|enrollment)|hanggang\s+kailan|until\s+when|deadline\s+(?:for|of|ng)\s+(?:admission|application|enrollment|submission|filing)|kailan\s+(?:po\s+)?(?:ang\s+|kaya\s+|mag-?o?open|mag-?start|simula|umpisa|pwede|maaaring|po\s+mag)?(?:next\s+|susunod\s+na\s+)?.*(?:admission|enroll|enrol|application|exam|egat|klase|class|pasukan|sem(?:ester)?|opening)|when\s+(?:is|will|does)\s+(?:the\s+)?(?:s\.?y\.?\s*\d|next\s+|upcoming\s+|1st\s+sem|2nd\s+sem|summer|admission|enrollment|application|class(?:es)?|exam)|simula\s+ng\s+klase|start\s+of\s+class(?:es)?|academic\s+calendar|any\s+updates?\s+(?:on|regarding)\s+(?:1st|2nd|summer|your|the)?\s*(?:sem(?:ester)?\s*)?(?:admission|enrollment)|(?:class(?:es)?|klase|exam(?:ination)?|enrollment|pasok|office).*(?:suspend(?:ed|sion)?|postpone(?:d)?|cancel(?:led|ed)?|tuloy|available\s+tomorrow)|(?:suspend(?:ed|sion)?|postpone(?:d)?|cancel(?:led|ed)?).*(?:class(?:es)?|klase|exam(?:ination)?|enrollment|pasok|office))\b/i;
+
+const OPERATIONAL_TRANSACTIONAL_PATTERN =
+  /\b(pinnacle\b.*\b(?:down|error|bug|hindi\s+(?:po\s+)?(?:gumagana|ma-?open|maka-?login|maka-?pasok|nag-?loload)|nagloloko|not\s+working|can'?t\s+(?:log\s*in|open|access)|cannot\s+(?:log\s*in|open|access)|no\s+response|problem|issue)|(?:down|error|hindi\s+(?:po\s+)?gumagana|nagloloko)\b.*\bpinnacle|google\s+classroom|class\s+code|gclass|walk[\s-]?in|by\s+appointment|office\s+hours|open\s+(?:po\s+)?ba\s+(?:ang\s+)?(?:gs\s+)?office|saturday\s+(?:office|open)|to[\s-]?follow|pwede\s+(?:po\s+bang?\s+)?follow[\s-]?up|resched(?:ule)?|magpa[\s-]?id|school\s+id|student\s+id|authenticated\s+copy|request\s+(?:ng\s+|for\s+)?(?:a\s+)?(?:tor|coe|certificate|certification|documents?|transcript)|makahingi\s+(?:po\s+)?(?:sainyo\s+)?ng\s+certific|dissolved\s+subject|evaluate\s+(?:ng\s+)?subject)\b/i;
+
+const HYBRID_FEE_OR_GAP_SIGNAL_PATTERN =
+  /\b(magkano|how\s+much|tuition\s+fee|tuition|\btf\b|per\s+unit|exact\s+(?:fee|rate|amount)|standalone\s+\w+\s+units?|units?\s+(?:lang|lamang|only)|sped\s+units?)\b/i;
+
+const SUBSTANTIVE_HANDBOOK_TOPIC_PATTERN =
+  /\b(requirements?|rikwayrments|requirments|programs?|offerings?|courses?|kurso|maed|maie|maip|mat|mba|mpa|msm|edd|ed\.d|phd|ph\.d|dba|dpa|sped|special\s+ed(?:ucation)?|hospitality|hrm|guidance|psychology|master(?:'?s|al)?\s+(?:degree|program)|doctor(?:al|ate)\s+(?:degree|program)|qualifications?|eligible|eligibility|gwa|bridging|prof\s*ed|profed|compre(?:hensive)?|thesis|dissertation|defense|title\s+proposal|grading|mrr|loa|transfer|shifting|modality|modalities|f2f|online\s+class|tuition|tf|fees?|permit\s+to\s+study|honorable\s+dismissal|transcript|tor|plagiarism|strike|journal|publication)\b/i;
+
+const PERSONAL_PORTAL_STATUS_QUERY_PATTERN =
+  /\b(my\s+(?:current|thesis|dissertation|defense|adviser|stage|step|progress|status|exam|cor|pending|schedule)|status\s+ko|stage\s+ko|step\s+ko|adviser\s+ko|title\s+ko|schedule\s+ko|nasaa?n\s+na\s+ako|anong\s+stage\s+ko|this\s+page|ditong\s+page)\b/i;
+
+const VAGUE_INQUIRY_ONLY_PATTERN =
+  /^(?:(?:good\s*(?:morning|afternoon|evening|day)|magandang\s*(?:umaga|hapon|gabi|araw)|hi+|hello+)[,!.\s]+)?(?:for\s+admission|admission\s+inquiry|pa-?inquire|inquire\s+(?:lang\s+)?(?:po\s+)?(?:sana)?|mag-?inquire|magtatanong|may\s+(?:tanong|itatanong))(?:\s+(?:po|lang|sana|ako))?[!.,?\s]*$/i;
+
+export function isUndergradOutOfScopeQuery(query: string): boolean {
+  const trimmed = query.trim();
+  if (!trimmed) return false;
+
+  if (UNDERGRAD_EXPLICIT_COMPLAINT_PATTERN.test(trimmed)) {
+    return true;
+  }
+
+  const hasUndergradSignal =
+    UNDERGRAD_STRONG_PATTERN.test(trimmed) ||
+    UNDERGRAD_COURSE_PATTERN.test(trimmed);
+  if (!hasUndergradSignal) {
+    return false;
+  }
+
+  // Allow graduate applicants asking about their bachelor's degree background (e.g., "BSIT graduate applying for MAEd")
+  if (GRADUATE_SCHOOL_CONTEXT_PATTERN.test(trimmed)) {
+    return false;
+  }
+
+  return true;
+}
+
+export function isTimeSensitiveLiveQuery(
+  query: string,
+  activeRole?: string,
+): boolean {
+  const trimmed = query.trim();
+  if (!trimmed) return false;
+
+  const roleKey = normalizeKnowledgeRole(activeRole) ?? "public";
+  const isPortalUser = roleKey !== "public";
+  if (isPortalUser && PERSONAL_PORTAL_STATUS_QUERY_PATTERN.test(trimmed)) {
+    return false;
+  }
+
+  return TIME_SENSITIVE_LIVE_PATTERN.test(trimmed);
+}
+
+export function isOperationalTransactionalQuery(
+  query: string,
+  activeRole?: string,
+): boolean {
+  const trimmed = query.trim();
+  if (!trimmed) return false;
+
+  const roleKey = normalizeKnowledgeRole(activeRole) ?? "public";
+  if (OPERATIONAL_TRANSACTIONAL_PATTERN.test(trimmed)) {
+    return true;
+  }
+
+  // Unauthenticated public user asking about personal grades or application status
+  if (
+    roleKey === "public" &&
+    /\b(my\s+(?:grades?|tor|application\s+status|enrollment\s+status|account)|grades?\s+ko|status\s+ng\s+application\s+ko)\b/i.test(
+      trimmed,
+    )
+  ) {
+    return true;
+  }
+
+  return false;
+}
 
 const GREETING_PATTERN =
   /^(hi+|hello+|hey+|good\s*(morning|afternoon|evening)|magandang\s*(umaga|hapon|gabi)|kamusta|kumusta|help|tulong|patulong|start|menu)([!.,?\s]*)$/i;
@@ -1069,13 +1232,13 @@ function detectConversationalIntent(
       : "Got it! Feel free to ask anytime if you need more help.";
   }
 
-  // 4. Question Openers ("May tanong ako", "May tanong ako sa thesis disertation", "I have a question")
+  // 4. Question Openers ("May tanong po ako", "May tanong ako sa thesis disertation", "I have a question")
   if (QUESTION_OPENER_PREFIX.test(plain) && !/[?.!]\s*\S/.test(trimmed)) {
     const rest = plain.replace(QUESTION_OPENER_PREFIX, "").trim();
     if (!rest) {
       return isTl
-        ? `Sige${firstName ? `, ${firstName}` : ""}! Ano ang gusto mong itanong?`
-        : `Sure${firstName ? `, ${firstName}` : ""}! What would you like to ask?`;
+        ? `Magandang araw${firstName ? `, ${firstName}` : ""}! Ano pong tanong? Pwede sa graduate programs, admission, comprehensive exam, o thesis.`
+        : `Good day${firstName ? `, ${firstName}` : ""}! How may I help? Ask about graduate programs, admission, comprehensive exam, or thesis.`;
     }
 
     if (!INTERROGATIVE_IN_REST.test(rest)) {
@@ -1090,6 +1253,13 @@ function detectConversationalIntent(
           : `Sure${firstName ? `, ${firstName}` : ""}! What is your question about ${topic}?`;
       }
     }
+  }
+
+  // 5. Vague incomplete inquiries ("For admission po sana", "Pa-inquire po")
+  if (VAGUE_INQUIRY_ONLY_PATTERN.test(plain)) {
+    return isTl
+      ? `Magandang araw${firstName ? `, ${firstName}` : ""}! Paano kita matutulungan? Pwede sa graduate programs, admission, comprehensive exam, o thesis.`
+      : `Good day${firstName ? `, ${firstName}` : ""}! How may I help? Ask about graduate programs, admission, comprehensive exam, or thesis.`;
   }
 
   return null;
@@ -1234,6 +1404,7 @@ export function retrieveKnowledgeChunks(
     return {
       query: trimmed,
       language,
+      policyCategory: "VAGUE_CONVERSATIONAL",
       isGreeting: true,
       isConversational: false,
       isIdentityQuery: false,
@@ -1249,6 +1420,7 @@ export function retrieveKnowledgeChunks(
     return {
       query: trimmed,
       language,
+      policyCategory: "IN_SCOPE_POLICY",
       isGreeting: false,
       isConversational: false,
       isIdentityQuery: true,
@@ -1264,6 +1436,7 @@ export function retrieveKnowledgeChunks(
     return {
       query: trimmed,
       language,
+      policyCategory: "IN_SCOPE_POLICY",
       isGreeting: false,
       isConversational: false,
       isIdentityQuery: false,
@@ -1284,6 +1457,7 @@ export function retrieveKnowledgeChunks(
     return {
       query: trimmed,
       language,
+      policyCategory: "VAGUE_CONVERSATIONAL",
       isGreeting: false,
       isConversational: true,
       isIdentityQuery: false,
@@ -1296,15 +1470,37 @@ export function retrieveKnowledgeChunks(
     };
   }
 
-  // Hard off-topic check unless the user explicitly mentions EARIST or Graduate School
+  // Undergraduate / Senior High / Freshman redirect (handled distinctly from generic off-topic)
+  if (isUndergradOutOfScopeQuery(trimmed)) {
+    return {
+      query: trimmed,
+      language,
+      policyCategory: "OUT_OF_SCOPE_UNDERGRAD",
+      isGreeting: false,
+      isConversational: false,
+      isIdentityQuery: false,
+      isRoleRestricted: false,
+      isOutOfScope: true,
+      isExplicitOutOfScope: false,
+      topScore: 0,
+      hits: [],
+    };
+  }
+
+  // Hard off-topic check unless the user explicitly mentions EARIST/Graduate School or class/exam suspension
   const mentionsEarist = /\b(earist|graduate school|gs-?is)\b/i.test(trimmed);
+  const isPureWeatherOffTopic =
+    WEATHER_WITHOUT_SCHOOL_CONTEXT_PATTERN.test(trimmed) &&
+    !SCHOOL_SUSPENSION_CONTEXT_PATTERN.test(trimmed);
   if (
     !mentionsEarist &&
-    EXPLICIT_OUT_OF_SCOPE_PATTERNS.some((pat) => pat.test(trimmed))
+    (isPureWeatherOffTopic ||
+      EXPLICIT_OUT_OF_SCOPE_PATTERNS.some((pat) => pat.test(trimmed)))
   ) {
     return {
       query: trimmed,
       language,
+      policyCategory: "IN_SCOPE_POLICY",
       isGreeting: false,
       isConversational: false,
       isIdentityQuery: false,
@@ -1316,13 +1512,17 @@ export function retrieveKnowledgeChunks(
     };
   }
 
-  const rawContentTokens = tokenize(trimmed, false);
-  const expandedTokens = tokenize(trimmed, true);
+  // Pre-retrieval acronym & shorthand normalization (keep original trimmed query for LLM generation)
+  const retrievalQuery = normalizeQueryForRetrieval(trimmed);
+  const rawContentTokens = tokenize(retrievalQuery, false);
+  const expandedTokens = tokenize(retrievalQuery, true);
 
   if (expandedTokens.length === 0) {
     return {
       query: trimmed,
+      normalizedQuery: retrievalQuery,
       language,
+      policyCategory: "VAGUE_CONVERSATIONAL",
       isGreeting: false,
       isConversational: false,
       isIdentityQuery: false,
@@ -1349,7 +1549,7 @@ export function retrieveKnowledgeChunks(
   }
   const qNorm = Math.sqrt(qSqSum) || 1;
 
-  const normalizedQuery = normalizeText(trimmed);
+  const normalizedQuery = normalizeText(retrievalQuery);
   const roleKey = normalizeKnowledgeRole(activeRole) ?? "public";
 
   // Hard RBAC filter: a role can ONLY retrieve chunks explicitly authorized for that role
@@ -1423,11 +1623,91 @@ export function retrieveKnowledgeChunks(
   scored.sort((a, b) => b.score - a.score);
   const topHits = scored.slice(0, topK);
   const topScore = topHits[0]?.score ?? 0;
+  const matchedHits =
+    topScore >= RAG_CONFIDENCE_THRESHOLD
+      ? topHits.filter((h) => h.score >= 0.11)
+      : [];
+
+  const isTimeSensitive = isTimeSensitiveLiveQuery(trimmed, activeRole);
+  const isOperational = isOperationalTransactionalQuery(trimmed, activeRole);
+  const hasFeeOrGap = HYBRID_FEE_OR_GAP_SIGNAL_PATTERN.test(trimmed);
+  const hasHandbookTopic = SUBSTANTIVE_HANDBOOK_TOPIC_PATTERN.test(trimmed);
+
+  if ((isTimeSensitive || isOperational) && hasHandbookTopic && matchedHits.length > 0) {
+    return {
+      query: trimmed,
+      normalizedQuery: retrievalQuery,
+      language,
+      policyCategory: "HYBRID_PARTIAL",
+      isGreeting: false,
+      isConversational: false,
+      isIdentityQuery: false,
+      isRoleRestricted: false,
+      isOutOfScope: false,
+      isExplicitOutOfScope: false,
+      topScore,
+      hits: matchedHits,
+    };
+  }
+
+  if (isTimeSensitive) {
+    return {
+      query: trimmed,
+      normalizedQuery: retrievalQuery,
+      language,
+      policyCategory: "TIME_SENSITIVE_LIVE",
+      isGreeting: false,
+      isConversational: false,
+      isIdentityQuery: false,
+      isRoleRestricted: false,
+      isOutOfScope: false,
+      isExplicitOutOfScope: false,
+      topScore,
+      hits: [],
+    };
+  }
+
+  if (isOperational) {
+    return {
+      query: trimmed,
+      normalizedQuery: retrievalQuery,
+      language,
+      policyCategory: "OPERATIONAL_TRANSACTIONAL",
+      isGreeting: false,
+      isConversational: false,
+      isIdentityQuery: false,
+      isRoleRestricted: false,
+      isOutOfScope: false,
+      isExplicitOutOfScope: false,
+      topScore,
+      hits: [],
+    };
+  }
+
+  if (matchedHits.length > 0 && hasFeeOrGap) {
+    return {
+      query: trimmed,
+      normalizedQuery: retrievalQuery,
+      language,
+      policyCategory: "HYBRID_PARTIAL",
+      isGreeting: false,
+      isConversational: false,
+      isIdentityQuery: false,
+      isRoleRestricted: false,
+      isOutOfScope: false,
+      isExplicitOutOfScope: false,
+      topScore,
+      hits: matchedHits,
+    };
+  }
+
   const isOutOfScope = topScore < RAG_CONFIDENCE_THRESHOLD;
 
   return {
     query: trimmed,
+    normalizedQuery: retrievalQuery,
     language,
+    policyCategory: "IN_SCOPE_POLICY",
     isGreeting: false,
     isConversational: false,
     isIdentityQuery: false,
@@ -1435,7 +1715,7 @@ export function retrieveKnowledgeChunks(
     isOutOfScope,
     isExplicitOutOfScope: false,
     topScore,
-    hits: isOutOfScope ? [] : topHits.filter((h) => h.score >= 0.11),
+    hits: matchedHits,
   };
 }
 
@@ -1565,6 +1845,29 @@ export function getRoleRestrictedReply(
     : `I can only share portal navigation and workflow guidance for your current ${label} access level. Internal pages and tools for other portals are restricted to authorized accounts.`;
 }
 
+export function getUndergradRedirectReply(language: QueryLanguage): string {
+  if (language === "tl" || language === "taglish") {
+    return "Paumanhin po, pero ang assistant na ito ay para lamang sa EARIST Graduate School (Master's at Doctoral programs). Para sa mga tanong tungkol sa undergraduate, freshman, Senior High School, o college admission requirements, makipag-ugnayan po sa EARIST Undergraduate Admissions Office o sa Registrar.";
+  }
+  return "I apologize, but this assistant is exclusively for the EARIST Graduate School (Master's and Doctoral programs). For college, freshman, Senior High School, or undergraduate admission inquiries, please coordinate directly with the EARIST Undergraduate Admissions Office or the Registrar.";
+}
+
+export function getTimeSensitiveLiveReply(language: QueryLanguage): string {
+  if (language === "tl" || language === "taglish") {
+    return `Ang eksaktong petsa ng admission, enrollment, deadlines, at mga anunsyo tungkol sa klase o exam ay nakadepende sa opisyal na academic calendar at live advisories, kaya hindi ko po makukumpirma kung bukas o tuloy ito sa ngayon. Mangyaring tingnan ang opisyal na ${CANONICAL_GS_FB_PAGE} o makipag-ugnayan sa Graduate School Office sa ${CANONICAL_GS_EMAIL} o ${CANONICAL_GS_PHONE}. Kapag kumpirmadong bukas na ang application period, maaari kayong magsimula sa https://ap.earist.edu.ph/.`;
+  }
+  return `Admission opening dates, enrollment schedules, deadlines, and class or exam advisories depend on the official academic calendar, so I cannot confirm live open or closed status here. Please check the official ${CANONICAL_GS_FB_PAGE} or contact the Graduate School Office at ${CANONICAL_GS_EMAIL} or ${CANONICAL_GS_PHONE}. Once you confirm applications are open, you may begin your initial admission application at https://ap.earist.edu.ph/.`;
+}
+
+export function getOperationalTransactionalReply(
+  language: QueryLanguage,
+): string {
+  if (language === "tl" || language === "taglish") {
+    return `Nauunawaan ko po na may kaugnayan ang concern ninyo sa EARIST Graduate School, ngunit wala po akong access sa mga personal student records, external Pinnacle accounts, Google Classroom codes, o live office operations (tulad ng walk-in, rescheduling, o document waivers). Mangyaring makipag-ugnayan nang direkta sa Graduate School Office sa ${CANONICAL_GS_EMAIL} o ${CANONICAL_GS_PHONE} — o sa Financial Management Services (FMS) para sa mga concern tungkol sa tuition at bayarin.`;
+  }
+  return `I understand your concern relates to EARIST Graduate School, but I do not have access to personal student records, external Pinnacle accounts, Google Classroom codes, or live office operations (such as walk-in hours, rescheduling, or document waivers). Please contact the Graduate School Office directly at ${CANONICAL_GS_EMAIL} or ${CANONICAL_GS_PHONE}, or Financial Management Services (FMS) for tuition and payment concerns.`;
+}
+
 export function getOutOfScopeFallbackReply(language: QueryLanguage): string {
   if (language === "tl" || language === "taglish") {
     return `Paumanhin, pero labas sa impormasyon ng EARIST Graduate School at ng portal na ito ang iyong tanong.\n\nMaaari kang magtanong tungkol sa admissions, programs, academic policies, thesis process, o kung paano gamitin ang portal. Para sa iba pang concerns, makipag-ugnayan sa ${CANONICAL_GS_EMAIL} o ${CANONICAL_GS_PHONE}.`;
@@ -1614,6 +1917,30 @@ export function buildGroundedResponseFallback(
       reply: getRoleRestrictedReply(retrieval.language, activeRole),
       citations: [],
       relatedRoutes: [],
+    };
+  }
+
+  if (retrieval.policyCategory === "OUT_OF_SCOPE_UNDERGRAD") {
+    return {
+      reply: getUndergradRedirectReply(retrieval.language),
+      citations: [],
+      relatedRoutes: [],
+    };
+  }
+
+  if (retrieval.policyCategory === "TIME_SENSITIVE_LIVE") {
+    return {
+      reply: getTimeSensitiveLiveReply(retrieval.language),
+      citations: [],
+      relatedRoutes: [{ label: "Contact Section", href: "/#contact" }],
+    };
+  }
+
+  if (retrieval.policyCategory === "OPERATIONAL_TRANSACTIONAL") {
+    return {
+      reply: getOperationalTransactionalReply(retrieval.language),
+      citations: [],
+      relatedRoutes: [{ label: "Contact Section", href: "/#contact" }],
     };
   }
 

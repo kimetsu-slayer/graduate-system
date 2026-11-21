@@ -3,10 +3,12 @@ import { resolvePageTitle } from "../src/services/chatbot-context.service";
 import {
   buildGroundedResponseFallback,
   CANONICAL_GS_EMAIL,
+  CANONICAL_GS_FB_PAGE,
   CANONICAL_GS_PHONE,
   cleanAssistantReply,
   detectQueryLanguage,
   getKnowledgeBaseStats,
+  normalizeQueryForRetrieval,
   retrieveKnowledgeChunks,
 } from "../src/services/chatbot-rag.service";
 
@@ -234,9 +236,133 @@ describe("chatbot-rag.service", () => {
       6,
     );
     expect(res.isOutOfScope).toBe(false);
+    expect(res.policyCategory).toBe("HYBRID_PARTIAL");
     const hitIds = res.hits.map((h) => h.chunk.id);
     expect(hitIds).toContain("programs-masters-education-teaching");
     expect(hitIds).toContain("policies-school-fees-discipline");
     expect(hitIds).toContain("admission-general-requirements");
+  });
+
+  it("expands all 22 acronyms via word-boundary pre-retrieval normalizer without corrupting partial words", () => {
+    const safeText = normalizeQueryForRetrieval(
+      "Does mathematics include doctoral director incoming requirements?",
+    );
+    expect(safeText).toBe(
+      "Does mathematics include doctoral director incoming requirements?",
+    );
+
+    const expanded = normalizeQueryForRetrieval(
+      "May SPED, MAT, INC, TOR, TF, compre, f2f, mrr, loa, prof ed, at Ed.D. ba?",
+    );
+    expect(expanded).toContain("Special Education (SPED) Special Needs");
+    expect(expanded).toContain("Master of Arts in Teaching (MAT)");
+    expect(expanded).toContain("Incomplete grade INC");
+    expect(expanded).toContain("Transcript of Records");
+    expect(expanded).toContain("tuition fee");
+    expect(expanded).toContain("written comprehensive examination");
+    expect(expanded).toContain("face-to-face learning modality");
+    expect(expanded).toContain("Maximum Residence Rule length of study");
+    expect(expanded).toContain("Leave of Absence");
+    expect(expanded).toContain("Professional Education 18 units");
+    expect(expanded).toContain(
+      "Doctor of Education in Educational Management (Ed.D-EM)",
+    );
+  });
+
+  it("classifies TIME_SENSITIVE_LIVE inquiries without saying Yes/No and routes typhoon class suspensions properly", () => {
+    const probes = [
+      "Are you accepting new students?",
+      "Are you still open for admission?",
+      "Kailan po mag-oopen ang admission for 2nd sem?",
+      "Suspended ba ang klase dahil sa bagyo?",
+    ];
+
+    for (const query of probes) {
+      const res = retrieveKnowledgeChunks(query, "public", 6);
+      expect(res.policyCategory, `Wrong category for: ${query}`).toBe(
+        "TIME_SENSITIVE_LIVE",
+      );
+      expect(res.isExplicitOutOfScope).toBe(false);
+      expect(res.hits).toHaveLength(0);
+
+      const fallback = buildGroundedResponseFallback(res, "public");
+      expect(fallback.reply).toContain(CANONICAL_GS_FB_PAGE);
+      expect(fallback.reply).toContain(CANONICAL_GS_EMAIL);
+      expect(fallback.reply).not.toMatch(/^yes\b/i);
+    }
+  });
+
+  it("classifies OPERATIONAL_TRANSACTIONAL inquiries without generic out-of-scope rejection", () => {
+    const probes = [
+      "Hindi po kasi gumagana yung pinnacle and no response from admin",
+      "By appointment po ba or pwede po walk in kapag nagrequest po?",
+      "Ask ko lang po if kailan po pwede magpa ID?",
+      "May Google Classroom code po ba for this semester?",
+    ];
+
+    for (const query of probes) {
+      const res = retrieveKnowledgeChunks(query, "public", 6);
+      expect(res.policyCategory, `Wrong category for: ${query}`).toBe(
+        "OPERATIONAL_TRANSACTIONAL",
+      );
+      expect(res.isOutOfScope).toBe(false);
+
+      const fallback = buildGroundedResponseFallback(res, "public");
+      expect(fallback.reply).toContain(CANONICAL_GS_EMAIL);
+      expect(fallback.reply).toContain(CANONICAL_GS_PHONE);
+      expect(fallback.reply).not.toContain("labas sa impormasyon");
+    }
+  });
+
+  it("redirects OUT_OF_SCOPE_UNDERGRAD without listing Graduate School requirements while allowing GS applicants mentioning bachelor's degrees", () => {
+    const undergradProbes = [
+      "Open pa ba for incoming freshman? Need po ba Form 138?",
+      "Ano po ang requirements for new incoming 1st year college?",
+      "Ano pong requirements at magkano po tuition fee college criminologist?",
+      "Good afternoon just wanna ask how to apply for senior high?",
+    ];
+
+    for (const query of undergradProbes) {
+      const res = retrieveKnowledgeChunks(query, "public", 6);
+      expect(res.policyCategory, `Wrong category for: ${query}`).toBe(
+        "OUT_OF_SCOPE_UNDERGRAD",
+      );
+      expect(res.hits).toHaveLength(0);
+
+      const fallback = buildGroundedResponseFallback(res, "public");
+      expect(fallback.reply).toContain("Undergraduate Admissions Office");
+      expect(fallback.reply).not.toContain("EGAT");
+      expect(fallback.reply).not.toContain("2.00");
+    }
+
+    // Graduate applicant asking about BSIT -> MAEd must NOT be blocked as undergrad
+    const gsApplicant = retrieveKnowledgeChunks(
+      "I am a BSIT graduate, can I apply for MAEd Special Education?",
+      "public",
+      6,
+    );
+    expect(gsApplicant.policyCategory).not.toBe("OUT_OF_SCOPE_UNDERGRAD");
+    expect(gsApplicant.hits.length).toBeGreaterThan(0);
+  });
+
+  it("handles bare vague conversational openers with quick topics and confirms WCE facts while noting no documentary checklist", () => {
+    const vague = retrieveKnowledgeChunks("May tanong po ako", "public", 6);
+    expect(vague.policyCategory).toBe("VAGUE_CONVERSATIONAL");
+    expect(vague.isConversational).toBe(true);
+    const vagueFallback = buildGroundedResponseFallback(vague, "public");
+    expect(vagueFallback.reply).toContain("graduate programs");
+    expect(vagueFallback.reply).toContain("comprehensive exam");
+
+    const compre = retrieveKnowledgeChunks(
+      "ano po requirements for compre?",
+      "public",
+      6,
+    );
+    expect(compre.policyCategory).toBe("IN_SCOPE_POLICY");
+    expect(compre.hits[0]?.chunk.id).toBe("policy-comprehensive-examination");
+    const compreFallback = buildGroundedResponseFallback(compre, "public");
+    expect(compreFallback.reply).toContain("75%");
+    expect(compreFallback.reply).toContain("Foundation");
+    expect(compreFallback.reply).toContain("documentary checklist");
   });
 });

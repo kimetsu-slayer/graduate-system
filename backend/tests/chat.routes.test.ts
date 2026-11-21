@@ -472,4 +472,64 @@ describe("POST /api/chat", () => {
     expect(blocked.status).toBe(429);
     expect(String(blocked.json.error)).toContain("too many messages");
   });
+
+  it("injects DETECTED_INQUIRY_CATEGORY for undergrad and time-sensitive inquiries", async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          choices: [
+            {
+              message: {
+                content:
+                  "This assistant is exclusively for EARIST Graduate School. Please coordinate with the EARIST Undergraduate Admissions Office or Registrar.",
+              },
+            },
+          ],
+        }),
+      })
+      .mockResolvedValueOnce({
+        ok: true,
+        json: async () => ({
+          choices: [
+            {
+              message: {
+                content:
+                  "Admission schedules depend on the academic calendar. Please check the official EARIST Graduate School Facebook Page or contact gs@earist.edu.ph.",
+              },
+            },
+          ],
+        }),
+      });
+    globalThis.fetch = fetchMock as unknown as typeof fetch;
+
+    const undergradRes = await postChat({
+      message: "Open pa ba for incoming freshman? Need po ba Form 138?",
+      pathname: "/",
+    });
+    expect(undergradRes.status).toBe(200);
+    expect(undergradRes.json.mode).toBe("deepseek-rag");
+    expect(undergradRes.json.isOutOfScope).toBe(true);
+    const undergradSystem = (
+      JSON.parse(String((fetchMock.mock.calls[0]?.[1] as RequestInit).body)) as {
+        messages: Array<{ content: string }>;
+      }
+    ).messages[0]?.content;
+    expect(undergradSystem).toContain("<DETECTED_INQUIRY_CATEGORY>\nOUT_OF_SCOPE_UNDERGRAD");
+
+    const liveRes = await postChat({
+      message: "Are you accepting new students?",
+      pathname: "/",
+    });
+    expect(liveRes.status).toBe(200);
+    expect(liveRes.json.mode).toBe("deepseek-rag");
+    expect(liveRes.json.isOutOfScope).toBe(false);
+    const liveSystem = (
+      JSON.parse(String((fetchMock.mock.calls[1]?.[1] as RequestInit).body)) as {
+        messages: Array<{ content: string }>;
+      }
+    ).messages[0]?.content;
+    expect(liveSystem).toContain("<DETECTED_INQUIRY_CATEGORY>\nTIME_SENSITIVE_LIVE");
+  });
 });
