@@ -6,6 +6,7 @@ import { PanelistDashboardRepository } from "../repositories/panelist-dashboard.
 import { buildEnrollmentSnapshot } from "./admin-dashboard.rules";
 import { AdminDashboardService } from "./admin-dashboard.service";
 import { AdviserRequestService } from "./adviser-request.service";
+import { CurriculumService } from "./curriculum.service";
 import { FinalAdviserReviewService } from "./final-adviser-review.service";
 import { PanelistDashboardService } from "./panelist-dashboard.service";
 import { ProposalAdviserReviewService } from "./proposal-adviser-review.service";
@@ -36,6 +37,7 @@ const PAGE_TITLE_MAP: Array<{ prefix: string; title: string }> = [
   { prefix: "/student/thesis/adviser-request", title: "Thesis Adviser Request" },
   { prefix: "/student/thesis/proposal-defense", title: "Proposal Defense" },
   { prefix: "/student/thesis/strike", title: "Plagiarism Check" },
+  { prefix: "/student/plagiarism", title: "Plagiarism Check" },
   { prefix: "/student/thesis/final-defense", title: "Final Defense" },
   { prefix: "/student/thesis", title: "Thesis Journey Hub" },
   { prefix: "/student/repository/submit", title: "Research Repository Submission" },
@@ -355,168 +357,18 @@ export async function buildLivePortalContext(
     }
 
     if (verifiedRole === "student") {
-      const student = await prisma.student.findUnique({
-        where: { userId: user.id },
-        select: {
-          studentNumber: true,
-          program: { select: { programName: true } },
-          compExamRecords: {
-            orderBy: { attemptNumber: "desc" },
-            take: 1,
-            select: { attemptNumber: true, status: true },
-          },
-          adviserAssignments: {
-            where: { isActive: true },
-            orderBy: { createdAt: "desc" },
-            take: 1,
-            select: {
-              adviser: {
-                select: {
-                  title: true,
-                  firstName: true,
-                  lastName: true,
-                  suffix: true,
-                },
-              },
-            },
-          },
-          adviserRequests: {
-            orderBy: { createdAt: "desc" },
-            take: 1,
-            select: {
-              adviserStatus: true,
-              deanStatus: true,
-              requestedAdviser: {
-                select: {
-                  title: true,
-                  firstName: true,
-                  lastName: true,
-                  suffix: true,
-                },
-              },
-            },
-          },
-          thesisRecords: {
-            orderBy: { createdAt: "desc" },
-            take: 1,
-            select: {
-              stage: true,
-              status: true,
-              thesisTitles: {
-                where: { isSelected: true },
-                take: 1,
-                select: { titleText: true },
-              },
-              defenseSchedules: {
-                where: {
-                  sessionStatus: {
-                    in: ["SCHEDULED", "IN_PROGRESS", "AWAITING_CONCLUSION"],
-                  },
-                },
-                orderBy: { defenseDate: "desc" },
-                take: 1,
-                select: {
-                  defenseType: true,
-                  sessionStatus: true,
-                  defenseDate: true,
-                  defenseTime: true,
-                  venueOrLink: true,
-                },
-              },
-              plagiarismResults: {
-                orderBy: { createdAt: "desc" },
-                take: 1,
-                select: { isEligible: true },
-              },
-            },
-          },
-        },
-      });
-
-      const parts: string[] = [];
-      let activeStatusSummary = "Enrolled Graduate Student";
-
-      if (student?.studentNumber) {
-        parts.push(`Student Number: ${student.studentNumber}.`);
-      }
-
-      const latestComp = student?.compExamRecords[0];
-      if (latestComp) {
-        const wceLabel =
-          latestComp.status === "PASSED"
-            ? "Passed"
-            : latestComp.status === "FAILED"
-              ? `Failed (Attempt ${latestComp.attemptNumber} of 3)`
-              : "Pending";
-        parts.push(`Written Comprehensive Exam: ${wceLabel}.`);
-      }
-
-      const activeAdviser = student?.adviserAssignments[0]?.adviser;
-      if (activeAdviser) {
-        parts.push(`Assigned Adviser: ${formatFullName(activeAdviser)}.`);
-      } else {
-        const latestReq = student?.adviserRequests[0];
-        if (latestReq && latestReq.deanStatus === "PENDING") {
-          const reqName = formatFullName(latestReq.requestedAdviser);
-          const stageNote =
-            latestReq.adviserStatus === "CONFORMED"
-              ? "Awaiting Dean Approval"
-              : latestReq.adviserStatus === "PENDING"
-                ? "Awaiting Adviser Conforme"
-                : "Declined by Adviser";
-          parts.push(`Latest Adviser Request (${reqName}): ${stageNote}.`);
-        }
-      }
-
-      const thesis = student?.thesisRecords[0];
-      if (thesis) {
-        const stageLabel = humanizeThesisStage(thesis.stage);
-        const statusLabel = humanizeThesisStatus(thesis.status);
-        activeStatusSummary = `${stageLabel} — ${statusLabel}`;
-        parts.push(`Current Thesis Stage: ${stageLabel} (${statusLabel}).`);
-
-        const approvedTitle = thesis.thesisTitles[0]?.titleText;
-        if (approvedTitle) {
-          parts.push(`Approved Title: "${approvedTitle.slice(0, 220)}".`);
-        }
-
-        const activeSchedule = thesis.defenseSchedules[0];
-        if (activeSchedule) {
-          const whenStr = [
-            formatDateLabel(activeSchedule.defenseDate),
-            formatTimeLabel(activeSchedule.defenseTime),
-          ]
-            .filter(Boolean)
-            .join(" at ");
-          const venueStr = activeSchedule.venueOrLink
-            ? `, Venue: ${activeSchedule.venueOrLink}`
-            : "";
-          parts.push(
-            `Upcoming Defense Session: ${humanizeThesisStage(activeSchedule.defenseType)} (${humanizeSessionStatus(activeSchedule.sessionStatus)}${whenStr ? `, ${whenStr}` : ""}${venueStr}).`,
-          );
-        }
-
-        const latestPlag = thesis.plagiarismResults[0];
-        if (latestPlag) {
-          parts.push(
-            `Plagiarism Check: ${latestPlag.isEligible ? "Cleared for Final Defense" : "Not Yet Cleared"}.`,
-          );
-        }
-      } else if (latestComp?.status === "PASSED") {
-        activeStatusSummary = "Eligible for Title Defense";
-        parts.push(
-          "Thesis Journey: Eligible to submit a Title Defense application.",
-        );
-      }
+      const studentPageContext = await buildStudentPageLiveContext(
+        user.id,
+        pathname,
+        pageTitle,
+      );
 
       return {
         role: "student",
         userContext: {
           userName,
-          program: student?.program?.programName,
           pageTitle,
-          activeStatusSummary,
-          liveDetailsSummary: parts.join(" "),
+          ...studentPageContext,
         },
       };
     }
@@ -568,6 +420,7 @@ export async function buildLivePortalContext(
 }
 
 interface PageScopedLiveContext {
+  program?: string;
   activeStatusSummary?: string;
   liveDetailsSummary?: string;
   currentPageScopeHint: string;
@@ -576,6 +429,429 @@ interface PageScopedLiveContext {
 function normalizePathname(rawPathname: string): string {
   const clean = (rawPathname ?? "/").trim().split("?")[0]?.split("#")[0] ?? "/";
   return clean.replace(/\/+$/, "") || "/";
+}
+
+async function fetchStudentCoreRecord(userId: string) {
+  return prisma.student.findUnique({
+    where: { userId },
+    select: {
+      id: true,
+      studentNumber: true,
+      admissionStatus: true,
+      program: { select: { programName: true } },
+      compExamRecords: {
+        orderBy: { attemptNumber: "desc" },
+        take: 1,
+        select: { attemptNumber: true, status: true },
+      },
+      adviserAssignments: {
+        where: { isActive: true },
+        orderBy: { createdAt: "desc" },
+        take: 1,
+        select: {
+          adviser: {
+            select: {
+              title: true,
+              firstName: true,
+              lastName: true,
+              suffix: true,
+            },
+          },
+        },
+      },
+      adviserRequests: {
+        orderBy: { createdAt: "desc" },
+        take: 1,
+        select: {
+          adviserStatus: true,
+          deanStatus: true,
+          requestedAdviser: {
+            select: {
+              title: true,
+              firstName: true,
+              lastName: true,
+              suffix: true,
+            },
+          },
+        },
+      },
+      thesisRecords: {
+        orderBy: { createdAt: "desc" },
+        take: 1,
+        select: {
+          id: true,
+          stage: true,
+          status: true,
+          thesisTitles: {
+            where: { isSelected: true },
+            take: 1,
+            select: { titleText: true },
+          },
+          defenseSchedules: {
+            where: {
+              sessionStatus: {
+                in: ["SCHEDULED", "IN_PROGRESS", "AWAITING_CONCLUSION"],
+              },
+            },
+            orderBy: { defenseDate: "desc" },
+            take: 1,
+            select: {
+              defenseType: true,
+              sessionStatus: true,
+              defenseDate: true,
+              defenseTime: true,
+              venueOrLink: true,
+            },
+          },
+          plagiarismResults: {
+            orderBy: { createdAt: "desc" },
+            take: 1,
+            select: { isEligible: true },
+          },
+        },
+      },
+    },
+  });
+}
+
+function formatWceStatus(
+  latestComp: { attemptNumber: number; status: string } | undefined,
+): string {
+  if (!latestComp) return "No Written Comprehensive Exam record yet";
+  if (latestComp.status === "PASSED") return "Passed";
+  if (latestComp.status === "FAILED") {
+    return `Failed (Attempt ${latestComp.attemptNumber} of 3)`;
+  }
+  return "Pending";
+}
+
+function formatDefenseScheduleLine(
+  schedule:
+    | {
+        defenseType: string;
+        sessionStatus: string;
+        defenseDate: Date | null;
+        defenseTime: Date | null;
+        venueOrLink: string | null;
+      }
+    | undefined,
+): string | null {
+  if (!schedule) return null;
+  const whenStr = [
+    formatDateLabel(schedule.defenseDate),
+    formatTimeLabel(schedule.defenseTime),
+  ]
+    .filter(Boolean)
+    .join(" at ");
+  const venueStr = schedule.venueOrLink ? `, Venue: ${schedule.venueOrLink}` : "";
+  return `${humanizeThesisStage(schedule.defenseType)} (${humanizeSessionStatus(schedule.sessionStatus)}${whenStr ? `, ${whenStr}` : ""}${venueStr})`;
+}
+
+/**
+ * Builds strict current-page-only live data for Graduate Student portal pages.
+ * Each page exposes ONLY the containers/records belonging to that page and
+ * directs students to the appropriate page inside their portal for other records.
+ */
+async function buildStudentPageLiveContext(
+  userId: string,
+  rawPathname: string,
+  pageTitle: string,
+): Promise<PageScopedLiveContext> {
+  const pathname = normalizePathname(rawPathname);
+  const scopeHint = `Only live data currently displayed on ${pageTitle} is available here. If the student asks for personal records from another Student page, politely direct them to open that page inside their portal (such as Student Dashboard, Curriculum Checklist, Academic Journey, Thesis Journey Hub, Title Defense, Thesis Adviser Request, Proposal Defense, Plagiarism Check, Final Defense, or Student Research Repository).`;
+
+  // 1. /student/curriculum — exact CurriculumService progress summary
+  if (pathname.startsWith("/student/curriculum")) {
+    const curriculumSvc = new CurriculumService();
+    try {
+      const checklist = await curriculumSvc.getStudentChecklistByUserId(userId);
+      const s = checklist.summary;
+      if (!s) {
+        return {
+          program: checklist.student.programName || undefined,
+          activeStatusSummary: "No curriculum version assigned yet",
+          liveDetailsSummary:
+            "Curriculum Checklist: No active curriculum version is currently assigned to your program.",
+          currentPageScopeHint: scopeHint,
+        };
+      }
+      const gwaNote =
+        s.unofficialGwa !== null
+          ? `Unofficial GWA: ${s.unofficialGwa.toFixed(2)} (Retention GWA Threshold: ${s.retentionGwaThreshold.toFixed(2)}, ${s.meetsRetentionGwa ? "Meets retention requirement" : "Below retention threshold"}).`
+          : `Unofficial GWA: Not yet computed (Retention GWA Threshold: ${s.retentionGwaThreshold.toFixed(2)}).`;
+
+      const versionLabel = checklist.curriculumVersion
+        ? `${checklist.curriculumVersion.label} (${checklist.curriculumVersion.curriculumType})`
+        : "No curriculum version assigned";
+
+      return {
+        program: checklist.student.programName || undefined,
+        activeStatusSummary: `${s.totalEarnedUnits} of ${s.totalRequiredUnits} units earned (${s.completionPercent}%)`,
+        liveDetailsSummary: `Curriculum Checklist (${versionLabel}): Earned Units: ${s.totalEarnedUnits} of ${s.totalRequiredUnits} required (${s.completionPercent}% complete); Remaining Units: ${s.totalRemainingUnits}; In-Progress Units: ${s.totalInProgressUnits}; Verified Units: ${s.totalVerifiedUnits}. WCE Coursework Readiness: ${s.wceEarnedUnits} of ${s.wceRequiredUnits} WCE-required units (${s.wceReadinessStatus.replace(/_/g, " ")}). ${gwaNote} Encoded Courses: ${s.encodedCourseCount} (Verified: ${s.verifiedCourseCount}); INC Count: ${s.incCount}.`,
+        currentPageScopeHint: scopeHint,
+      };
+    } catch {
+      return {
+        currentPageScopeHint: scopeHint,
+      };
+    }
+  }
+
+  // 2. Non-live-data Student pages (/student/profile, /student/announcements, /student/notifications)
+  if (
+    pathname.startsWith("/student/profile") ||
+    pathname.startsWith("/student/announcements") ||
+    pathname.startsWith("/student/notifications")
+  ) {
+    return {
+      currentPageScopeHint: `No live thesis, curriculum, or exam counts are displayed on ${pageTitle}. If the student asks about their units, adviser, WCE, or defense schedule, politely explain that you only see live data on the current page and direct them to open Student Dashboard, Curriculum Checklist, or Thesis Journey Hub.`,
+    };
+  }
+
+  const student = await fetchStudentCoreRecord(userId);
+  const programName = student?.program?.programName;
+  const latestComp = student?.compExamRecords[0];
+  const activeAdviser = student?.adviserAssignments[0]?.adviser;
+  const latestReq = student?.adviserRequests[0];
+  const thesis = student?.thesisRecords[0];
+  const approvedTitle = thesis?.thesisTitles[0]?.titleText;
+  const activeSchedule = thesis?.defenseSchedules[0];
+  const latestPlag = thesis?.plagiarismResults[0];
+
+  // 3. /student/repository & /student/repository/submit
+  if (pathname.startsWith("/student/repository")) {
+    const [publishedCount, ownSubmission] = await Promise.all([
+      prisma.eLibrary.count({ where: { isPublic: true } }),
+      thesis?.id
+        ? prisma.eLibrary.findUnique({
+            where: { thesisId: thesis.id },
+            select: { title: true, isPublic: true, publishedAt: true },
+          })
+        : Promise.resolve(null),
+    ]);
+
+    const ownStatus = ownSubmission
+      ? `Your Repository Submission ("${ownSubmission.title.slice(0, 140)}"): ${ownSubmission.isPublic ? "Published publicly" : "Submitted and pending publication"}.`
+      : "Your Repository Submission: Not yet submitted.";
+
+    return {
+      program: programName,
+      activeStatusSummary: ownSubmission
+        ? ownSubmission.isPublic
+          ? "Repository submission published"
+          : "Repository submission pending publication"
+        : `${publishedCount} published repository works`,
+      liveDetailsSummary: `Student Research Repository: ${ownStatus} Total Publicly Published Graduate Works in Archive: ${publishedCount}.`,
+      currentPageScopeHint: scopeHint,
+    };
+  }
+
+  // 4. /student/thesis/title-defense
+  if (pathname.startsWith("/student/thesis/title-defense")) {
+    const parts = [
+      `Written Comprehensive Exam Prerequisite: ${formatWceStatus(latestComp)}.`,
+    ];
+    if (thesis) {
+      parts.push(
+        `Current Thesis Stage: ${humanizeThesisStage(thesis.stage)} (${humanizeThesisStatus(thesis.status)}).`,
+      );
+      if (approvedTitle) {
+        parts.push(`Approved Title: "${approvedTitle.slice(0, 220)}".`);
+      }
+      if (activeSchedule && /TITLE/i.test(activeSchedule.defenseType)) {
+        parts.push(
+          `Scheduled Title Defense: ${formatDefenseScheduleLine(activeSchedule)}.`,
+        );
+      }
+    } else if (latestComp?.status === "PASSED") {
+      parts.push("Title Defense Status: Eligible to submit a Title Defense application.");
+    } else {
+      parts.push("Title Defense Status: Locked until Written Comprehensive Exam is passed.");
+    }
+
+    return {
+      program: programName,
+      activeStatusSummary: thesis
+        ? `${humanizeThesisStage(thesis.stage)} — ${humanizeThesisStatus(thesis.status)}`
+        : latestComp?.status === "PASSED"
+          ? "Eligible for Title Defense"
+          : "Title Defense locked",
+      liveDetailsSummary: parts.join(" "),
+      currentPageScopeHint: scopeHint,
+    };
+  }
+
+  // 5. /student/thesis/adviser-request
+  if (pathname.startsWith("/student/thesis/adviser-request")) {
+    const parts: string[] = [];
+    if (activeAdviser) {
+      parts.push(`Assigned Official Adviser: ${formatFullName(activeAdviser)}.`);
+    } else if (latestReq) {
+      const reqName = formatFullName(latestReq.requestedAdviser);
+      const stageNote =
+        latestReq.adviserStatus === "CONFORMED" && latestReq.deanStatus === "PENDING"
+          ? "Adviser Conformed — Awaiting Dean Approval"
+          : latestReq.adviserStatus === "PENDING"
+            ? "Awaiting Adviser Conforme"
+            : latestReq.deanStatus === "APPROVED"
+              ? "Approved by Dean"
+              : "Declined / Needs New Request";
+      parts.push(`Latest Adviser Request (${reqName}): ${stageNote}.`);
+    } else {
+      parts.push("Adviser Request Status: No adviser assigned or requested yet.");
+    }
+    if (approvedTitle) {
+      parts.push(`Approved Thesis Title: "${approvedTitle.slice(0, 220)}".`);
+    }
+
+    return {
+      program: programName,
+      activeStatusSummary: activeAdviser
+        ? `Assigned Adviser: ${formatFullName(activeAdviser)}`
+        : "No official adviser assigned yet",
+      liveDetailsSummary: parts.join(" "),
+      currentPageScopeHint: scopeHint,
+    };
+  }
+
+  // 6. /student/thesis/proposal-defense
+  if (pathname.startsWith("/student/thesis/proposal-defense")) {
+    const parts: string[] = [];
+    if (activeAdviser) {
+      parts.push(`Assigned Adviser: ${formatFullName(activeAdviser)}.`);
+    }
+    if (thesis) {
+      parts.push(
+        `Current Thesis Stage: ${humanizeThesisStage(thesis.stage)} (${humanizeThesisStatus(thesis.status)}).`,
+      );
+      if (approvedTitle) {
+        parts.push(`Approved Title: "${approvedTitle.slice(0, 220)}".`);
+      }
+      const schedLine = formatDefenseScheduleLine(activeSchedule);
+      if (schedLine) {
+        parts.push(`Upcoming Defense Session: ${schedLine}.`);
+      }
+    } else {
+      parts.push("Proposal Defense Status: Not yet started (complete Title Defense and Adviser assignment first).");
+    }
+
+    return {
+      program: programName,
+      activeStatusSummary: thesis
+        ? `${humanizeThesisStage(thesis.stage)} — ${humanizeThesisStatus(thesis.status)}`
+        : "Proposal Defense not yet started",
+      liveDetailsSummary: parts.join(" "),
+      currentPageScopeHint: scopeHint,
+    };
+  }
+
+  // 7. /student/thesis/strike or /student/plagiarism
+  if (
+    pathname.startsWith("/student/thesis/strike") ||
+    pathname.startsWith("/student/plagiarism")
+  ) {
+    const plagStatus = latestPlag
+      ? latestPlag.isEligible
+        ? "Cleared for Final Defense (within the 20% similarity threshold)."
+        : "Not Yet Cleared (requires revision and re-check)."
+      : "No plagiarism clearance result recorded yet.";
+
+    return {
+      program: programName,
+      activeStatusSummary: latestPlag?.isEligible
+        ? "Plagiarism Check Cleared"
+        : "Plagiarism Check Pending",
+      liveDetailsSummary: `Plagiarism Check (STRIKE): ${plagStatus}${approvedTitle ? ` Approved Title: "${approvedTitle.slice(0, 180)}".` : ""}`,
+      currentPageScopeHint: scopeHint,
+    };
+  }
+
+  // 8. /student/thesis/final-defense
+  if (pathname.startsWith("/student/thesis/final-defense")) {
+    const parts: string[] = [];
+    if (activeAdviser) {
+      parts.push(`Assigned Adviser: ${formatFullName(activeAdviser)}.`);
+    }
+    if (thesis) {
+      parts.push(
+        `Current Thesis Stage: ${humanizeThesisStage(thesis.stage)} (${humanizeThesisStatus(thesis.status)}).`,
+      );
+      if (approvedTitle) {
+        parts.push(`Approved Title: "${approvedTitle.slice(0, 220)}".`);
+      }
+      if (latestPlag) {
+        parts.push(
+          `Plagiarism Clearance Prerequisite: ${latestPlag.isEligible ? "Cleared for Final Defense" : "Not Yet Cleared"}.`,
+        );
+      }
+      const schedLine = formatDefenseScheduleLine(activeSchedule);
+      if (schedLine) {
+        parts.push(`Upcoming Defense Session: ${schedLine}.`);
+      }
+    } else {
+      parts.push("Final Defense Status: Not yet unlocked.");
+    }
+
+    return {
+      program: programName,
+      activeStatusSummary: thesis
+        ? `${humanizeThesisStage(thesis.stage)} — ${humanizeThesisStatus(thesis.status)}`
+        : "Final Defense not yet unlocked",
+      liveDetailsSummary: parts.join(" "),
+      currentPageScopeHint: scopeHint,
+    };
+  }
+
+  // 9. /student/dashboard, /student/thesis (Hub), /student/journey (overview pages)
+  const parts: string[] = [];
+  let activeStatusSummary = "Enrolled Graduate Student";
+
+  if (student?.studentNumber) {
+    parts.push(`Student Number: ${student.studentNumber}.`);
+  }
+  parts.push(`Written Comprehensive Exam: ${formatWceStatus(latestComp)}.`);
+
+  if (activeAdviser) {
+    parts.push(`Assigned Adviser: ${formatFullName(activeAdviser)}.`);
+  } else if (latestReq && latestReq.deanStatus === "PENDING") {
+    const reqName = formatFullName(latestReq.requestedAdviser);
+    const stageNote =
+      latestReq.adviserStatus === "CONFORMED"
+        ? "Awaiting Dean Approval"
+        : latestReq.adviserStatus === "PENDING"
+          ? "Awaiting Adviser Conforme"
+          : "Declined by Adviser";
+    parts.push(`Latest Adviser Request (${reqName}): ${stageNote}.`);
+  }
+
+  if (thesis) {
+    const stageLabel = humanizeThesisStage(thesis.stage);
+    const statusLabel = humanizeThesisStatus(thesis.status);
+    activeStatusSummary = `${stageLabel} — ${statusLabel}`;
+    parts.push(`Current Thesis Stage: ${stageLabel} (${statusLabel}).`);
+    if (approvedTitle) {
+      parts.push(`Approved Title: "${approvedTitle.slice(0, 220)}".`);
+    }
+    const schedLine = formatDefenseScheduleLine(activeSchedule);
+    if (schedLine) {
+      parts.push(`Upcoming Defense Session: ${schedLine}.`);
+    }
+    if (latestPlag) {
+      parts.push(
+        `Plagiarism Check: ${latestPlag.isEligible ? "Cleared for Final Defense" : "Not Yet Cleared"}.`,
+      );
+    }
+  } else if (latestComp?.status === "PASSED") {
+    activeStatusSummary = "Eligible for Title Defense";
+    parts.push("Thesis Journey: Eligible to submit a Title Defense application.");
+  }
+
+  return {
+    program: programName,
+    activeStatusSummary,
+    liveDetailsSummary: parts.join(" "),
+    currentPageScopeHint: scopeHint,
+  };
 }
 
 /**

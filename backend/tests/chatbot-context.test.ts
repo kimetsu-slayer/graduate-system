@@ -6,6 +6,7 @@ const mockPrisma = vi.hoisted(() => ({
     count: vi.fn(),
   },
   student: {
+    findUnique: vi.fn(),
     findMany: vi.fn(),
     count: vi.fn(),
   },
@@ -70,6 +71,7 @@ const mockPrisma = vi.hoisted(() => ({
 const mockGetDashboardData = vi.hoisted(() => vi.fn());
 const mockGetEnrolledStudents = vi.hoisted(() => vi.fn());
 const mockGetPanelistDashboard = vi.hoisted(() => vi.fn());
+const mockGetStudentChecklist = vi.hoisted(() => vi.fn());
 
 vi.mock("../src/config/database", () => ({
   default: mockPrisma,
@@ -84,6 +86,12 @@ vi.mock("../src/services/admin-dashboard.service", () => ({
 vi.mock("../src/services/panelist-dashboard.service", () => ({
   PanelistDashboardService: class {
     getDashboard = mockGetPanelistDashboard;
+  },
+}));
+
+vi.mock("../src/services/curriculum.service", () => ({
+  CurriculumService: class {
+    getStudentChecklistByUserId = mockGetStudentChecklist;
   },
 }));
 
@@ -350,5 +358,116 @@ describe("chatbot-context.service — Phase 2 Current-Page-Only Faculty Context"
       "No live defense, advisee, or evaluation counts are displayed",
     );
     expect(mockGetPanelistDashboard).not.toHaveBeenCalled();
+  });
+});
+
+describe("chatbot-context.service — Phase 3 Current-Page-Only Student Context", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockPrisma.user.findUnique.mockResolvedValue({
+      id: "student-1",
+      title: null,
+      firstName: "Maria",
+      lastName: "Santos",
+      suffix: null,
+      role: "STUDENT",
+      adminAccessLevel: null,
+    });
+  });
+
+  it("mirrors CurriculumService units & GWA strictly on /student/curriculum", async () => {
+    mockGetStudentChecklist.mockResolvedValueOnce({
+      student: {
+        programName: "Master in Business Administration (MBA)",
+      },
+      curriculumVersion: {
+        label: "MBA 2024 Curriculum",
+        curriculumType: "NEW",
+      },
+      summary: {
+        totalRequiredUnits: 42,
+        totalEarnedUnits: 30,
+        totalVerifiedUnits: 27,
+        totalInProgressUnits: 6,
+        totalRemainingUnits: 12,
+        completionPercent: 71,
+        wceRequiredUnits: 36,
+        wceEarnedUnits: 30,
+        wceReadinessStatus: "IN_PROGRESS",
+        unofficialGwa: 1.5,
+        retentionGwaThreshold: 2.0,
+        meetsRetentionGwa: true,
+        incCount: 0,
+        encodedCourseCount: 10,
+        verifiedCourseCount: 9,
+      },
+    });
+
+    const ctx = await buildLivePortalContext(
+      { userId: "student-1", role: "STUDENT" },
+      "/student/curriculum",
+    );
+
+    expect(ctx.role).toBe("student");
+    expect(ctx.userContext.pageTitle).toBe("Curriculum Checklist");
+    expect(ctx.userContext.liveDetailsSummary).toContain(
+      "Earned Units: 30 of 42 required (71% complete)",
+    );
+    expect(ctx.userContext.liveDetailsSummary).toContain("Unofficial GWA: 1.50");
+    expect(mockPrisma.student.findUnique).not.toHaveBeenCalled();
+  });
+
+  it("scopes /student/thesis/adviser-request strictly to adviser assignment without leaking WCE or plagiarism", async () => {
+    mockPrisma.student.findUnique.mockResolvedValueOnce({
+      id: "stu-1",
+      studentNumber: "GS-2026-0042",
+      admissionStatus: "ENROLLED",
+      program: { programName: "MBA" },
+      compExamRecords: [{ attemptNumber: 1, status: "PASSED" }],
+      adviserAssignments: [
+        {
+          adviser: {
+            title: "Dr.",
+            firstName: "Elena",
+            lastName: "Reyes",
+            suffix: null,
+          },
+        },
+      ],
+      adviserRequests: [],
+      thesisRecords: [
+        {
+          id: "th-1",
+          stage: "PROPOSAL",
+          status: "PENDING",
+          thesisTitles: [{ titleText: "Supply Chain Resilience" }],
+          defenseSchedules: [],
+          plagiarismResults: [{ isEligible: true }],
+        },
+      ],
+    });
+
+    const ctx = await buildLivePortalContext(
+      { userId: "student-1", role: "STUDENT" },
+      "/student/thesis/adviser-request",
+    );
+
+    expect(ctx.userContext.pageTitle).toBe("Thesis Adviser Request");
+    expect(ctx.userContext.liveDetailsSummary).toContain(
+      "Assigned Official Adviser: Dr. Elena Reyes",
+    );
+    expect(ctx.userContext.liveDetailsSummary).not.toContain("Plagiarism");
+  });
+
+  it("does NOT inject live thesis or curriculum data on /student/profile", async () => {
+    const ctx = await buildLivePortalContext(
+      { userId: "student-1", role: "STUDENT" },
+      "/student/profile",
+    );
+
+    expect(ctx.userContext.pageTitle).toBe("Student Profile");
+    expect(ctx.userContext.liveDetailsSummary).toBeUndefined();
+    expect(mockPrisma.student.findUnique).not.toHaveBeenCalled();
+    expect(mockGetStudentChecklist).not.toHaveBeenCalled();
   });
 });
