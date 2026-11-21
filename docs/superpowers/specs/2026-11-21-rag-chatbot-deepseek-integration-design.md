@@ -2,9 +2,9 @@
 
 **System:** EARIST Graduate School Information System (GS-IS)
 **Branch:** `feat/rag-chatbot-deepseek` (off `main` at `31135a9f`)
-**Status:** 🚧 APPROVED — IN IMPLEMENTATION (2026-11-21)
-**Date:** 2026-11-21
-**Related Checklist Sections:** Objective 6 (LLM-Driven RAG Chatbot), §8 / §14 (AI Chatbot Integration)
+**Status:** ✅ ACCEPTED (2026-11-22 — ready for GitHub PR review)
+**Date:** 2026-11-21 (Accepted & finalized 2026-11-22)
+**Related Checklist Sections:** Objective 6 (LLM-Driven RAG Chatbot), §3.4 / §13 / §15 (AI Chatbot Integration)
 
 ---
 
@@ -39,21 +39,24 @@ Express Backend (backend/src/routes/chat.routes.ts)
    ├─ 1. chatRateLimiter (20 req / 60s per userId or IP)
    ├─ 2. optionalAuthenticateJWT (verifies JWT + User.isActive + User.tokenVersion)
    ├─ 3. Input validation (message <= 1000 chars, history <= 6 turns, pathname <= 200 chars)
-   ├─ 4. Hybrid RAG Retrieval (backend/src/services/chatbot-rag.service.ts)
+   ├─ 4. Hybrid RAG Retrieval & 6-Category Classifier (backend/src/services/chatbot-rag.service.ts)
    │     ├─ Language detector (en / tl / taglish)
-   │     ├─ Greeting / Conversational / Identity / Explicit Out-of-Scope detectors
-   │     ├─ Bilingual synonym expansion + TF-IDF Cosine + Lexical + Common-Inquiry scoring
+   │     ├─ 3-Layer RBAC Isolation (hard role chunk filter + cross-role query/follow-up short-circuit + System Prompt Rule 8)
+   │     ├─ 23-entry word-boundary pre-retrieval acronym/term normalizer (SPED, TF, compre, TOR, prof ed, cashier, etc.)
+   │     ├─ 6-Category Inquiry Policy Classifier:
+   │     │     IN_SCOPE_POLICY | HYBRID_PARTIAL | TIME_SENSITIVE_LIVE | OPERATIONAL_TRANSACTIONAL | OUT_OF_SCOPE_UNDERGRAD | VAGUE_CONVERSATIONAL
+   │     ├─ Bilingual synonym expansion + TF-IDF Cosine + Lexical + Common-Inquiry scoring (top-6 chunks)
    │     └─ Short follow-up enrichment using previous user turn when applicable
-   ├─ 5. Server-Side Live Portal Context Builder (backend/src/services/chatbot-context.service.ts)
-   │     └─ Bounded read-only Prisma queries scoped strictly to req.user.userId + req.user.role
+   ├─ 5. Current-Page-Only Server-Side Live Portal Context Builder (backend/src/services/chatbot-context.service.ts)
+   │     └─ Strict pathname-dispatched read-only queries reusing authoritative services (AdminDashboardService, PanelistDashboardService, CurriculumService, CorRepository, DefenseApplicationsRepository) — zero DOM scraping, zero cross-page leakage
    ├─ 6. Routing Decision:
-   │     ├─ Short-circuit ONLY on `isIdentityQuery` OR `isExplicitOutOfScope` OR missing `DEEPSEEK_API_KEY`
+   │     ├─ Short-circuit BEFORE DeepSeek on `isIdentityQuery` OR `isRoleRestricted` OR `isExplicitOutOfScope` OR missing `DEEPSEEK_API_KEY`
    │     │   → return deterministic `buildGroundedResponseFallback(...)` (mode: "local-rag")
-   │     └─ All other messages (greetings, thanks/small talk, pre-question openers, factual queries)
+   │     └─ All other messages (all 6 policy categories, greetings/vague openers, operational/live inquiries, factual queries)
    │         → POST ${DEEPSEEK_BASE_URL}/chat/completions (model: DEEPSEEK_MODEL)
-   │            with top-4 retrieved chunks + last 4 history turns + live portal state
+   │            with <DETECTED_INQUIRY_CATEGORY>, top-6 role-filtered chunks, last 4 history turns, and current-page-only <LIVE_USER_PORTAL_STATE>
    │         → sanitize via `cleanAssistantReply(...)` (mode: "deepseek-rag")
-   │         → on timeout / non-2xx / empty reply → fall back to `buildGroundedResponseFallback(...)`
+   │         → on timeout / non-2xx / empty reply → fall back to category-aware `buildGroundedResponseFallback(...)`
    ▼
 JSON Response: { reply, language, mode, isOutOfScope }
 ```
@@ -77,7 +80,7 @@ JSON Response: { reply, language, mode, isOutOfScope }
     ]
   }
   ```
-- **Model Note:** Defaults to `deepseek-flash` (DeepSeek V4.1 Flash) and is overridable via `DEEPSEEK_MODEL` so switching models never requires a code change. `max_tokens: 1200` (within the 1000–1500 headroom band) guarantees complete lists (e.g., all 4 Doctoral + 7 Master's programs with majors, full admission/enrollment requirements) are never truncated mid-sentence.
+- **Model Note:** Defaults to `deepseek-flash` (DeepSeek V4.1 Flash) and is overridable via `DEEPSEEK_MODEL` so switching models never requires a code change. `max_tokens: 1200` guarantees complete lists (all **16 graduate programs**: 4 Doctoral + 12 Master's programs with majors, full admission/enrollment requirements) are never truncated mid-sentence.
 
 ### 3.2 Environment Variables (`backend/.env.example`)
 Document the following in `backend/.env.example` (never commit real secrets to `.env`):
@@ -107,7 +110,15 @@ All guardrails from the reference implementation are preserved and expanded for 
 5. **Conversational & Pre-Question Handling:** Greetings, thank-you messages (`"Thanks for the information!"`, `"Salamat sa iyong impormasyon!"`), pauses (`"Wait lang"`), acknowledgments (`"Noted"`), and pre-question openers (`"May tanong ako sa thesis"`) go to DeepSeek (and have matching deterministic fallbacks) and receive **one short warm sentence** without out-of-scope rejections or unsolicited dashboard dumps.
 6. **Live Portal State Discipline:** Only inject/surface `<LIVE_USER_PORTAL_STATE>` details in the answer when the user explicitly asks about their own status, step, title, adviser, schedule, or what to do on the current page.
 7. **Multilingual Matching:** Detect and respond naturally in **English**, **Tagalog**, or **Taglish** matching the user's message.
-8. **Canonical Official Contact Details:** Consistently use **`gs@earist.edu.ph`** and **`(02) 8534-8267`** (Nagtahan St., Sampaloc, Manila; satellite campus in GMA, Cavite) across `getOutOfScopeFallbackReply()`, the system prompt, and all knowledge chunks.
+8. **Canonical Official Contact Details:** Consistently use **`gs@earist.edu.ph`**, **`(02) 8534-8267`**, and the official **EARIST Graduate School Facebook Page** (for academic calendar, opening dates, deadlines, and class/exam suspension advisories).
+9. **6-Category Inquiry Response Policy Matrix & UX Polish (Grounded on 3,386 Real EARIST GS Inquiries):**
+   - `IN_SCOPE_POLICY`: Ground strictly in Manual context; confirm full degree program first on standalone-unit queries (e.g., MAEd Major in Special Education) and state confirmed Manual facts before noting missing sub-details (e.g., WCE documentary checklist).
+   - `HYBRID_PARTIAL`: Answer the policy/program part completely (filtered strictly to Master's vs. Doctoral level), then clearly abstain on unavailable live dates/fees with referral to GS Office, `Financial Management Services (FMS) / Cashier`, or the official Facebook Page.
+   - `TIME_SENSITIVE_LIVE`: Never answer premature `"Yes"` or `"No"` to live admission/enrollment open status or class/exam suspensions (including typhoon/bagyo class suspension queries); refer to the official **EARIST Graduate School Facebook Page** and GS Office.
+   - `OPERATIONAL_TRANSACTIONAL`: Acknowledge relevance for Pinnacle errors/down, Google Classroom codes, walk-in/office hours, ID issuance, TOR/COE requests, or "to-follow" waivers instead of generic out-of-scope rejection; clarify no access to external/live office operations and escalate to GS Office or `Financial Management Services (FMS) / Cashier`.
+   - `OUT_OF_SCOPE_UNDERGRAD`: Politely clarify the assistant is exclusively for EARIST Graduate School (Master's & Doctoral) and redirect freshmen/SHS/college inquiries to the EARIST Undergraduate Admissions Office / Registrar **without listing Graduate School requirements** (while still allowing graduate applicants who reference their bachelor's degree background).
+   - `VAGUE_CONVERSATIONAL`: Greet warmly and offer 4 quick Graduate School topics on bare openers (`"May tanong po ako"`, `"For admission po sana"`), while keeping thanks/pauses/topic-openers to 1 short sentence.
+   - **Terminology, Disclaimer & Conciseness Rules:** Always spell out `Financial Management Services (FMS) / Cashier` (`Cashier / Financial Management Services (FMS)` in Tagalog/Taglish) and `EARIST Graduate Admission Test (EGAT)` on first mention; always append a brief admission-status verification reminder whenever sharing application steps or `https://ap.earist.edu.ph/`; clearly separate initial admission applications (`https://ap.earist.edu.ph/`) from GS-IS online Entrance Examination in 3 concise steps; never repeat the same caveat/bullet across sections.
 
 ---
 
@@ -128,17 +139,17 @@ File: `backend/src/data/chatbot-knowledge.json` (ported from the 71-chunk refere
 
 ---
 
-## 6. Server-Side Live Portal Context (`chatbot-context.service.ts`)
+## 6. Current-Page-Only Server-Side Live Portal Context (`chatbot-context.service.ts`)
 
-When `optionalAuthenticateJWT` populates `req.user`, the backend executes a single bounded, read-only Prisma lookup (wrapped in `try/catch` so a transient DB lookup error never blocks answering policy questions):
+When `optionalAuthenticateJWT` populates `req.user`, the backend dispatches strictly by verified role + normalized `pathname` to read ONLY the authoritative live containers visible on the user's **current page** (zero DOM scraping, zero cross-page leakage, wrapped in `try/catch` so transient errors never block policy answers). When an authenticated user asks for live counts or records from a different page, System Prompt Rule 7 directs them to the appropriate page inside their portal instead of guessing or referring them to the GS Office:
 
-| Verified Role | Authoritative Server-Derived Context Fields | Privacy / Integrity Rule |
+| Verified Role | Current-Page Live Context Coverage (Phases 1–4) | Non-Data Pages & Integrity Rules |
 |---|---|---|
-| **`public`** (unauthenticated) | `pageTitle` mapped from `pathname` | Zero DB queries; no user identity. |
-| **`applicant`** (`APPLICANT`) | Full name, applied `Program` name, latest `EntranceExamApplication` (`status`, formatted `examDate`/`examTime`, released `resultDecision` if published), latest `CorUpload` status (`PENDING`, `VERIFIED`, `REJECTED`). | **Never leak unreleased exam scores or raw item counts** before official Admin release (`resultDecision` / released state). |
-| **`student`** (`STUDENT`) | Full name, `Program` name, `studentNumber`, `admissionStatus`, latest `CompExamRecord` outcome, active `ThesisRecord` (`stage`, `status`, `outcome`), selected `ThesisTitle`, active `AdviserAssignment` (adviser full name), latest pending `AdviserRequest` status, upcoming `DefenseSchedule` (`defenseType`, `sessionStatus`, formatted date/time/venue), latest `PlagiarismResult` status. | Scoped strictly to `student.userId === req.user.userId`. |
-| **`faculty`** (`FACULTY` / `PANELIST`) | Full name, active advisee count (`AdviserAssignment` active count vs. 5-advisee cap), pending incoming `AdviserRequest` count, upcoming active `PanelAssignment` (`isActive: true`) defense count, and pending essay evaluations count (when `panelist.canEvaluateEssays === true`). | Only counts active assignments (`isActive: true`). |
-| **`admin`** (`ADMIN`) | Full name, `adminAccessLevel`, live pending operational counts (pending `CorUpload`, pending `ThesisRecord` applications, `APPROVED` unscheduled defenses, pending `AdviserRequest` awaiting Dean approval). | Only surfaced when Admin explicitly asks about current pending workload/queues. |
+| **`public`** (unauthenticated) | `pageTitle` mapped from `pathname` | Zero DB queries; `ChatbotWidget` omits `Authorization` on public routes; zero internal portal leakage. |
+| **`admin`** (`ADMIN`) — Phase 1 | `/admin/dashboard` directly reuses `AdminDashboardService.getDashboardData()` (exact 1:1 mirror of KPIs, Needs Attention, Enrollment Snapshot by degree level & Top Programs, Students by Thesis Stage, Upcoming Defenses, Workflow Monitoring); page-scoped snapshots for `/admin/exam/{applications,cor,slots,scores,questions}`, `/admin/thesis/{applications,scheduling,advisers,defense-records,rap-reports}`, `/admin/users/{students,applicants,panelists,administrators,roles}` (counting both `FACULTY` and `PANELIST`), `/admin/repository`, `/admin/memos`, `/admin/emails`. | `/admin/analytics`, `/admin/settings`, `/admin/settings/storage`, `/admin/notifications` inject **zero** live operational counts and redirect cleanly to the relevant Admin page. |
+| **`faculty`** (`FACULTY` / `PANELIST`) — Phase 2 | `/panelist/dashboard` & `/faculty/dashboard` directly reuse `PanelistDashboardService.getDashboard(userId)` (KPIs, Needs Attention, Active & Upcoming Defenses, Waiting on Others, + pending essays when `canEvaluateEssays`); page-scoped snapshots for `/panelist/defenses`, `/panelist/defense-workspace/[scheduleId]`, `/panelist/defense-lobby/[scheduleId]`, `/panelist/scoring`, `/panelist/advisees`, `/panelist/adviser-requests`, `/panelist/adviser-reviews`, `/panelist/essay-evaluations`, `/panelist/signatures`, `/panelist/repository`. | `/panelist/profile`, `/panelist/announcements`, `/panelist/notifications`, `/panelist/materials` inject **zero** live defense/advisee counts and redirect cleanly. |
+| **`student`** (`STUDENT`) — Phase 3 | `/student/curriculum` directly reuses `CurriculumService.getStudentChecklistByUserId(userId)` (earned/required/remaining/in-progress/verified units, completion %, WCE readiness, unofficial GWA vs. retention threshold, INC count); stage-scoped snapshots for `/student/dashboard`, `/student/thesis`, `/student/thesis/{title-defense,adviser-request,proposal-defense,strike,final-defense}`, `/student/plagiarism`, `/student/journey`, `/student/repository`. | `/student/profile`, `/student/announcements`, `/student/notifications` inject **zero** live thesis/curriculum counts; strictly scoped to `student.userId === req.user.userId`. |
+| **`applicant`** (`APPLICANT`) — Phase 4 | `/applicant/dashboard`, `/applicant/schedule` (booking status + exact open upcoming `ExamSlot`s & remaining seats for applied program), `/applicant/results` (released outcome only), `/applicant/cor-upload` (eligibility + latest COR verification status). | **Never leaks raw or unreleased exam scores.** `/applicant/exam` returns **zero** live exam data server-side AND hides `ChatbotWidget` client-side; `/applicant/profile` & `/applicant/notifications` inject **zero** live status. |
 
 ---
 
@@ -170,47 +181,37 @@ When `optionalAuthenticateJWT` populates `req.user`, the backend executes a sing
 
 ---
 
-## 9. Planned File Inventory
+## 9. Delivered File Inventory
 
 ### Backend (`backend/`)
-- `backend/src/data/chatbot-knowledge.json` — Reconciled 70-chunk Manual + Production Portal knowledge base.
-- `backend/src/services/chatbot-rag.service.ts` — Hybrid TF-IDF + lexical + common inquiry retriever, EN/TL/Taglish detector, conversational intent handler, DeepSeek/vendor/markdown/citation sanitizer (`cleanAssistantReply`), and deterministic fallback (`buildGroundedResponseFallback`).
-- `backend/src/services/chatbot-context.service.ts` — Bounded server-side Prisma live context builder + pathname-to-page-title resolver.
-- `backend/src/services/deepseek-chat.service.ts` — Native `fetch` DeepSeek Chat Completions client (`deepseek-flash`, `temperature: 0.2`, `max_tokens: 1200`, `15s` timeout) + system prompt builder.
-- `backend/src/routes/chat.routes.ts` — `POST /api/chat` with rate limiter, `optionalAuthenticateJWT`, follow-up enrichment, DeepSeek call, and deterministic fallback.
-- `backend/src/routes/index.ts` — Mount `router.use('/chat', chatRoutes)`.
-- `backend/.env.example` — Add `DEEPSEEK_API_KEY`, `DEEPSEEK_MODEL`, `DEEPSEEK_BASE_URL`.
-- `backend/scripts/verify-chatbot-rag.mjs` — Ported & production-updated 70-case benchmark (including DeepSeek/vendor sanitization checks).
-- `backend/src/__tests__/chatbot-rag.test.ts` & `backend/src/__tests__/chat.routes.test.ts` — Vitest automated unit & route tests.
+- `backend/src/data/chatbot-knowledge.json` — Reconciled 71-chunk Manual + Production Portal knowledge base (16 programs total, FMS/Cashier & EGAT clarity, WCE documentary-checklist note, official FB Page channel, live Faculty/Student/Admin UI labels).
+- `backend/src/services/chatbot-rag.service.ts` — Hybrid TF-IDF + lexical + common inquiry retriever, 23-entry word-boundary pre-retrieval normalizer, 6-category inquiry policy classifier, 3-layer 5-role RBAC filter & cross-role short-circuit, EN/TL/Taglish detector, DeepSeek/vendor/markdown/citation sanitizer (`cleanAssistantReply`), and category-aware deterministic fallback (`buildGroundedResponseFallback`).
+- `backend/src/services/chatbot-context.service.ts` — Current-page-only server-side live portal context dispatcher across Admin, Faculty/Panelist, Student, and Applicant portals (reusing `AdminDashboardService`, `PanelistDashboardService`, `CurriculumService`, `CorRepository`, `DefenseApplicationsRepository`) + strict `resolvePageTitle` allowlist.
+- `backend/src/services/deepseek-chat.service.ts` — Native `fetch` DeepSeek Chat Completions client (`deepseek-flash`, `temperature: 0.2`, `max_tokens: 1200`, `15s` timeout) + 12-rule / 6-category system prompt builder.
+- `backend/src/routes/chat.routes.ts` — `POST /api/chat` with 20 req/min rate limiter, `optionalAuthenticateJWT`, short follow-up enrichment, DeepSeek call, and deterministic fallback.
+- `backend/src/routes/index.ts` — Mounted `router.use('/chat', chatRoutes)`.
+- `backend/.env.example` — Documented `DEEPSEEK_API_KEY`, `DEEPSEEK_MODEL`, `DEEPSEEK_BASE_URL`.
+- `backend/scripts/verify-chatbot-rag.mjs` — 70-case multilingual RAG & guardrail benchmark.
+- `backend/tests/chatbot-rag.test.ts`, `backend/tests/chatbot-context.test.ts`, `backend/tests/chat.routes.test.ts` — 43 Vitest automated unit & route tests.
 
 ### Frontend (`frontend/`)
-- `frontend/src/components/chatbot/chatbot-widget.tsx` — Upgraded 5-role floating GS Assistant widget with `/applicant/exam` integrity hide and live `/api/chat` integration.
+- `frontend/src/components/chatbot/chatbot-widget.tsx` — Formal 5-role floating GS Assistant widget (crimson/gold institutional header with EARIST seal inside header only, minimalist circular trigger button, formal English quick inquiries, omits `Authorization` on public routes, strict hide on `/applicant/exam`).
+- Public site cleanup: deleted legacy `frontend/src/app/(public)/faq/page.tsx` and 6 unused V1 landing components; converted `/about` and `/programs` into server redirects (`/#about`, `/#programs`).
 
 ---
 
-## 10. Verification & Acceptance Plan
+## 10. Verification & Acceptance Evidence (Accepted 2026-11-22)
 
-Following `docs/superpowers/ENGINEERING_VERIFICATION_POLICY.md`, automated checks and manual/live QA will be executed and reported separately:
+Following `docs/superpowers/ENGINEERING_VERIFICATION_POLICY.md`, automated checks, live API evaluations, and manual QA are recorded separately:
 
-1. **RAG Benchmark Script:** Run `node backend/scripts/verify-chatbot-rag.mjs` and confirm **70/70 (100.0%)** pass, including explicit assertions that `cleanAssistantReply` strips `DeepSeek`, `DeepSeek-V4`, `DeepSeek-R1`, `DeepSeek-Flash`, `Gemini`, `ChatGPT`, `GPT`, `Claude`, `OpenAI`, `large language model`, Markdown syntax, and `Manual Sec.` citations.
-2. **Backend Automated Tests & Typecheck:**
-   - Focused Vitest suite (`chatbot-rag.test.ts`, `chat.routes.test.ts`) covering retrieval, DeepSeek fetch success/timeout/429/missing-key fallback, rate limiting, identity & off-topic short-circuits, conversational routing, and role-scoped live Prisma context (with `prisma.user.findUnique` returning active `tokenVersion: 1`).
-   - Backend `.\node_modules\.bin\tsc.cmd` (0 errors) + full backend Vitest regression check before merge readiness.
-3. **Frontend Typecheck & Production Build:**
-   - Frontend `.\node_modules\.bin\tsc.cmd --noEmit` (0 errors) and `npm run build` (`71/71` pages).
-4. **Live `/api/chat` & Browser QA (reported separately once executed):**
-   - `"What graduate programs are offered by EARIST?"` → returns all 4 Doctoral + 7 Master's programs (with majors) in plain text.
-   - `"Hi, what model are you?"` → identifies strictly as EARIST Graduate School Assistant (never mentions DeepSeek/Gemini/LLM).
-   - `"Thanks for the information!"` / `"Salamat sa iyong impormasyon!"` → warm 1-sentence reply (not an out-of-scope rejection).
-   - `"Ano ang process ng thesis disertation?"` → clean plain-text Taglish steps.
-   - Verify widget is hidden on `/applicant/exam` and live personalized status answers work when signed in as Applicant, Student, Faculty, and Admin.
-
----
-
-## 11. Phased Implementation Plan (Single Feature Branch: `feat/rag-chatbot-deepseek`)
-
-1. **Phase 1 — Knowledge Base & Hybrid RAG Engine (`backend/`):** Port and reconcile `backend/src/data/chatbot-knowledge.json` against the 35-page Manual of Operations PDF and current `main` (PR #59–#67), build `backend/src/services/chatbot-rag.service.ts` with DeepSeek/vendor guardrails, and verify `node backend/scripts/verify-chatbot-rag.mjs` achieves **70/70 (100.0%)** alongside Vitest unit tests (`chatbot-rag.test.ts`).
-2. **Phase 2 — DeepSeek Client, Server-Side Prisma Live Context & `POST /api/chat` (`backend/`):** Implement `chatbot-context.service.ts`, `deepseek-chat.service.ts`, `chat.routes.ts` (rate limiter + `optionalAuthenticateJWT` + automatic local-RAG fallback), mount at `/api/chat`, update `backend/.env.example`, and verify via `chat.routes.test.ts` + `tsc`.
-3. **Phase 3 — 5-Role Floating `ChatbotWidget` & Exam Integrity Guard (`frontend/`):** Upgrade `frontend/src/components/chatbot/chatbot-widget.tsx` for all 5 roles (`public`, `applicant`, `student`, `faculty`, `admin`), live Bearer JWT requests via `getClientBackendBaseUrl()`, no per-reply nav pills, and strict hide on `/applicant/exam`; verify via `tsc --noEmit` and `npm run build`.
-4. **Phase 4 — Full Verification & Live `/api/chat` QA:** Run full backend Vitest regression, benchmark script, backend/frontend builds, and live `/api/chat` checks (reported separately from automated tests per `ENGINEERING_VERIFICATION_POLICY.md`).
+1. **Automated Checks (Passed):**
+   - Backend `tsc`: **0 errors** (`backend/dist` compiled).
+   - Backend Vitest (`chatbot-rag.test.ts` 18, `chatbot-context.test.ts` 12, `chat.routes.test.ts` 13): **43/43 passed**.
+   - 70-case Multilingual RAG & Guardrail Benchmark (`node backend/scripts/verify-chatbot-rag.mjs`): **70/70 passed (100.0%)**.
+   - Frontend `tsc --noEmit` & ESLint: **0 errors / 0 warnings**; `next build`: **70/70 pages passed**.
+2. **Live DeepSeek API & Live MySQL Verification (Passed):**
+   - **6/6 Priority Smoke Tests** (SPED + TF + Master's reqs, `"Are you accepting new students?"`, `"ano po requirements for compre?"`, Freshman + Form 138 undergrad redirect, `"May tanong po ako"`, Pinnacle down operational escalation) + **3/3 UX Polish checks** (`cashier` retrieval + `FMS / Cashier`, `EGAT` spelling, admission-status disclaimer, zero redundant bullets).
+   - **Stratified Batch Evaluation** across 18 real inquiries (3 per category × 6 categories) from the 3,386-row EARIST GS inquiry dataset: **18/18** plain-text/no-citation, **18/18** vendor/model guardrail, **3/3** no premature `"Yes"` on time-sensitive queries, **3/3** undergrad redirect without GS requirement dumping.
+   - **4-Role Live MySQL + DeepSeek Context Verification:** Verified on-page live accuracy and cross-page isolation across live `ADMIN`, `FACULTY`, `STUDENT`, and `APPLICANT` accounts.
+3. **Project-Owner Acceptance:** Reviewed and accepted by project owner on 2026-11-22 for GitHub PR review on `feat/rag-chatbot-deepseek`.
 
