@@ -544,8 +544,8 @@ const SYNONYM_EXPANSIONS: Array<{ pattern: RegExp; tokens: string[] }> = [
   },
   {
     pattern:
-      /\b(tuition|tf|matrikula|bayad|fees?|miscellaneous|augmentation|matriculation|magkano|how\s+much|fms)\b/i,
-    tokens: ["school", "fees", "tuition", "miscellaneous", "fms", "augmentation"],
+      /\b(tuition|tf|matrikula|bayad|fees?|miscellaneous|augmentation|matriculation|magkano|how\s+much|fms|cashier)\b/i,
+    tokens: ["school", "fees", "tuition", "miscellaneous", "fms", "cashier", "augmentation"],
   },
   {
     pattern: /\b(sped|special\s+ed(?:ucation)?|special\s+needs)\b/i,
@@ -817,6 +817,7 @@ const SYNONYM_EXPANSIONS: Array<{ pattern: RegExp; tokens: string[] }> = [
 export const QUERY_ACRONYM_NORMALIZATION_MAP: Readonly<Record<string, string>> = {
   "prof ed": "Professional Education 18 units",
   profed: "Professional Education 18 units",
+  cashier: "Financial Management Services (FMS) Cashier tuition miscellaneous fees",
   sped: "Special Education (SPED) Special Needs",
   tf: "tuition fee",
   compre: "written comprehensive examination",
@@ -1863,9 +1864,9 @@ export function getOperationalTransactionalReply(
   language: QueryLanguage,
 ): string {
   if (language === "tl" || language === "taglish") {
-    return `Nauunawaan ko po na may kaugnayan ang concern ninyo sa EARIST Graduate School, ngunit wala po akong access sa mga personal student records, external Pinnacle accounts, Google Classroom codes, o live office operations (tulad ng walk-in, rescheduling, o document waivers). Mangyaring makipag-ugnayan nang direkta sa Graduate School Office sa ${CANONICAL_GS_EMAIL} o ${CANONICAL_GS_PHONE} — o sa Financial Management Services (FMS) para sa mga concern tungkol sa tuition at bayarin.`;
+    return `Nauunawaan ko po na may kaugnayan ang concern ninyo sa EARIST Graduate School, ngunit wala po akong access sa mga personal student records, external Pinnacle accounts, Google Classroom codes, o live office operations (tulad ng walk-in, rescheduling, o document waivers). Mangyaring makipag-ugnayan nang direkta sa Graduate School Office sa ${CANONICAL_GS_EMAIL} o ${CANONICAL_GS_PHONE} — o sa Cashier / Financial Management Services (FMS) para sa mga concern tungkol sa tuition at bayarin.`;
   }
-  return `I understand your concern relates to EARIST Graduate School, but I do not have access to personal student records, external Pinnacle accounts, Google Classroom codes, or live office operations (such as walk-in hours, rescheduling, or document waivers). Please contact the Graduate School Office directly at ${CANONICAL_GS_EMAIL} or ${CANONICAL_GS_PHONE}, or Financial Management Services (FMS) for tuition and payment concerns.`;
+  return `I understand your concern relates to EARIST Graduate School, but I do not have access to personal student records, external Pinnacle accounts, Google Classroom codes, or live office operations (such as walk-in hours, rescheduling, or document waivers). Please contact the Graduate School Office directly at ${CANONICAL_GS_EMAIL} or ${CANONICAL_GS_PHONE}, or Financial Management Services (FMS) / Cashier for tuition and payment concerns.`;
 }
 
 export function getOutOfScopeFallbackReply(language: QueryLanguage): string {

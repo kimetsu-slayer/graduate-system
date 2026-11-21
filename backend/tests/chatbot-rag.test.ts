@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { resolvePageTitle } from "../src/services/chatbot-context.service";
+import { buildSystemInstruction } from "../src/services/deepseek-chat.service";
 import {
   buildGroundedResponseFallback,
   CANONICAL_GS_EMAIL,
@@ -364,5 +365,37 @@ describe("chatbot-rag.service", () => {
     expect(compreFallback.reply).toContain("75%");
     expect(compreFallback.reply).toContain("Foundation");
     expect(compreFallback.reply).toContain("documentary checklist");
+  });
+
+  it("normalizes cashier queries to School Fees and enforces FMS/Cashier & admission-disclaimer prompt rules", () => {
+    const expanded = normalizeQueryForRetrieval(
+      "Saan po ang cashier para magbayad ng tuition?",
+    );
+    expect(expanded).toContain(
+      "Financial Management Services (FMS) Cashier tuition miscellaneous fees",
+    );
+
+    const cashierRes = retrieveKnowledgeChunks(
+      "Saan po magbabayad sa cashier?",
+      "public",
+      6,
+    );
+    expect(cashierRes.hits[0]?.chunk.id).toBe("policies-school-fees-discipline");
+    const cashierReply = buildGroundedResponseFallback(cashierRes, "public").reply;
+    expect(cashierReply).toContain("Cashier / Financial Management Services (FMS)");
+
+    const opRes = retrieveKnowledgeChunks(
+      "Hindi po gumagana yung pinnacle account ko",
+      "public",
+      6,
+    );
+    const opReply = buildGroundedResponseFallback(opRes, "public").reply;
+    expect(opReply).toContain("Cashier / Financial Management Services (FMS)");
+
+    const systemPrompt = buildSystemInstruction(cashierRes, "public");
+    expect(systemPrompt).toContain("Financial Management Services (FMS) / Cashier");
+    expect(systemPrompt).toContain("EARIST Graduate Admission Test (EGAT)");
+    expect(systemPrompt).toContain("ADMISSION STATUS DISCLAIMER ON APPLICATION STEPS");
+    expect(systemPrompt).toContain("AVOID REDUNDANT BULLETS");
   });
 });
