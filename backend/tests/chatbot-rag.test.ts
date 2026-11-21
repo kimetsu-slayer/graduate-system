@@ -44,12 +44,28 @@ describe("chatbot-rag.service", () => {
     expect(fallback.reply).toContain("MAIP");
     expect(fallback.reply).toContain("MSM");
 
-    // Also verify total count inquiry hits programs-all-overview
+    // Also verify total count and Taglish typo inquiries hit programs-all-overview
     const totalRes = retrieveKnowledgeChunks(
       "Yes what is the total of programs they offering",
       "public",
     );
     expect(totalRes.hits[0]?.chunk.id).toBe("programs-all-overview");
+
+    const taglishTypoRes = retrieveKnowledgeChunks(
+      "Ano po ang mga programs na inoofer ng school? pwede mo bang ibigay yon lahat",
+      "public",
+      6,
+    );
+    expect(taglishTypoRes.isOutOfScope).toBe(false);
+    expect(taglishTypoRes.hits[0]?.chunk.id).toBe("programs-all-overview");
+
+    const taglishCoursesRes = retrieveKnowledgeChunks(
+      "Anong mga course meron kayo?",
+      "public",
+      6,
+    );
+    expect(taglishCoursesRes.isOutOfScope).toBe(false);
+    expect(taglishCoursesRes.hits[0]?.chunk.id).toBe("programs-all-overview");
   });
 
   it("enforces strict RBAC knowledge isolation across public, applicant, student, faculty, and admin", () => {

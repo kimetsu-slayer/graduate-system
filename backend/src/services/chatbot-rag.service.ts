@@ -503,11 +503,22 @@ const STOPWORDS = new Set([
   "siya",
   "subalit",
   "tayo",
+  "bang",
+  "ibigay",
+  "inyo",
+  "inyong",
+  "lahat",
+  "makita",
+  "malaman",
+  "paki",
+  "sana",
   "tungkol",
   "ung",
   "wala",
   "walang",
   "yata",
+  "yon",
+  "yun",
   "yung",
 ]);
 
@@ -764,7 +775,7 @@ const SYNONYM_EXPANSIONS: Array<{ pattern: RegExp; tokens: string[] }> = [
   },
   {
     pattern:
-      /\b(programs?\s+offered|offered\s+programs?|graduate\s+programs?|curricular\s+programs?|courses?\s+offered|what\s+programs?|total\s+(?:number\s+)?(?:of\s+)?programs?|how\s+many\s+(?:graduate\s+)?programs?|16\s+programs?|anong\s+(?:mga\s+)?(?:graduate\s+)?programs?|ilang\s+(?:graduate\s+)?programs?|mga\s+kurso)\b/i,
+      /\b(programs?\s+(?:na\s+)?(?:ino-?o?ff?er|nag-?o?o?ff?er|in-?o?ff?er|offered)|offered\s+programs?|graduate\s+programs?|curricular\s+programs?|courses?\s+(?:na\s+)?(?:ino-?o?ff?er|nag-?o?o?ff?er|in-?o?ff?er|offered)|(?:what|list|all)\s+(?:the\s+)?(?:graduate\s+)?(?:programs?|courses?)|total\s+(?:number\s+)?(?:of\s+)?programs?|how\s+many\s+(?:graduate\s+)?programs?|16\s+programs?|(?:ano|anong|ano-ano)\s+(?:po\s+)?(?:ang\s+)?(?:mga\s+)?(?:graduate\s+)?(?:programs?|courses?|kurso)|(?:mga\s+)?(?:programs?|courses?|kurso)\s+(?:meron|mayroon|available|dito)|ilang\s+(?:graduate\s+)?programs?|mga\s+kurso)\b/i,
     tokens: [
       "graduate",
       "programs",
@@ -999,6 +1010,8 @@ function normalizeText(text: string): string {
     .replace(/\b(rikwayrments|requirments)\b/g, "requirements")
     .replace(/\b(skedyul|iskedyul)\b/g, "schedule")
     .replace(/\b(kurikulum)\b/g, "curriculum")
+    .replace(/\b(ino-?o?ff?er|nag-?o?o?ff?er|o-?o?ff?er|in-?o?ff?er|offerings?)\b/g, "offered")
+    .replace(/\b(kors|kurses|kursos)\b/g, "courses")
     .replace(/[^a-z0-9\s\-]/g, " ")
     .replace(/\s+/g, " ")
     .trim();
