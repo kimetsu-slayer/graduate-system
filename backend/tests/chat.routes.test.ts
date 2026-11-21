@@ -33,8 +33,50 @@ const mockPrisma = vi.hoisted(() => ({
   },
 }));
 
+const mockAdminDashboardData = vi.hoisted(() =>
+  vi.fn().mockResolvedValue({
+    kpis: {
+      enrolledStudents: 31,
+      defenseApplicationsToReview: 4,
+      defensesReadyForScheduling: 3,
+      corSubmissionsToReview: 2,
+    },
+    needsAttention: {
+      defenseApplications: 4,
+      corSubmissions: 2,
+      defensesReadyForScheduling: 3,
+      adviserRequestsForDeanReview: 0,
+    },
+    enrollment: {
+      total: 31,
+      byDegreeLevel: [
+        { degreeLevel: "MASTERS", count: 27 },
+        { degreeLevel: "DOCTORAL", count: 4 },
+      ],
+      topPrograms: [],
+    },
+    thesisPipeline: [
+      { stage: "TITLE", count: 13 },
+      { stage: "PROPOSAL", count: 7 },
+      { stage: "FINAL", count: 3 },
+    ],
+    upcomingDefenses: [],
+    workflowMonitoring: {
+      defensesAwaitingConclusion: 1,
+      rapReportsAwaitingSignatures: 0,
+    },
+    recentActivity: [],
+  }),
+);
+
 vi.mock("../src/config/database", () => ({
   default: mockPrisma,
+}));
+
+vi.mock("../src/services/admin-dashboard.service", () => ({
+  AdminDashboardService: class {
+    getDashboardData = mockAdminDashboardData;
+  },
 }));
 
 import { createApp } from "../src/app";
@@ -327,6 +369,13 @@ describe("POST /api/chat", () => {
     expect(res.status).toBe(200);
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect(res.json.mode).toBe("deepseek-rag");
+    const sentSystemPrompt = (
+      JSON.parse(String((fetchMock.mock.calls[0]?.[1] as RequestInit).body)) as {
+        messages: Array<{ content: string }>;
+      }
+    ).messages[0]?.content;
+    expect(sentSystemPrompt).toContain("Enrolled Graduate Students: 31");
+    expect(sentSystemPrompt).toContain("Defenses Ready for Scheduling: 3");
   });
 
   it("injects server-side Student live context from Prisma for active tokenVersion: 1 session", async () => {

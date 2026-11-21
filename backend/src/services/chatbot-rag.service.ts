@@ -33,6 +33,7 @@ export interface UserLiveStateContext {
   pageTitle?: string;
   activeStatusSummary?: string;
   liveDetailsSummary?: string;
+  currentPageScopeHint?: string;
 }
 
 export interface RetrievalHit {
@@ -1945,7 +1946,41 @@ export function buildGroundedResponseFallback(
     };
   }
 
+  const portalRole = normalizeKnowledgeRole(activeRole);
+  const isPortalRole =
+    portalRole === "student" ||
+    portalRole === "applicant" ||
+    portalRole === "faculty" ||
+    portalRole === "admin";
+  const isLivePageDataQuery =
+    /\b(my\s+(?:current|thesis|dissertation|defense|adviser|stage|step|progress|status|exam|cor|pending|schedule)|status\s+ko|stage\s+ko|step\s+ko|adviser\s+ko|title\s+ko|nasaa?n\s+na\s+ako|anong\s+stage\s+ko|this\s+page|ditong\s+page|current\s+page|currently\s+enrolled|ilan\s+(?:yung|ang|na|po)|how\s+many\s+(?:enrolled|pending|active|upcoming|students?|applicants?|defenses?|cors?|advisees?|essays?|slots?|templates?|memos?|users?)|upcoming\s+defenses?|needs\s+(?:my|your)\s+attention)\b/i.test(
+      retrieval.query,
+    );
+
   if (retrieval.isOutOfScope || retrieval.hits.length === 0) {
+    if (isPortalRole && isLivePageDataQuery && userContext?.pageTitle) {
+      const useTl =
+        retrieval.language === "tl" || retrieval.language === "taglish";
+      if (userContext.liveDetailsSummary) {
+        return {
+          reply: cleanAssistantReply(
+            useTl
+              ? `Base sa live data ng kasalukuyan mong page (${userContext.pageTitle}):\n\n${userContext.liveDetailsSummary}`
+              : `Based on the live data currently displayed on ${userContext.pageTitle}:\n\n${userContext.liveDetailsSummary}`,
+          ),
+          citations: [],
+          relatedRoutes: [],
+        };
+      }
+      return {
+        reply: useTl
+          ? `Walang live operational counts na nakadisplay sa ${userContext.pageTitle}. Lumipat sa kaukulang dashboard o management page sa loob ng portal para ma-check ang mga live numbers na iyon.`
+          : `No live operational counts are displayed on ${userContext.pageTitle}. Please open the relevant dashboard or management page in your portal to view and ask about those numbers.`,
+        citations: [],
+        relatedRoutes: [],
+      };
+    }
+
     return {
       reply: getOutOfScopeFallbackReply(retrieval.language),
       citations: [],
@@ -1973,29 +2008,22 @@ export function buildGroundedResponseFallback(
 
   const replyParts: string[] = [];
 
-  // Prepend live portal/status note only when a logged-in portal user asks about their own active status or current page
-  const portalRole = normalizeKnowledgeRole(activeRole);
-  const isPortalRole =
-    portalRole === "student" ||
-    portalRole === "applicant" ||
-    portalRole === "faculty" ||
-    portalRole === "admin";
-  const isPersonalStatusQuery =
-    /\b(my\s+(?:current|thesis|dissertation|defense|adviser|stage|step|progress|status|exam|cor|pending)|status\s+ko|stage\s+ko|step\s+ko|adviser\s+ko|title\s+ko|nasaa?n\s+na\s+ako|anong\s+stage\s+ko|this\s+page|ditong\s+page)\b/i.test(
-      retrieval.query,
-    );
-  if (isPortalRole && isPersonalStatusQuery && userContext?.pageTitle) {
+  // Prepend live portal/status note only when a logged-in portal user asks about their current page or active status
+  if (
+    isPortalRole &&
+    isLivePageDataQuery &&
+    userContext?.pageTitle &&
+    userContext?.liveDetailsSummary
+  ) {
     const statusNote = userContext.activeStatusSummary
       ? ` (${userContext.activeStatusSummary})`
       : "";
     replyParts.push(
       useTagalog
-        ? `Base sa kasalukuyan mong account sa ${userContext.pageTitle}${statusNote}:`
-        : `Based on your current account on ${userContext.pageTitle}${statusNote}:`,
+        ? `Base sa kasalukuyan mong page (${userContext.pageTitle}${statusNote}):`
+        : `Based on your current page (${userContext.pageTitle}${statusNote}):`,
     );
-    if (userContext.liveDetailsSummary) {
-      replyParts.push(userContext.liveDetailsSummary);
-    }
+    replyParts.push(userContext.liveDetailsSummary);
   }
 
   replyParts.push(primaryAnswer);

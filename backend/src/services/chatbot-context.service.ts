@@ -1,4 +1,9 @@
 import prisma from "../config/database";
+import { CorRepository } from "../repositories/cor.repository";
+import { DashboardRepository } from "../repositories/admin-dashboard.repository";
+import { DefenseApplicationsRepository } from "../repositories/defense-applications.repository";
+import { buildEnrollmentSnapshot } from "./admin-dashboard.rules";
+import { AdminDashboardService } from "./admin-dashboard.service";
 import {
   normalizeKnowledgeRole,
   type KnowledgeRole,
@@ -48,16 +53,32 @@ const PAGE_TITLE_MAP: Array<{ prefix: string; title: string }> = [
   { prefix: "/faculty/dashboard", title: "Faculty Dashboard" },
   { prefix: "/faculty", title: "Faculty Portal" },
 
-  // Admin portal
+  // Admin portal (specific sub-routes listed before parent prefixes)
   { prefix: "/admin/dashboard", title: "Admin Dashboard" },
-  { prefix: "/admin/emails", title: "Admin Email Manager" },
+  { prefix: "/admin/exam/applications", title: "Entrance Exam Applications" },
+  { prefix: "/admin/exam/cor", title: "COR Submissions Verification" },
+  { prefix: "/admin/exam/slots", title: "Exam Schedules & Slots" },
+  { prefix: "/admin/exam/scores", title: "Exam Scores & Results" },
+  { prefix: "/admin/exam/questions", title: "Exam Question Bank" },
   { prefix: "/admin/exam", title: "Admin Entrance Exam Management" },
+  { prefix: "/admin/thesis/applications", title: "Defense Applications" },
+  { prefix: "/admin/thesis/scheduling", title: "Defense Scheduling" },
+  { prefix: "/admin/thesis/advisers", title: "Adviser Requests & Assignments" },
+  { prefix: "/admin/thesis/defense-records", title: "Defense Records" },
+  { prefix: "/admin/thesis/rap-reports", title: "Rapporteur Reports" },
   { prefix: "/admin/thesis", title: "Admin Thesis & Defense Management" },
+  { prefix: "/admin/users/students", title: "Graduate Students Directory" },
+  { prefix: "/admin/users/applicants", title: "Applicants Directory" },
+  { prefix: "/admin/users/panelists", title: "Faculty & Panelists Directory" },
+  { prefix: "/admin/users/administrators", title: "Administrators Directory" },
+  { prefix: "/admin/users/roles", title: "Roles & Permissions" },
   { prefix: "/admin/users", title: "Admin User Management" },
   { prefix: "/admin/analytics", title: "Admin Academic Analytics" },
-  { prefix: "/admin/memos", title: "Admin Announcements & Memos" },
-  { prefix: "/admin/notifications", title: "Admin Notifications" },
   { prefix: "/admin/repository", title: "Admin Research Repository" },
+  { prefix: "/admin/memos", title: "Admin Announcements & Memos" },
+  { prefix: "/admin/emails", title: "Admin Email Manager" },
+  { prefix: "/admin/notifications", title: "Admin Notifications" },
+  { prefix: "/admin/settings/storage", title: "Admin Storage Settings" },
   { prefix: "/admin/settings", title: "Admin System Settings" },
   { prefix: "/admin", title: "Admin Portal" },
 
@@ -557,37 +578,17 @@ export async function buildLivePortalContext(
     }
 
     if (verifiedRole === "admin") {
-      const [
-        pendingCorCount,
-        pendingThesisAppsCount,
-        approvedUnscheduledCount,
-        pendingDeanAdviserReqCount,
-      ] = await Promise.all([
-        prisma.corUpload.count({ where: { status: "PENDING" } }),
-        prisma.thesisRecord.count({ where: { status: "PENDING" } }),
-        prisma.thesisRecord.count({ where: { status: "APPROVED" } }),
-        prisma.adviserRequest.count({
-          where: {
-            adviserStatus: "CONFORMED",
-            deanStatus: "PENDING",
-          },
-        }),
-      ]);
-
-      const parts = [
-        `Pending COR Verifications: ${pendingCorCount}.`,
-        `Pending Defense Applications: ${pendingThesisAppsCount}.`,
-        `Approved Defenses Ready for Scheduling: ${approvedUnscheduledCount}.`,
-        `Adviser Requests Awaiting Dean Approval: ${pendingDeanAdviserReqCount}.`,
-      ];
+      const adminPageContext = await buildAdminPageLiveContext(
+        pathname,
+        pageTitle,
+      );
 
       return {
         role: "admin",
         userContext: {
           userName,
           pageTitle,
-          activeStatusSummary: `${pendingCorCount} pending CORs, ${pendingThesisAppsCount} pending defense applications`,
-          liveDetailsSummary: parts.join(" "),
+          ...adminPageContext,
         },
       };
     }
@@ -603,4 +604,443 @@ export async function buildLivePortalContext(
       userContext: { pageTitle },
     };
   }
+}
+
+interface PageScopedLiveContext {
+  activeStatusSummary?: string;
+  liveDetailsSummary?: string;
+  currentPageScopeHint: string;
+}
+
+function normalizePathname(rawPathname: string): string {
+  const clean = (rawPathname ?? "/").trim().split("?")[0]?.split("#")[0] ?? "/";
+  return clean.replace(/\/+$/, "") || "/";
+}
+
+/**
+ * Builds strict current-page-only live data for Administrator portal pages.
+ * Reuses authoritative read models (AdminDashboardService, DashboardRepository,
+ * DefenseApplicationsRepository, CorRepository) so chatbot numbers match the
+ * rendered UI containers 1:1 with zero drift.
+ */
+async function buildAdminPageLiveContext(
+  rawPathname: string,
+  pageTitle: string,
+): Promise<PageScopedLiveContext> {
+  const pathname = normalizePathname(rawPathname);
+  const scopeHint = `Only live data currently displayed on ${pageTitle} is available here. If asked for live counts or records from another Admin page, politely direct the administrator to open that page (such as Admin Dashboard, Entrance Exam Applications, COR Submissions Verification, Exam Schedules & Slots, Exam Scores & Results, Exam Question Bank, Defense Applications, Defense Scheduling, Adviser Requests & Assignments, Defense Records, Rapporteur Reports, Graduate Students Directory, Applicants Directory, Faculty & Panelists Directory, Administrators Directory, Admin Research Repository, Admin Announcements & Memos, or Admin Email Manager).`;
+
+  // 1. /admin/dashboard (or bare /admin) — exact mirror of AdminDashboardService
+  if (pathname === "/admin/dashboard" || pathname === "/admin") {
+    const dashboardService = new AdminDashboardService();
+    const data = await dashboardService.getDashboardData();
+
+    const mastersCount =
+      data.enrollment.byDegreeLevel.find((d) => d.degreeLevel === "MASTERS")
+        ?.count ?? 0;
+    const doctoralCount =
+      data.enrollment.byDegreeLevel.find((d) => d.degreeLevel === "DOCTORAL")
+        ?.count ?? 0;
+
+    const topProgramsText =
+      data.enrollment.topPrograms.length > 0
+        ? data.enrollment.topPrograms
+            .map(
+              (p) =>
+                `${p.programName} (${p.degreeLevel === "DOCTORAL" ? "Doctoral" : "Master's"}: ${p.count})`,
+            )
+            .join("; ")
+        : "None";
+
+    const titleCount =
+      data.thesisPipeline.find((row) => row.stage === "TITLE")?.count ?? 0;
+    const proposalCount =
+      data.thesisPipeline.find((row) => row.stage === "PROPOSAL")?.count ?? 0;
+    const finalCount =
+      data.thesisPipeline.find((row) => row.stage === "FINAL")?.count ?? 0;
+    const totalActiveThesis = titleCount + proposalCount + finalCount;
+
+    const totalAttentionItems =
+      data.needsAttention.defenseApplications +
+      data.needsAttention.corSubmissions +
+      data.needsAttention.defensesReadyForScheduling +
+      data.needsAttention.adviserRequestsForDeanReview;
+
+    const upcomingText =
+      data.upcomingDefenses.length > 0
+        ? data.upcomingDefenses
+            .map(
+              (d) =>
+                `${d.studentName} (${humanizeThesisStage(d.defenseType)}, ${d.defenseDate} at ${d.defenseTime}${d.venueOrLink ? `, ${d.venueOrLink}` : ""})`,
+            )
+            .join("; ")
+        : "None scheduled";
+
+    const parts = [
+      `KPI Cards: Enrolled Graduate Students: ${data.kpis.enrolledStudents}; Defense Applications to Review: ${data.kpis.defenseApplicationsToReview}; Defenses Ready for Scheduling: ${data.kpis.defensesReadyForScheduling}; COR Submissions to Review: ${data.kpis.corSubmissionsToReview}.`,
+      `Needs Your Attention (${totalAttentionItems} items total): Defense Applications to Review: ${data.needsAttention.defenseApplications}; COR Submissions to Review: ${data.needsAttention.corSubmissions}; Defenses Ready for Scheduling: ${data.needsAttention.defensesReadyForScheduling}; Adviser Requests for Dean Review: ${data.needsAttention.adviserRequestsForDeanReview}.`,
+      `Enrollment Snapshot: ${data.enrollment.total} enrolled graduate students (${mastersCount} Master's, ${doctoralCount} Doctoral). Top Programs by Enrollment: ${topProgramsText}.`,
+      `Students by Thesis Stage (${totalActiveThesis} students with an active thesis record): Title: ${titleCount}; Proposal: ${proposalCount}; Final: ${finalCount}.`,
+      `Upcoming Defenses (${data.upcomingDefenses.length} shown): ${upcomingText}.`,
+      `Workflow Monitoring: Defenses Awaiting Conclusion: ${data.workflowMonitoring.defensesAwaitingConclusion}; RAP Reports Awaiting Signatures: ${data.workflowMonitoring.rapReportsAwaitingSignatures}.`,
+    ];
+
+    return {
+      activeStatusSummary: `${data.kpis.enrolledStudents} enrolled graduate students, ${totalAttentionItems} items needing attention`,
+      liveDetailsSummary: parts.join(" "),
+      currentPageScopeHint: scopeHint,
+    };
+  }
+
+  // 2. /admin/exam/applications
+  if (pathname.startsWith("/admin/exam/applications")) {
+    const [total, pending, approved, taken, passed, failed] = await Promise.all([
+      prisma.entranceExamApplication.count(),
+      prisma.entranceExamApplication.count({ where: { status: "PENDING" } }),
+      prisma.entranceExamApplication.count({ where: { status: "APPROVED" } }),
+      prisma.entranceExamApplication.count({ where: { status: "TAKEN" } }),
+      prisma.entranceExamApplication.count({ where: { status: "PASSED" } }),
+      prisma.entranceExamApplication.count({ where: { status: "FAILED" } }),
+    ]);
+
+    return {
+      activeStatusSummary: `${total} total entrance exam applications`,
+      liveDetailsSummary: `Entrance Exam Applications: Total: ${total}; Pending: ${pending}; Approved / Scheduled: ${approved}; Taken (Awaiting Evaluation/Release): ${taken}; Passed: ${passed}; Failed: ${failed}.`,
+      currentPageScopeHint: scopeHint,
+    };
+  }
+
+  // 3. /admin/exam/cor
+  if (pathname.startsWith("/admin/exam/cor")) {
+    const corRepo = new CorRepository();
+    const [pendingQueue, verifiedCount, rejectedCount] = await Promise.all([
+      corRepo.getPendingUploads(),
+      prisma.corUpload.count({ where: { status: "VERIFIED" } }),
+      prisma.corUpload.count({ where: { status: "REJECTED" } }),
+    ]);
+
+    return {
+      activeStatusSummary: `${pendingQueue.length} COR submissions awaiting verification`,
+      liveDetailsSummary: `COR Submissions Verification: Pending Verification (actionable queue): ${pendingQueue.length}; Verified: ${verifiedCount}; Rejected: ${rejectedCount}.`,
+      currentPageScopeHint: scopeHint,
+    };
+  }
+
+  // 4. /admin/exam/slots
+  if (pathname.startsWith("/admin/exam/slots")) {
+    const slots = await prisma.examSlot.findMany({
+      select: { isActive: true, maxSlots: true, slotsTaken: true },
+    });
+    const activeSlots = slots.filter((s) => s.isActive);
+    const totalCapacity = activeSlots.reduce((sum, s) => sum + s.maxSlots, 0);
+    const totalBooked = activeSlots.reduce((sum, s) => sum + s.slotsTaken, 0);
+    const remaining = Math.max(0, totalCapacity - totalBooked);
+
+    return {
+      activeStatusSummary: `${activeSlots.length} active exam slots (${remaining} remaining seats)`,
+      liveDetailsSummary: `Exam Schedules & Slots: Total Slots Configured: ${slots.length}; Active Slots: ${activeSlots.length}; Total Active Capacity: ${totalCapacity}; Seats Booked: ${totalBooked}; Remaining Seats: ${remaining}.`,
+      currentPageScopeHint: scopeHint,
+    };
+  }
+
+  // 5. /admin/exam/scores
+  if (pathname.startsWith("/admin/exam/scores")) {
+    const [pendingEssayEval, evaluatedAwaitingRelease, passedCount, failedCount] =
+      await Promise.all([
+        prisma.entranceExamApplication.count({
+          where: { status: "TAKEN", score: { essayEvaluatedAt: null } },
+        }),
+        prisma.entranceExamApplication.count({
+          where: { status: "TAKEN", score: { essayEvaluatedAt: { not: null } } },
+        }),
+        prisma.entranceExamApplication.count({ where: { status: "PASSED" } }),
+        prisma.entranceExamApplication.count({ where: { status: "FAILED" } }),
+      ]);
+
+    return {
+      activeStatusSummary: `${pendingEssayEval} awaiting essay evaluation, ${evaluatedAwaitingRelease} ready for result release`,
+      liveDetailsSummary: `Exam Scores & Results: Awaiting Essay Evaluation: ${pendingEssayEval}; Essay Evaluated & Awaiting Official Release: ${evaluatedAwaitingRelease}; Released Passed: ${passedCount}; Released Failed: ${failedCount}.`,
+      currentPageScopeHint: scopeHint,
+    };
+  }
+
+  // 6. /admin/exam/questions
+  if (pathname.startsWith("/admin/exam/questions")) {
+    const [totalQuestions, mcQuestions, essayQuestions, activeSelected] =
+      await Promise.all([
+        prisma.examQuestion.count(),
+        prisma.examQuestion.count({ where: { type: "MULTIPLE_CHOICE" } }),
+        prisma.examQuestion.count({ where: { type: "ESSAY" } }),
+        prisma.examQuestionSelection.count(),
+      ]);
+
+    return {
+      activeStatusSummary: `${totalQuestions} questions in bank (${activeSelected} active)`,
+      liveDetailsSummary: `Exam Question Bank: Total Questions: ${totalQuestions}; Multiple Choice: ${mcQuestions}; Essay: ${essayQuestions}; Selected Active Questions: ${activeSelected}.`,
+      currentPageScopeHint: scopeHint,
+    };
+  }
+
+  // 7. /admin/thesis/applications
+  if (pathname.startsWith("/admin/thesis/applications")) {
+    const defenseAppsRepo = new DefenseApplicationsRepository();
+    const [needsReview, ready, totalRecords] = await Promise.all([
+      defenseAppsRepo.getDefenseApplicationsPaginated({
+        page: 1,
+        pageSize: 1,
+        bucket: "NEEDS_REVIEW",
+      }),
+      defenseAppsRepo.getDefenseApplicationsPaginated({
+        page: 1,
+        pageSize: 1,
+        bucket: "READY",
+      }),
+      prisma.thesisRecord.count(),
+    ]);
+
+    return {
+      activeStatusSummary: `${needsReview.total} defense applications to review, ${ready.total} ready for scheduling`,
+      liveDetailsSummary: `Defense Applications: Needs Review: ${needsReview.total}; Approved & Ready for Scheduling: ${ready.total}; Total Thesis Records: ${totalRecords}.`,
+      currentPageScopeHint: scopeHint,
+    };
+  }
+
+  // 8. /admin/thesis/scheduling
+  if (pathname.startsWith("/admin/thesis/scheduling")) {
+    const defenseAppsRepo = new DefenseApplicationsRepository();
+    const dashboardRepo = new DashboardRepository();
+    const [ready, upcoming, awaitingConclusion] = await Promise.all([
+      defenseAppsRepo.getDefenseApplicationsPaginated({
+        page: 1,
+        pageSize: 1,
+        bucket: "READY",
+      }),
+      dashboardRepo.getUpcomingDefenses(5),
+      dashboardRepo.getDefensesAwaitingConclusionCount(),
+    ]);
+    const upcomingText =
+      upcoming.length > 0
+        ? upcoming
+            .map(
+              (d) =>
+                `${d.studentName} (${humanizeThesisStage(d.defenseType)}, ${d.defenseDate} at ${d.defenseTime})`,
+            )
+            .join("; ")
+        : "None scheduled";
+
+    return {
+      activeStatusSummary: `${ready.total} defenses ready for scheduling, ${upcoming.length} upcoming`,
+      liveDetailsSummary: `Defense Scheduling: Ready for Scheduling: ${ready.total}; Upcoming Scheduled Defenses (${upcoming.length} shown): ${upcomingText}; Defenses Awaiting Conclusion: ${awaitingConclusion}.`,
+      currentPageScopeHint: scopeHint,
+    };
+  }
+
+  // 9. /admin/thesis/advisers
+  if (pathname.startsWith("/admin/thesis/advisers")) {
+    const dashboardRepo = new DashboardRepository();
+    const [deanReviewCount, awaitingAdviserCount, activeAssignments] =
+      await Promise.all([
+        dashboardRepo.getAdviserRequestsForDeanReviewCount(),
+        prisma.adviserRequest.count({
+          where: { status: "PENDING", adviserStatus: "PENDING" },
+        }),
+        prisma.adviserAssignment.count({ where: { isActive: true } }),
+      ]);
+
+    return {
+      activeStatusSummary: `${deanReviewCount} adviser requests awaiting Dean review`,
+      liveDetailsSummary: `Adviser Requests & Assignments: Awaiting Dean Review (Adviser Conformed): ${deanReviewCount}; Awaiting Adviser Conforme: ${awaitingAdviserCount}; Active Adviser Assignments: ${activeAssignments}.`,
+      currentPageScopeHint: scopeHint,
+    };
+  }
+
+  // 10. /admin/thesis/defense-records
+  if (pathname.startsWith("/admin/thesis/defense-records")) {
+    const [scheduled, inProgress, awaitingConclusion, concluded, cancelled] =
+      await Promise.all([
+        prisma.defenseSchedule.count({ where: { sessionStatus: "SCHEDULED" } }),
+        prisma.defenseSchedule.count({ where: { sessionStatus: "IN_PROGRESS" } }),
+        prisma.defenseSchedule.count({
+          where: { sessionStatus: "AWAITING_CONCLUSION" },
+        }),
+        prisma.defenseSchedule.count({ where: { sessionStatus: "CONCLUDED" } }),
+        prisma.defenseSchedule.count({ where: { sessionStatus: "CANCELLED" } }),
+      ]);
+
+    return {
+      activeStatusSummary: `${concluded} concluded defenses, ${scheduled} scheduled`,
+      liveDetailsSummary: `Defense Records: Scheduled: ${scheduled}; In Progress: ${inProgress}; Awaiting Conclusion: ${awaitingConclusion}; Concluded: ${concluded}; Cancelled: ${cancelled}.`,
+      currentPageScopeHint: scopeHint,
+    };
+  }
+
+  // 11. /admin/thesis/rap-reports
+  if (pathname.startsWith("/admin/thesis/rap-reports")) {
+    const dashboardRepo = new DashboardRepository();
+    const [awaitingSignatures, draftCount, finalizedCount, totalReports] =
+      await Promise.all([
+        dashboardRepo.getRapReportsAwaitingSignaturesCount(),
+        prisma.rapReport.count({ where: { status: "DRAFT" } }),
+        prisma.rapReport.count({
+          where: { status: { in: ["ALL_SIGNED", "FINALIZED"] } },
+        }),
+        prisma.rapReport.count(),
+      ]);
+
+    return {
+      activeStatusSummary: `${awaitingSignatures} RAP reports awaiting signatures`,
+      liveDetailsSummary: `Rapporteur Reports: Total Reports: ${totalReports}; Draft: ${draftCount}; Awaiting Signatures: ${awaitingSignatures}; All Signed / Finalized: ${finalizedCount}.`,
+      currentPageScopeHint: scopeHint,
+    };
+  }
+
+  // 12. /admin/users/students
+  if (pathname.startsWith("/admin/users/students")) {
+    const dashboardRepo = new DashboardRepository();
+    const enrolledRows = await dashboardRepo.getEnrolledStudents();
+    const snapshot = buildEnrollmentSnapshot(enrolledRows);
+    const mastersCount =
+      snapshot.byDegreeLevel.find((d) => d.degreeLevel === "MASTERS")?.count ??
+      0;
+    const doctoralCount =
+      snapshot.byDegreeLevel.find((d) => d.degreeLevel === "DOCTORAL")?.count ??
+      0;
+    const topProgramsText =
+      snapshot.topPrograms.length > 0
+        ? snapshot.topPrograms
+            .map((p) => `${p.programName}: ${p.count}`)
+            .join("; ")
+        : "None";
+
+    return {
+      activeStatusSummary: `${snapshot.total} enrolled graduate students`,
+      liveDetailsSummary: `Graduate Students Directory: Total Enrolled Students: ${snapshot.total} (Master's: ${mastersCount}, Doctoral: ${doctoralCount}). Top Programs: ${topProgramsText}.`,
+      currentPageScopeHint: scopeHint,
+    };
+  }
+
+  // 13. /admin/users/applicants
+  if (pathname.startsWith("/admin/users/applicants")) {
+    const [totalApplicants, scheduledApps, takenApps, passedApps, failedApps] =
+      await Promise.all([
+        prisma.student.count({ where: { admissionStatus: "APPLICANT" } }),
+        prisma.entranceExamApplication.count({
+          where: { status: { in: ["PENDING", "APPROVED"] } },
+        }),
+        prisma.entranceExamApplication.count({ where: { status: "TAKEN" } }),
+        prisma.entranceExamApplication.count({ where: { status: "PASSED" } }),
+        prisma.entranceExamApplication.count({ where: { status: "FAILED" } }),
+      ]);
+
+    return {
+      activeStatusSummary: `${totalApplicants} applicants currently in applicant status`,
+      liveDetailsSummary: `Applicants Directory: Active Applicants (Not Yet Promoted to Enrolled): ${totalApplicants}; Entrance Exam Applications — Scheduled/Pending: ${scheduledApps}, Taken (Awaiting Evaluation/Release): ${takenApps}, Passed: ${passedApps}, Failed: ${failedApps}.`,
+      currentPageScopeHint: scopeHint,
+    };
+  }
+
+  // 14. /admin/users/panelists
+  if (pathname.startsWith("/admin/users/panelists")) {
+    const [activePanelists, essayEvaluators] = await Promise.all([
+      prisma.panelist.count({ where: { user: { isActive: true } } }),
+      prisma.panelist.count({
+        where: { user: { isActive: true }, canEvaluateEssays: true },
+      }),
+    ]);
+
+    return {
+      activeStatusSummary: `${activePanelists} active faculty/panelists`,
+      liveDetailsSummary: `Faculty & Panelists Directory: Active Faculty / Panelists: ${activePanelists}; Authorized Entrance Exam Essay Evaluators: ${essayEvaluators}.`,
+      currentPageScopeHint: scopeHint,
+    };
+  }
+
+  // 15. /admin/users/administrators
+  if (pathname.startsWith("/admin/users/administrators")) {
+    const [activeAdmins, fullAdmins, restrictedAdmins] = await Promise.all([
+      prisma.user.count({ where: { role: "ADMIN", isActive: true } }),
+      prisma.user.count({
+        where: { role: "ADMIN", isActive: true, adminAccessLevel: "FULL" },
+      }),
+      prisma.user.count({
+        where: { role: "ADMIN", isActive: true, adminAccessLevel: "RESTRICTED" },
+      }),
+    ]);
+
+    return {
+      activeStatusSummary: `${activeAdmins} active administrators`,
+      liveDetailsSummary: `Administrators Directory: Active Administrators: ${activeAdmins} (Full Access: ${fullAdmins}, Restricted Access: ${restrictedAdmins}).`,
+      currentPageScopeHint: scopeHint,
+    };
+  }
+
+  // 16. /admin/users/roles
+  if (pathname.startsWith("/admin/users/roles")) {
+    const [admins, panelists, students, applicants, customRoles] =
+      await Promise.all([
+        prisma.user.count({ where: { role: "ADMIN", isActive: true } }),
+        prisma.user.count({ where: { role: "PANELIST", isActive: true } }),
+        prisma.user.count({ where: { role: "STUDENT", isActive: true } }),
+        prisma.user.count({ where: { role: "APPLICANT", isActive: true } }),
+        prisma.customRole.count(),
+      ]);
+
+    return {
+      activeStatusSummary: `${admins + panelists + students + applicants} active accounts across 4 roles`,
+      liveDetailsSummary: `Roles & Permissions: Active Administrators: ${admins}; Active Faculty/Panelists: ${panelists}; Active Graduate Students: ${students}; Active Applicants: ${applicants}; Custom Roles Configured: ${customRoles}.`,
+      currentPageScopeHint: scopeHint,
+    };
+  }
+
+  // 17. /admin/repository
+  if (pathname.startsWith("/admin/repository")) {
+    const [totalEntries, publicEntries, privateEntries] = await Promise.all([
+      prisma.eLibrary.count(),
+      prisma.eLibrary.count({ where: { isPublic: true } }),
+      prisma.eLibrary.count({ where: { isPublic: false } }),
+    ]);
+
+    return {
+      activeStatusSummary: `${publicEntries} published repository entries (${totalEntries} total)`,
+      liveDetailsSummary: `Admin Research Repository: Total Repository Entries: ${totalEntries}; Publicly Published: ${publicEntries}; Unpublished / Pending Review: ${privateEntries}.`,
+      currentPageScopeHint: scopeHint,
+    };
+  }
+
+  // 18. /admin/memos
+  if (pathname.startsWith("/admin/memos")) {
+    const [activeMemos, sentMemos, archivedMemos] = await Promise.all([
+      prisma.memo.count({ where: { isArchived: false } }),
+      prisma.memo.count({ where: { isArchived: false, sentAt: { not: null } } }),
+      prisma.memo.count({ where: { isArchived: true } }),
+    ]);
+
+    return {
+      activeStatusSummary: `${activeMemos} active announcements & memos`,
+      liveDetailsSummary: `Admin Announcements & Memos: Active Memos: ${activeMemos}; Sent / Published: ${sentMemos}; Archived: ${archivedMemos}.`,
+      currentPageScopeHint: scopeHint,
+    };
+  }
+
+  // 19. /admin/emails
+  if (pathname.startsWith("/admin/emails")) {
+    const [activeTemplates, sentLogs, queuedLogs, failedLogs] =
+      await Promise.all([
+        prisma.emailTemplate.count({ where: { isActive: true } }),
+        prisma.emailLog.count({ where: { status: "SENT" } }),
+        prisma.emailLog.count({ where: { status: "QUEUED" } }),
+        prisma.emailLog.count({ where: { status: "FAILED" } }),
+      ]);
+
+    return {
+      activeStatusSummary: `${activeTemplates} active email templates, ${sentLogs} sent logs`,
+      liveDetailsSummary: `Admin Email Manager: Active Templates: ${activeTemplates}; Email Delivery Logs — Sent: ${sentLogs}, Queued: ${queuedLogs}, Failed: ${failedLogs}.`,
+      currentPageScopeHint: scopeHint,
+    };
+  }
+
+  // 20. Non-live-data Admin pages (/admin/analytics, /admin/settings, /admin/notifications)
+  return {
+    currentPageScopeHint: `No live operational database counts are displayed on ${pageTitle}. If the administrator asks for live counts or records (such as enrolled students, pending CORs, defense applications, exam slots, or user totals), politely explain that you only view live data on the current page and direct them to open Admin Dashboard or the relevant Admin management page.`,
+  };
 }
