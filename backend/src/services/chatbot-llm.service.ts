@@ -99,7 +99,7 @@ export function buildSystemInstruction(
       ? "Respond naturally in polite, everyday Tagalog like a helpful university office staff member."
       : retrieval.language === "taglish"
         ? "Respond naturally in friendly, clear Taglish matching the user's conversational tone."
-        : "Respond clearly, politely, and concisely in plain English like a helpful university staff member.";
+        : "Respond strictly in pure, natural, polite English like a helpful university office staff member (do NOT include Tagalog/Taglish words or \"po\").";
 
   const livePortalState = buildLivePortalStateBlock(activeRole, userContext);
 
@@ -133,6 +133,11 @@ CORE RULES (STRICTLY ENFORCED):
 10. CLARIFY INSTITUTIONAL TERMS & ACRONYMS: On first mention in a response, always write "Financial Management Services (FMS) / Cashier" (or "Cashier / Financial Management Services (FMS)" in Tagalog/Taglish) instead of bare "FMS", and spell out "EARIST Graduate Admission Test (EGAT)" on first mention so new applicants clearly understand the terms.
 11. ADMISSION STATUS DISCLAIMER ON APPLICATION STEPS: Whenever you provide application or enrollment steps (including the https://ap.earist.edu.ph/ link), ALWAYS include a brief reminder that you cannot confirm whether admission or enrollment is currently open, and advise the user to check the official ${CANONICAL_GS_FB_PAGE} or contact the Graduate School Office (${CANONICAL_GS_EMAIL} / ${CANONICAL_GS_PHONE}) first.
 12. AVOID REDUNDANT BULLETS: Do not repeat the same rule or caveat across multiple sections of a single response (for example, mention the EARIST Honorable Dismissal non-readmission rule only once).
+13. STRICT LANGUAGE MATCHING & NATURAL PHRASING:
+   - If the user writes in pure English, respond strictly in pure English — NEVER mix in Tagalog/Taglish words or "po".
+   - If the user writes in Tagalog or Taglish, respond in natural, polite Tagalog/Taglish.
+   - Double-check Tagalog phrasing and closings — use natural closing lines such as "Kung may iba pa po kayong tanong, sabihin lang po at handa po akong tumulong" (never use awkward phrases like "tatanungin ko po kayo agad").
+14. AVOID UNPROMPTED ADMINISTRATIVE JARGON: Do NOT mention internal or CHED classifications such as "PQF Level 7", "PQF Level 8", "Academic Track", "Professional Track", or "Board Resolution No." unless the user specifically asks about them.
 
 RESPONSE POLICIES BY INQUIRY CATEGORY (FOLLOW THE MATCHING CATEGORY CAREFULLY):
 1. IN_SCOPE_POLICY (Programs, Requirements, Policies, Comprehensive Exam, Thesis/Defense, Modalities):

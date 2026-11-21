@@ -109,11 +109,22 @@ describe("chatbot-rag.service", () => {
 
   it("detects English, Tagalog, and Taglish accurately", () => {
     expect(detectQueryLanguage("What doctoral programs are offered?")).toBe("en");
+    expect(
+      detectQueryLanguage(
+        "May I inquire if you offer MA Psychology (Industrial Psychology) and if I can get a copy of your assessment forms involving the curriculum, fees to be paid, etc. Looking forward towards your response",
+      ),
+    ).toBe("en");
+    expect(
+      detectQueryLanguage("When is the entrance examination in May 2026?"),
+    ).toBe("en");
     expect(detectQueryLanguage("Sino ang kasalukuyang presidente ng EARIST?")).toBe(
       "tl",
     );
     expect(
       detectQueryLanguage("Ano ang process ng thesis disertation?"),
+    ).toBe("taglish");
+    expect(
+      detectQueryLanguage("May SPED units po kayo? Magkano TF?"),
     ).toBe("taglish");
   });
 
@@ -397,5 +408,7 @@ describe("chatbot-rag.service", () => {
     expect(systemPrompt).toContain("EARIST Graduate Admission Test (EGAT)");
     expect(systemPrompt).toContain("ADMISSION STATUS DISCLAIMER ON APPLICATION STEPS");
     expect(systemPrompt).toContain("AVOID REDUNDANT BULLETS");
+    expect(systemPrompt).toContain("STRICT LANGUAGE MATCHING & NATURAL PHRASING");
+    expect(systemPrompt).toContain("AVOID UNPROMPTED ADMINISTRATIVE JARGON");
   });
 });

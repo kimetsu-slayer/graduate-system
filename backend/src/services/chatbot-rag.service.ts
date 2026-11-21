@@ -1034,17 +1034,25 @@ function tokenize(text: string, expandSynonyms = false): string[] {
   return result;
 }
 
+const ENGLISH_MODAL_OR_MONTH_MAY_PATTERN =
+  /\bmay\s+(?:i|we|you|they|he|she|it|be|have|also|apply|enroll|enrol|submit|take|get|inquire|ask|request|contact|check|visit|still|not|need|use|avail|qualify|\d{1,2})\b|\b(?:you|we|i|they|students?|applicants?|candidates?|faculty|admins?|it|this|that|in|on|by|from|until|before|after)\s+may\b/i;
+
 /**
  * Detects whether the user inquiry is English, Tagalog, or Taglish.
  */
 export function detectQueryLanguage(query: string): QueryLanguage {
   const lower = query.toLowerCase();
   const words = lower.replace(/[^a-z0-9\s\-]/g, " ").split(/\s+/).filter(Boolean);
+  const isEnglishMay = ENGLISH_MODAL_OR_MONTH_MAY_PATTERN.test(lower);
 
   let tagalogHits = 0;
   let englishHits = 0;
 
   for (const word of words) {
+    if (word === "may" && isEnglishMay) {
+      englishHits++;
+      continue;
+    }
     if (
       TAGALOG_MARKERS.has(word) ||
       /^(mag|nag|pag|nakapag|pinag|ipapa|ipa|ma|na|pa)-[a-z]{2,}$/.test(word)
