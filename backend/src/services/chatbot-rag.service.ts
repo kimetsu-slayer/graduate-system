@@ -1506,9 +1506,9 @@ export function getGreetingReply(
 ): string {
   const roleLabel = normalizeKnowledgeRole(activeRole);
   if (language === "tl" || language === "taglish") {
-    return `Kumusta! Ako ang EARIST Graduate School Assistant${roleLabel ? ` (${roleLabel} view)` : ""}. Maaari kang magtanong sa English, Tagalog, o Taglish tungkol sa admissions, academic policies, thesis process, o paggamit ng portal.`;
+    return `Magandang araw. Ako ang EARIST Graduate School Assistant${roleLabel && roleLabel !== "public" ? ` (${roleLabel} portal)` : ""}. Paano kita matutulungan tungkol sa mga graduate program, entrance examination, academic policies, o proseso ng thesis?`;
   }
-  return `Hello! I'm the EARIST Graduate School Assistant${roleLabel ? ` (${roleLabel} view)` : ""}. You can ask me in English, Tagalog, or Taglish about admissions, academic policies, thesis procedures, or navigating the portal.`;
+  return `Good day. I am the EARIST Graduate School Assistant${roleLabel && roleLabel !== "public" ? ` (${roleLabel} portal)` : ""}. How may I assist you regarding graduate programs, entrance examination guidelines, academic policies, or thesis procedures?`;
 }
 
 export function getRoleRestrictedReply(
@@ -1520,8 +1520,8 @@ export function getRoleRestrictedReply(
 
   if (roleKey === "public") {
     return isTl
-      ? `Pangkalahatang impormasyon tungkol sa EARIST Graduate School at public admissions guide lang ang maibibigay ko dito. Ang internal portal navigation at tools para sa Applicants, Students, Faculty, at Administrators ay para lamang sa mga naka-sign in na authorized account. Kung kailangan mo ng tulong sa iyong account, makipag-ugnayan sa ${CANONICAL_GS_EMAIL} o ${CANONICAL_GS_PHONE}.`
-      : `I can only provide general EARIST Graduate School information and public admissions guidance here. Internal portal navigation and tools for Applicants, Students, Faculty, and Administrators are restricted to signed-in authorized accounts. If you need assistance with portal access, please contact the Graduate School Office at ${CANONICAL_GS_EMAIL} or ${CANONICAL_GS_PHONE}.`;
+      ? `Pangkalahatang impormasyon tungkol sa EARIST Graduate School at public portal guide lang ang maibibigay ko dito. Ang internal portal navigation at tools para sa Applicants, Students, Faculty, at Administrators ay para lamang sa mga naka-sign in na authorized account. Kung kailangan mo ng tulong sa iyong account, makipag-ugnayan sa ${CANONICAL_GS_EMAIL} o ${CANONICAL_GS_PHONE}.`
+      : `I can only provide general EARIST Graduate School information and public portal guidance here. Internal portal navigation and tools for Applicants, Students, Faculty, and Administrators are restricted to signed-in authorized accounts. If you need assistance with portal access, please contact the Graduate School Office at ${CANONICAL_GS_EMAIL} or ${CANONICAL_GS_PHONE}.`;
   }
 
   const roleNameMap: Record<Exclude<KnowledgeRole, "public">, string> = {

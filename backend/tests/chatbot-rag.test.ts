@@ -212,4 +212,17 @@ describe("chatbot-rag.service", () => {
     expect(sigReply).not.toContain("open E-Signatures");
     expect(sigReply).not.toContain("buksan ang E-Signatures");
   });
+
+  it("clarifies that initial admission applications use https://ap.earist.edu.ph/ while GS-IS is for the online entrance examination", () => {
+    const applyRes = retrieveKnowledgeChunks(
+      "How do I apply and take the entrance examination?",
+      "public",
+    );
+    expect(applyRes.hits[0]?.chunk.id).toBe("system-apply-pinnacle-register");
+
+    const reply = buildGroundedResponseFallback(applyRes, "public").reply;
+    expect(reply).toContain("https://ap.earist.edu.ph/");
+    expect(reply).toContain("not for initial admission applications");
+    expect(reply).toContain("Entrance Examination");
+  });
 });
