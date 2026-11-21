@@ -275,6 +275,17 @@ Current repository and institutional-reference facts:
 
 **Phase 2 follow-on scope (explicitly deferred):** Enrolled-student Bridging (`GS-014`), formal Curriculum Shift Waiver (`GS-023`), printable/PDF Plan of Coursework export, and Continuing Student COR onboarding (`CONT-STUDENT-1`).
 
+## 3.4 Completed Package — Multilingual RAG AI Chatbot & Current-Page Live Context (`RAG-CHATBOT-DEEPSEEK`)
+
+**Status:** ✅ **ACCEPTED on `feat/rag-chatbot-deepseek` (2026-11-22 — ready for GitHub PR review)** (spec: `docs/superpowers/specs/2026-11-21-rag-chatbot-deepseek-integration-design.md`).
+
+| Phase | Package | Accepted Scope |
+| --- | --- | --- |
+| ✅ **Core RAG & Widget** | DeepSeek Hybrid RAG + 5-Role `ChatbotWidget` + RBAC + Public Cleanup | Implemented backend-owned `POST /api/chat` (`20 req/min` rate limiter, `optionalAuthenticateJWT`, DeepSeek `deepseek-flash` via native `fetch` with automatic deterministic `local-rag` fallback), reconciled 71-chunk Manual & production knowledge base (**16 total graduate programs: 4 Doctoral + 12 Master's**), 3-layer 5-role RBAC isolation, vendor/Markdown/citation sanitization, formal `ChatbotWidget` with `/applicant/exam` integrity hide, and public page cleanup (deleted legacy `/faq` & 6 unused V1 components; redirected `/about` & `/programs`). |
+| ✅ **6-Category Matrix & Normalizer** | Research-Backed Response Policy Matrix + 23-Entry Pre-Retrieval Normalizer | Added 6-category inquiry policy classification (`IN_SCOPE_POLICY`, `HYBRID_PARTIAL`, `TIME_SENSITIVE_LIVE`, `OPERATIONAL_TRANSACTIONAL`, `OUT_OF_SCOPE_UNDERGRAD`, `VAGUE_CONVERSATIONAL`), 23-entry word-boundary pre-retrieval normalizer (`SPED`, `TF`, `compre`, `TOR`, `prof ed`, `cashier`, etc.), `Financial Management Services (FMS) / Cashier` & `EARIST Graduate Admission Test (EGAT)` clarity, brief admission-status disclaimer on `https://ap.earist.edu.ph/` steps, and zero redundant bullets. |
+| ✅ **Phases 1–4 Live Context** | Current-Page-Only Authoritative Live Context (All 4 Authenticated Roles) | Replaced ad-hoc counts with strict pathname-dispatched server-side live context reusing `AdminDashboardService` (`/admin/dashboard` + all `/admin/*` pages, fixing `31` enrolled & `3` ready-for-scheduling drift), `PanelistDashboardService` (`/panelist/*` & `/faculty/*`), `CurriculumService` + stage-scoped Thesis context (`/student/*`), and Applicant schedule/results/COR context (`/applicant/*`, zero unreleased-score leak & `/applicant/exam` guard) — zero DOM scraping and clean cross-page in-portal redirects. |
+| ✅ **Verification** | Automated + Live DeepSeek + 4-Role MySQL Verification | Backend `tsc` (0 errors), Vitest **43/43 passed**, 70-case RAG benchmark **70/70 (100.0%)**, frontend `tsc`/ESLint (0 errors) & `next build` (**70/70 pages**), live DeepSeek 6-category smoke tests + 18-row stratified CSV eval (**18/18** format/vendor compliance, **3/3** no premature Yes, **3/3** undergrad redirect), and live 4-role MySQL+DeepSeek verification. |
+
 ### Authoritative 16 Graduate School Programs (`PROG-1` Seed Target)
 
 - **Doctoral Programs (`DOCTORAL`, Professional Track, PQF Level 8, Default Max Residency: 6 years):**
@@ -886,12 +897,12 @@ The master checklist should retain visibility of major completed foundations so 
 
 | Status | Item | Current / target state |
 | --- | --- | --- |
-| 🟡 | Chatbot/RAG | Not yet treated as fully implemented/production-ready. Requires implementation-state audit before package planning. |
-| ⏳ | Gmail dataset cleaning | Extract Graduate School-relevant inquiry/answer content and remove irrelevant/noisy records. |
-| ⏳ | Embedding/vector pipeline | Finalize local embeddings + vector-store ingestion/update workflow. |
-| ⏳ | Local LLM runtime | Development/production runtime integration and service startup/recovery. |
-| ⏳ | RAG evaluation | Ground-truth questions, retrieval/answer metrics, hallucination/guardrail evaluation. |
-| ⏳ | Production API integration | Authenticated GS-IS chatbot endpoint and operational monitoring. |
+| ✅ | Chatbot/RAG | **ACCEPTED (2026-11-22, `feat/rag-chatbot-deepseek`, spec `docs/superpowers/specs/2026-11-21-rag-chatbot-deepseek-integration-design.md`):** Production Express `POST /api/chat` with Hybrid TF-IDF + Lexical + Common-Inquiry RAG (top-6 chunks, 23-entry word-boundary normalizer, 6-category response policy matrix), DeepSeek API (`deepseek-flash`) with deterministic `local-rag` fallback, 3-layer 5-role RBAC isolation, current-page-only authoritative server-side live context across Admin/Faculty/Student/Applicant (`AdminDashboardService`, `PanelistDashboardService`, `CurriculumService`), 20 req/min rate limiting, formal 5-role `ChatbotWidget`, and `/applicant/exam` exam-integrity hide. |
+| ⏳ | Gmail dataset cleaning | Extract Graduate School-relevant inquiry/answer content and remove irrelevant/noisy records (3,386-row categorized inquiry dataset already used for 6-category policy design & stratified evaluation; optional future corpus enrichment). |
+| ✅ | Hybrid RAG retrieval & knowledge base | **ACCEPTED (2026-11-22):** Reconciled 71-chunk Manual §1.0–§21.0 + production portal workflow corpus (`backend/src/data/chatbot-knowledge.json`, 16 canonical graduate programs) with hybrid TF-IDF/lexical/inquiry retriever, 23-entry word-boundary normalizer, and 6-category classifier (`chatbot-rag.service.ts`). |
+| ✅ | LLM runtime (DeepSeek API) | **ACCEPTED (2026-11-22):** Native `fetch` integration to `${DEEPSEEK_BASE_URL}/chat/completions` (`DEEPSEEK_MODEL=deepseek-flash`, `temperature: 0.2`, `max_tokens: 1200`, `15s` timeout) with 12-rule/6-category system prompt, vendor/identity/citation guardrails, and automatic deterministic local-RAG fallback. |
+| ✅ | RAG evaluation | **ACCEPTED (2026-11-22):** 70-case multilingual benchmark (`backend/scripts/verify-chatbot-rag.mjs`: **70/70 = 100.0%**), 43 Vitest unit/context/route tests (**43/43 PASS**), live DeepSeek 6-category smoke tests + 18-row stratified CSV evaluation, and 4-role live MySQL+DeepSeek verification. |
+| ✅ | Production API integration | **ACCEPTED (2026-11-22):** Express `POST /api/chat` with `optionalAuthenticateJWT`, current-page-only authoritative server-side live context (`chatbot-context.service.ts`), and 20 req/min sliding-window rate limiting. |
 | 🟡 | COR extraction | Native PDF extraction exists; OCR fallback/evaluation remains a separate research/implementation track. |
 | ⏳ | OCR fallback evaluation | Tesseract/image-PDF fallback and controlled accuracy evaluation, if still in approved scope. |
 
@@ -938,7 +949,7 @@ This list is intentionally orderable and may change. *(Completed items: Exam Pha
 2. **STRIKE Plagiarism & AI-Content API (Objective 8):** Re-evaluate and redesign collaborator branch `origin/feat/strike-plagiarism-integration` (`0fda020e`) for code, security, and workflow integrity before merging.
 3. **Real OCR-Based COR Extraction (Objective 7):** Replace `UnavailableOcrExtractor` in `backend/src/extraction/ocr.extractor.ts` with real OCR fallback for scanned PDFs and JPG/PNG COR uploads alongside `earist-cor-parser@2` (§13).
 4. **Live Academic Analytics & Reporting (Objective 3) + AI Analytics Assistant (Objective 5):** Replace hardcoded `MOCK_*` data in `/admin/analytics` and `AiAnalyticsAssistant` with live backend analytics queries (entrance exam, comprehensive exam, thesis pipeline) and a live LLM summary/interpretation endpoint (§8, §14).
-5. **LLM-Driven RAG Chatbot (Objective 6):** Replace frontend keyword matching in `chatbot-widget.tsx` with a real LLM + RAG pipeline grounded on the EARIST Graduate School Manual of Operations, programs, and FAQs (§13).
+5. ✅ **ACCEPTED (2026-11-22, `feat/rag-chatbot-deepseek`) — LLM-Driven RAG Chatbot (Objective 6):** DeepSeek-powered (`deepseek-flash`) Multilingual RAG AI Assistant (`POST /api/chat`, 6-category policy matrix, 23-entry normalizer, 3-layer 5-role RBAC, current-page-only server-side live context across Admin/Faculty/Student/Applicant, 5-role `ChatbotWidget` hidden on `/applicant/exam`) — spec: `docs/superpowers/specs/2026-11-21-rag-chatbot-deepseek-integration-design.md` (§3.4, §13).
 6. **Remaining Collaborator Comms Review (§8, §14):** Review notifications, announcements, and memos for role/audience targeting and lifecycle consistency.
 7. **Written Comprehensive Examination Official PDF Certificate Template (§22):** Implement `CompExamCertificateService.renderCertificatePdf` and unhide certification UI once the official EARIST layout is finalized (3-attempt tracking is already merged via PR #62).
 8. **Continuing Student Onboarding (`CONT-STUDENT-1` & `CONT-STUDENT-2`, §18) & Student Leave of Absence / Return (`ON_LEAVE` excluded from MRR per Manual §7.13, §19):** Implement COR-based continuing-student onboarding, pre-GSIS standing initialization, and non-destructive student inactivity/reactivation flows.
