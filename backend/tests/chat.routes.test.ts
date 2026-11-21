@@ -212,7 +212,7 @@ describe("POST /api/chat", () => {
       messages: Array<{ role: string; content: string }>;
     };
     expect(sentPayload.model).toBe("deepseek-flash");
-    expect(sentPayload.temperature).toBe(0.2);
+    expect(sentPayload.temperature).toBe(0);
     expect(sentPayload.max_tokens).toBe(1200);
     expect(sentPayload.messages[0]?.content).toContain("All 16 Graduate Programs Offered by EARIST");
     expect(sentPayload.messages[1]?.content).toContain("Recent conversation context:");

@@ -426,5 +426,6 @@ describe("chatbot-rag.service", () => {
     expect(systemPrompt).toContain("AVOID REDUNDANT BULLETS");
     expect(systemPrompt).toContain("STRICT LANGUAGE MATCHING & NATURAL PHRASING");
     expect(systemPrompt).toContain("AVOID UNPROMPTED ADMINISTRATIVE JARGON");
+    expect(systemPrompt).not.toContain("MAIP, or MSM");
   });
 });
