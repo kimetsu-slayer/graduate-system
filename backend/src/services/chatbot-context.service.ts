@@ -2,8 +2,13 @@ import prisma from "../config/database";
 import { CorRepository } from "../repositories/cor.repository";
 import { DashboardRepository } from "../repositories/admin-dashboard.repository";
 import { DefenseApplicationsRepository } from "../repositories/defense-applications.repository";
+import { PanelistDashboardRepository } from "../repositories/panelist-dashboard.repository";
 import { buildEnrollmentSnapshot } from "./admin-dashboard.rules";
 import { AdminDashboardService } from "./admin-dashboard.service";
+import { AdviserRequestService } from "./adviser-request.service";
+import { FinalAdviserReviewService } from "./final-adviser-review.service";
+import { PanelistDashboardService } from "./panelist-dashboard.service";
+import { ProposalAdviserReviewService } from "./proposal-adviser-review.service";
 import {
   normalizeKnowledgeRole,
   type KnowledgeRole,
@@ -43,9 +48,15 @@ const PAGE_TITLE_MAP: Array<{ prefix: string; title: string }> = [
 
   // Faculty / Panelist portal (canonical /faculty/*, with /panelist/* normalized before matching)
   { prefix: "/faculty/defense-workspace", title: "Defense Workspace" },
+  { prefix: "/faculty/defense-lobby", title: "Defense Lobby" },
   { prefix: "/faculty/defenses", title: "My Defenses" },
+  { prefix: "/faculty/scoring", title: "Defense Scoring" },
+  { prefix: "/faculty/adviser-requests", title: "Adviser Requests" },
+  { prefix: "/faculty/adviser-reviews", title: "Adviser Manuscript Reviews" },
   { prefix: "/faculty/advisees", title: "My Advisees" },
   { prefix: "/faculty/essay-evaluations", title: "Essay Evaluations" },
+  { prefix: "/faculty/signatures", title: "Rapporteur Signatures" },
+  { prefix: "/faculty/materials", title: "Defense Materials" },
   { prefix: "/faculty/repository", title: "Faculty Research Repository" },
   { prefix: "/faculty/announcements", title: "Faculty Announcements" },
   { prefix: "/faculty/notifications", title: "Faculty Notifications" },
@@ -511,68 +522,18 @@ export async function buildLivePortalContext(
     }
 
     if (verifiedRole === "faculty") {
-      const [
-        panelist,
-        activeAdviseeCount,
-        pendingAdviserRequestCount,
-        upcomingDefenseCount,
-      ] = await Promise.all([
-        prisma.panelist.findUnique({
-          where: { userId: user.id },
-          select: { canEvaluateEssays: true, specialization: true },
-        }),
-        prisma.adviserAssignment.count({
-          where: { adviserId: user.id, isActive: true },
-        }),
-        prisma.adviserRequest.count({
-          where: {
-            requestedAdviserId: user.id,
-            adviserStatus: "PENDING",
-          },
-        }),
-        prisma.panelAssignment.count({
-          where: {
-            userId: user.id,
-            isActive: true,
-            schedule: {
-              sessionStatus: {
-                in: ["SCHEDULED", "IN_PROGRESS", "AWAITING_CONCLUSION"],
-              },
-            },
-          },
-        }),
-      ]);
-
-      let pendingEssayCount = 0;
-      if (panelist?.canEvaluateEssays) {
-        pendingEssayCount = await prisma.entranceExamApplication.count({
-          where: {
-            status: "TAKEN",
-            score: {
-              essayEvaluatedAt: null,
-            },
-          },
-        });
-      }
-
-      const parts = [
-        `Active Advisees: ${activeAdviseeCount} of 5 maximum cap.`,
-        `Pending Incoming Adviser Requests: ${pendingAdviserRequestCount}.`,
-        `Active/Upcoming Assigned Defenses: ${upcomingDefenseCount}.`,
-      ];
-      if (panelist?.canEvaluateEssays) {
-        parts.push(
-          `Entrance Exam Essays Awaiting Evaluation: ${pendingEssayCount}.`,
-        );
-      }
+      const facultyPageContext = await buildFacultyPageLiveContext(
+        user.id,
+        pathname,
+        pageTitle,
+      );
 
       return {
         role: "faculty",
         userContext: {
           userName,
           pageTitle,
-          activeStatusSummary: `${activeAdviseeCount} active advisees, ${upcomingDefenseCount} active defenses`,
-          liveDetailsSummary: parts.join(" "),
+          ...facultyPageContext,
         },
       };
     }
@@ -615,6 +576,305 @@ interface PageScopedLiveContext {
 function normalizePathname(rawPathname: string): string {
   const clean = (rawPathname ?? "/").trim().split("?")[0]?.split("#")[0] ?? "/";
   return clean.replace(/\/+$/, "") || "/";
+}
+
+/**
+ * Builds strict current-page-only live data for Faculty / Panelist portal pages
+ * (accepting both /faculty/* and /panelist/* routes). Reuses PanelistDashboardService
+ * and authoritative adviser/review services so counts match the UI 1:1.
+ */
+async function buildFacultyPageLiveContext(
+  userId: string,
+  rawPathname: string,
+  pageTitle: string,
+): Promise<PageScopedLiveContext> {
+  const pathname = normalizePathname(rawPathname).replace(
+    /^\/panelist(?=\/|$)/,
+    "/faculty",
+  );
+  const scopeHint = `Only live data currently displayed on ${pageTitle} is available here. If asked for live counts or records from another Faculty page, politely direct the faculty member to open that page (such as Faculty Dashboard, My Defenses, My Advisees, Essay Evaluations, Rapporteur Signatures, or Faculty Research Repository).`;
+
+  // 1. /faculty/dashboard (or bare /faculty) — exact mirror of PanelistDashboardService
+  if (pathname === "/faculty/dashboard" || pathname === "/faculty") {
+    const dashboardService = new PanelistDashboardService();
+    const [view, panelist] = await Promise.all([
+      dashboardService.getDashboard(userId),
+      prisma.panelist.findUnique({
+        where: { userId },
+        select: { canEvaluateEssays: true },
+      }),
+    ]);
+
+    const attentionSummary =
+      view.needsAttention.length > 0
+        ? view.needsAttention
+            .slice(0, 6)
+            .map(
+              (t) =>
+                `${t.title}${t.studentName ? ` (${t.studentName})` : ""} — ${t.statusText}`,
+            )
+            .join("; ")
+        : "None";
+
+    const activeDefensesText =
+      view.activeDefenses.length > 0
+        ? view.activeDefenses
+            .slice(0, 5)
+            .map(
+              (d) =>
+                `${d.studentName} (${d.stageLabel}, Role: ${d.roleLabel}, Status: ${d.sessionStatusLabel})`,
+            )
+            .join("; ")
+        : "None";
+
+    const upcomingDefensesText =
+      view.upcomingDefenses.length > 0
+        ? view.upcomingDefenses
+            .slice(0, 5)
+            .map(
+              (d) =>
+                `${d.studentName} (${d.stageLabel}, Role: ${d.roleLabel}, ${d.defenseDate} at ${d.defenseTime}${d.venueOrLink ? `, ${d.venueOrLink}` : ""})`,
+            )
+            .join("; ")
+        : "None scheduled";
+
+    const parts = [
+      `KPI Cards: Upcoming Defenses: ${view.kpis.upcomingDefenses}; Pending Tasks Needing Attention: ${view.kpis.pendingTasks}.`,
+      `Needs Your Attention (${view.needsAttention.length} items): ${attentionSummary}.`,
+      `Active Defenses (${view.activeDefenses.length}): ${activeDefensesText}.`,
+      `Upcoming Defenses (${view.upcomingDefenses.length}): ${upcomingDefensesText}.`,
+      `Waiting on Others: ${view.waitingOnOthers.length} item(s).`,
+    ];
+
+    if (panelist?.canEvaluateEssays) {
+      const pendingEssays = await prisma.entranceExamApplication.count({
+        where: { status: "TAKEN", score: { essayEvaluatedAt: null } },
+      });
+      parts.push(
+        `Entrance Exam Essays Awaiting Evaluation (Essay Evaluator): ${pendingEssays}.`,
+      );
+    }
+
+    return {
+      activeStatusSummary: `${view.kpis.upcomingDefenses} upcoming defenses, ${view.kpis.pendingTasks} pending tasks`,
+      liveDetailsSummary: parts.join(" "),
+      currentPageScopeHint: scopeHint,
+    };
+  }
+
+  // 2. /faculty/defenses, /faculty/defense-workspace, /faculty/defense-lobby, /faculty/scoring
+  if (
+    pathname.startsWith("/faculty/defenses") ||
+    pathname.startsWith("/faculty/defense-workspace") ||
+    pathname.startsWith("/faculty/defense-lobby") ||
+    pathname.startsWith("/faculty/scoring")
+  ) {
+    const dashboardService = new PanelistDashboardService();
+    const view = await dashboardService.getDashboard(userId);
+
+    const scheduleMatch = pathname.match(
+      /^\/faculty\/(?:defense-workspace|defense-lobby|scoring)\/([^/]+)$/,
+    );
+    const scheduleId = scheduleMatch?.[1];
+
+    if (scheduleId) {
+      const assignment = await prisma.panelAssignment.findFirst({
+        where: { userId, scheduleId, isActive: true },
+        include: {
+          schedule: {
+            include: {
+              thesis: {
+                include: {
+                  student: {
+                    include: {
+                      user: { select: { firstName: true, lastName: true } },
+                      program: { select: { programName: true } },
+                    },
+                  },
+                  thesisTitles: {
+                    where: { isSelected: true },
+                    take: 1,
+                    select: { titleText: true },
+                  },
+                },
+              },
+            },
+          },
+        },
+      });
+
+      if (assignment) {
+        const studentName =
+          `${assignment.schedule.thesis.student.user.firstName} ${assignment.schedule.thesis.student.user.lastName}`.trim();
+        const dateStr = formatDateLabel(assignment.schedule.defenseDate);
+        const timeStr = formatTimeLabel(assignment.schedule.defenseTime);
+        const titleText =
+          assignment.schedule.thesis.thesisTitles[0]?.titleText;
+        return {
+          activeStatusSummary: `${studentName} — ${humanizeThesisStage(assignment.schedule.defenseType)} (${humanizeSessionStatus(assignment.schedule.sessionStatus)})`,
+          liveDetailsSummary: `Current Defense Session: Student: ${studentName} (${assignment.schedule.thesis.student.program.programName}); Defense Type: ${humanizeThesisStage(assignment.schedule.defenseType)}; Your Committee Role: ${assignment.role}; Session Status: ${humanizeSessionStatus(assignment.schedule.sessionStatus)}${dateStr ? `; Schedule: ${dateStr}${timeStr ? ` at ${timeStr}` : ""}` : ""}${assignment.schedule.venueOrLink ? `; Venue/Link: ${assignment.schedule.venueOrLink}` : ""}${titleText ? `; Approved Title: "${titleText.slice(0, 180)}"` : ""}.`,
+          currentPageScopeHint: scopeHint,
+        };
+      }
+    }
+
+    const activeText =
+      view.activeDefenses.length > 0
+        ? view.activeDefenses
+            .slice(0, 6)
+            .map(
+              (d) =>
+                `${d.studentName} (${d.stageLabel}, Role: ${d.roleLabel}, Status: ${d.sessionStatusLabel})`,
+            )
+            .join("; ")
+        : "None";
+    const upcomingText =
+      view.upcomingDefenses.length > 0
+        ? view.upcomingDefenses
+            .slice(0, 6)
+            .map(
+              (d) =>
+                `${d.studentName} (${d.stageLabel}, Role: ${d.roleLabel}, ${d.defenseDate} at ${d.defenseTime})`,
+            )
+            .join("; ")
+        : "None scheduled";
+
+    return {
+      activeStatusSummary: `${view.activeDefenses.length} active defenses, ${view.upcomingDefenses.length} upcoming defenses`,
+      liveDetailsSummary: `My Assigned Defenses: Active/In-Progress (${view.activeDefenses.length}): ${activeText}. Upcoming Scheduled (${view.upcomingDefenses.length}): ${upcomingText}.`,
+      currentPageScopeHint: scopeHint,
+    };
+  }
+
+  // 3. /faculty/advisees, /faculty/adviser-requests, /faculty/adviser-reviews
+  if (
+    pathname.startsWith("/faculty/advisees") ||
+    pathname.startsWith("/faculty/adviser-requests") ||
+    pathname.startsWith("/faculty/adviser-reviews")
+  ) {
+    const adviserReqSvc = new AdviserRequestService();
+    const proposalReviewSvc = new ProposalAdviserReviewService();
+    const finalReviewSvc = new FinalAdviserReviewService();
+
+    const [activeAdvisees, adviserRequests, proposalTasks, finalTasks] =
+      await Promise.all([
+        prisma.adviserAssignment.findMany({
+          where: { adviserId: userId, isActive: true },
+          include: {
+            student: {
+              include: {
+                user: { select: { firstName: true, lastName: true } },
+                program: { select: { programName: true } },
+                thesisRecords: {
+                  orderBy: { createdAt: "desc" },
+                  take: 1,
+                  select: { stage: true, status: true },
+                },
+              },
+            },
+          },
+        }),
+        adviserReqSvc.listMyAdviserRequests(userId),
+        proposalReviewSvc.listReviewTasks(userId),
+        finalReviewSvc.listReviewTasks(userId),
+      ]);
+
+    const pendingIncomingReqs = adviserRequests.filter(
+      (r) => String(r.adviserStatus) === "PENDING" && String(r.status) === "PENDING",
+    );
+    const pendingProposalReviews = proposalTasks.filter(
+      (t) => String(t.reviewStatus) === "PENDING",
+    );
+    const pendingFinalReviews = finalTasks.filter(
+      (t) => String(t.reviewStatus) === "PENDING",
+    );
+
+    const adviseeSummary =
+      activeAdvisees.length > 0
+        ? activeAdvisees
+            .slice(0, 5)
+            .map((a) => {
+              const name =
+                `${a.student.user.firstName} ${a.student.user.lastName}`.trim();
+              const latest = a.student.thesisRecords[0];
+              const stageInfo = latest
+                ? `${humanizeThesisStage(latest.stage)} (${humanizeThesisStatus(latest.status)})`
+                : "No active thesis record";
+              return `${name} (${a.student.program.programName} — ${stageInfo})`;
+            })
+            .join("; ")
+        : "None";
+
+    return {
+      activeStatusSummary: `${activeAdvisees.length} of 5 active advisees, ${pendingIncomingReqs.length} pending adviser requests`,
+      liveDetailsSummary: `My Advisees & Adviser Queues: Active Advisees: ${activeAdvisees.length} of 5 maximum cap (${adviseeSummary}). Pending Incoming Adviser Requests: ${pendingIncomingReqs.length}. Pending Proposal Manuscript Reviews: ${pendingProposalReviews.length}. Pending Final Manuscript Reviews: ${pendingFinalReviews.length}.`,
+      currentPageScopeHint: scopeHint,
+    };
+  }
+
+  // 4. /faculty/essay-evaluations
+  if (pathname.startsWith("/faculty/essay-evaluations")) {
+    const panelist = await prisma.panelist.findUnique({
+      where: { userId },
+      select: { canEvaluateEssays: true },
+    });
+
+    if (!panelist?.canEvaluateEssays) {
+      return {
+        activeStatusSummary: "Not assigned as an entrance exam essay evaluator",
+        liveDetailsSummary:
+          "Essay Evaluations: Your faculty account is not currently designated as an Entrance Exam Essay Evaluator.",
+        currentPageScopeHint: scopeHint,
+      };
+    }
+
+    const [pendingEssays, evaluatedByMe] = await Promise.all([
+      prisma.entranceExamApplication.count({
+        where: { status: "TAKEN", score: { essayEvaluatedAt: null } },
+      }),
+      prisma.entranceExamScore.count({
+        where: { gradedById: userId, essayEvaluatedAt: { not: null } },
+      }),
+    ]);
+
+    return {
+      activeStatusSummary: `${pendingEssays} essays awaiting evaluation`,
+      liveDetailsSummary: `Essay Evaluations: Entrance Exam Essays Awaiting Evaluation: ${pendingEssays}; Essays Previously Evaluated by You: ${evaluatedByMe}.`,
+      currentPageScopeHint: scopeHint,
+    };
+  }
+
+  // 5. /faculty/signatures
+  if (pathname.startsWith("/faculty/signatures")) {
+    const panelistRepo = new PanelistDashboardRepository();
+    const [pendingSlots, signedSlots] = await Promise.all([
+      panelistRepo.getPendingRapSlots(userId),
+      panelistRepo.getSignedRapSlots(userId),
+    ]);
+
+    return {
+      activeStatusSummary: `${pendingSlots.length} RAP reports awaiting your signature`,
+      liveDetailsSummary: `Rapporteur Report Signatures: Pending Your Signature: ${pendingSlots.length}; Already Signed by You: ${signedSlots.length}.`,
+      currentPageScopeHint: scopeHint,
+    };
+  }
+
+  // 6. /faculty/repository
+  if (pathname.startsWith("/faculty/repository")) {
+    const publishedCount = await prisma.eLibrary.count({
+      where: { isPublic: true },
+    });
+    return {
+      activeStatusSummary: `${publishedCount} published theses/dissertations in repository`,
+      liveDetailsSummary: `Faculty Research Repository: Total Published Graduate Research Entries: ${publishedCount}.`,
+      currentPageScopeHint: scopeHint,
+    };
+  }
+
+  // 7. Non-live-data Faculty pages (/faculty/profile, /faculty/announcements, /faculty/notifications, /faculty/materials)
+  return {
+    currentPageScopeHint: `No live defense, advisee, or evaluation counts are displayed on ${pageTitle}. If the faculty member asks for live counts or queues, politely explain that you only see live data on the current page and direct them to open Faculty Dashboard, My Defenses, My Advisees, or Essay Evaluations.`,
+  };
 }
 
 /**

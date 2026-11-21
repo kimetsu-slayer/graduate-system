@@ -10,6 +10,7 @@ const mockPrisma = vi.hoisted(() => ({
     count: vi.fn(),
   },
   panelist: {
+    findUnique: vi.fn(),
     count: vi.fn(),
   },
   corUpload: {
@@ -19,6 +20,9 @@ const mockPrisma = vi.hoisted(() => ({
     findMany: vi.fn(),
   },
   entranceExamApplication: {
+    count: vi.fn(),
+  },
+  entranceExamScore: {
     count: vi.fn(),
   },
   examQuestion: {
@@ -33,11 +37,15 @@ const mockPrisma = vi.hoisted(() => ({
   defenseSchedule: {
     count: vi.fn(),
   },
+  panelAssignment: {
+    findFirst: vi.fn(),
+  },
   adviserRequest: {
     count: vi.fn(),
   },
   adviserAssignment: {
     count: vi.fn(),
+    findMany: vi.fn(),
   },
   rapReport: {
     count: vi.fn(),
@@ -61,6 +69,7 @@ const mockPrisma = vi.hoisted(() => ({
 
 const mockGetDashboardData = vi.hoisted(() => vi.fn());
 const mockGetEnrolledStudents = vi.hoisted(() => vi.fn());
+const mockGetPanelistDashboard = vi.hoisted(() => vi.fn());
 
 vi.mock("../src/config/database", () => ({
   default: mockPrisma,
@@ -69,6 +78,12 @@ vi.mock("../src/config/database", () => ({
 vi.mock("../src/services/admin-dashboard.service", () => ({
   AdminDashboardService: class {
     getDashboardData = mockGetDashboardData;
+  },
+}));
+
+vi.mock("../src/services/panelist-dashboard.service", () => ({
+  PanelistDashboardService: class {
+    getDashboard = mockGetPanelistDashboard;
   },
 }));
 
@@ -246,5 +261,94 @@ describe("chatbot-context.service — Phase 1 Current-Page-Only Admin Context", 
     expect(analyticsCtx.userContext.pageTitle).toBe("Admin Academic Analytics");
     expect(analyticsCtx.userContext.liveDetailsSummary).toBeUndefined();
     expect(mockGetDashboardData).not.toHaveBeenCalled();
+  });
+});
+
+describe("chatbot-context.service — Phase 2 Current-Page-Only Faculty Context", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockPrisma.user.findUnique.mockResolvedValue({
+      id: "faculty-1",
+      title: "Dr.",
+      firstName: "Elena",
+      lastName: "Reyes",
+      suffix: null,
+      role: "PANELIST",
+      adminAccessLevel: null,
+    });
+  });
+
+  it("mirrors PanelistDashboardService on /panelist/dashboard and /faculty/dashboard", async () => {
+    mockGetPanelistDashboard.mockResolvedValueOnce({
+      kpis: { upcomingDefenses: 2, pendingTasks: 3 },
+      needsAttention: [
+        {
+          id: "task-1",
+          category: "RAP_SIGNATURE",
+          title: "Sign Rapporteur Report",
+          studentName: "Maricel Valdez",
+          scheduleId: "sched-1",
+          stage: "Title",
+          responsibility: "Chairman",
+          statusText: "Awaiting your signature",
+          date: "2026-11-23",
+          actionLabel: "Sign",
+          href: "/panelist/signatures",
+          priority: 1,
+        },
+      ],
+      activeDefenses: [],
+      upcomingDefenses: [
+        {
+          scheduleId: "sched-1",
+          studentName: "Maricel Valdez",
+          studentNumber: "GS-2026-0010",
+          programName: "MBA",
+          defenseType: "TITLE_DEFENSE",
+          stageLabel: "Title",
+          defenseDate: "2026-11-23",
+          defenseTime: "14:00",
+          venueOrLink: "GS Boardroom",
+          roleLabel: "Chairman",
+          sessionStatusLabel: "Scheduled",
+          href: "/panelist/defense-workspace/sched-1",
+        },
+      ],
+      waitingOnOthers: [],
+    });
+    mockPrisma.panelist.findUnique.mockResolvedValueOnce({
+      canEvaluateEssays: true,
+    });
+    mockPrisma.entranceExamApplication.count.mockResolvedValueOnce(5);
+
+    const ctx = await buildLivePortalContext(
+      { userId: "faculty-1", role: "PANELIST" },
+      "/panelist/dashboard",
+    );
+
+    expect(ctx.role).toBe("faculty");
+    expect(ctx.userContext.pageTitle).toBe("Faculty Dashboard");
+    expect(ctx.userContext.liveDetailsSummary).toContain("Upcoming Defenses: 2");
+    expect(ctx.userContext.liveDetailsSummary).toContain(
+      "Pending Tasks Needing Attention: 3",
+    );
+    expect(ctx.userContext.liveDetailsSummary).toContain("Maricel Valdez");
+    expect(ctx.userContext.liveDetailsSummary).toContain(
+      "Entrance Exam Essays Awaiting Evaluation (Essay Evaluator): 5",
+    );
+  });
+
+  it("does NOT inject dashboard counts on /panelist/profile", async () => {
+    const ctx = await buildLivePortalContext(
+      { userId: "faculty-1", role: "PANELIST" },
+      "/panelist/profile",
+    );
+
+    expect(ctx.userContext.pageTitle).toBe("Faculty Profile");
+    expect(ctx.userContext.liveDetailsSummary).toBeUndefined();
+    expect(ctx.userContext.currentPageScopeHint).toContain(
+      "No live defense, advisee, or evaluation counts are displayed",
+    );
+    expect(mockGetPanelistDashboard).not.toHaveBeenCalled();
   });
 });
