@@ -404,15 +404,23 @@
       "mathematics",
       "electronics",
       "electrical",
-      "masters education"
+      "masters education",
+      "sped",
+      "maed-sped",
+      "special needs",
+      "special ed",
+      "sped units",
+      "education programs"
     ],
     "commonInquiries": [
       "What are the majors under MAEd, MAIE, and MAT?",
       "Does EARIST offer Master of Arts in Education or Teaching?",
-      "Anong mga major ang available sa MAEd, MAIE, at MAT?"
+      "Anong mga major ang available sa MAEd, MAIE, at MAT?",
+      "May SPED o Special Education program ba sa EARIST Graduate School?",
+      "Does EARIST offer MAEd Special Education (SPED)?"
     ],
-    "answerEn": "Master's Education & Teaching Programs (PQF Level 7, Academic Track): • Master of Arts in Education (MAEd): majors in Administration & Supervision, Guidance & Counseling, and Special Education. • Master of Arts in Industrial Education (MAIE): major in Hotel, Restaurant and Management. • Master of Arts in Teaching (MAT): majors in Science, Mathematics, Electronics Technology, and Electrical Technology.",
-    "answerTl": "Mga Master's Programs sa Education at Teaching (PQF Level 7): • MAEd: Administration & Supervision, Guidance & Counseling, Special Education • MAIE: Hotel, Restaurant and Management • MAT: Science, Mathematics, Electronics Technology, at Electrical Technology.",
+    "answerEn": "Master's Education & Teaching Programs (PQF Level 7, Academic Track): • Master of Arts in Education (MAEd): majors in Administration & Supervision, Guidance & Counseling, and Special Education (SPED / Special Needs). • Master of Arts in Industrial Education (MAIE): major in Hotel, Restaurant and Management. • Master of Arts in Teaching (MAT): majors in Science, Mathematics, Electronics Technology, and Electrical Technology. Note: If you are inquiring about taking standalone SPED units rather than enrolling in the full MAEd major in Special Education degree, please confirm availability with the Graduate School Office at gs@earist.edu.ph or (02) 8534-8267.",
+    "answerTl": "Mga Master's Programs sa Education at Teaching (PQF Level 7): • MAEd: Administration & Supervision, Guidance & Counseling, at Special Education (SPED / Special Needs) • MAIE: Hotel, Restaurant and Management • MAT: Science, Mathematics, Electronics Technology, at Electrical Technology. Paalala: Nag-o-offer ang EARIST ng full degree na MAEd major in Special Education (SPED); kung standalone SPED units lamang ang hanap, makipag-ugnayan sa Graduate School Office sa gs@earist.edu.ph o (02) 8534-8267 para ma-confirm ang availability.",
     "relatedRoutes": [
       {
         "label": "Graduate Programs",
@@ -725,7 +733,12 @@
       "thesis 2",
       "methodology of research",
       "hindi aligned",
-      "misaligned"
+      "misaligned",
+      "sped",
+      "special education",
+      "education-oriented",
+      "non-educ",
+      "prof ed"
     ],
     "commonInquiries": [
       "What if my undergraduate degree is unrelated to my graduate program?",
@@ -1751,7 +1764,8 @@
       "dismissal",
       "bayad",
       "matrikula",
-      "magkano"
+      "magkano",
+      "tf"
     ],
     "commonInquiries": [
       "How much is the tuition fee for graduate studies?",

@@ -125,11 +125,11 @@ router.post(
         .filter((turn) => turn.role === "user")
         .map((turn) => turn.content);
 
-      // Retrieve top-4 knowledge chunks for the current query (hard-filtered by activeRole)
+      // Retrieve top-6 knowledge chunks so multi-part inquiries (e.g., program + fees + requirements) stay complete
       let retrieval = retrieveKnowledgeChunks(
         message,
         activeRole,
-        4,
+        6,
         userContext,
         recentUserMessages,
       );
@@ -156,7 +156,7 @@ router.post(
           const combinedRetrieval = retrieveKnowledgeChunks(
             `${lastUserTurn.content} ${message}`,
             activeRole,
-            4,
+            6,
             userContext,
             recentUserMessages,
           );

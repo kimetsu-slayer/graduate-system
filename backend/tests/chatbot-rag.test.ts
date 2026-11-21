@@ -226,4 +226,17 @@ describe("chatbot-rag.service", () => {
     expect(reply).not.toContain("4-step");
     expect(reply).not.toContain("Certificate of Registration");
   });
+
+  it("retrieves MAEd-SPED, tuition fee, admission requirements, and ProfEd chunks on multi-part SPED + TF queries", () => {
+    const res = retrieveKnowledgeChunks(
+      "Hello po may SPED units po kayo? Magkano TF and requirements po needed?",
+      "public",
+      6,
+    );
+    expect(res.isOutOfScope).toBe(false);
+    const hitIds = res.hits.map((h) => h.chunk.id);
+    expect(hitIds).toContain("programs-masters-education-teaching");
+    expect(hitIds).toContain("policies-school-fees-discipline");
+    expect(hitIds).toContain("admission-general-requirements");
+  });
 });

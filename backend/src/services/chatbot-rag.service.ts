@@ -533,8 +533,38 @@ const SYNONYM_EXPANSIONS: Array<{ pattern: RegExp; tokens: string[] }> = [
   },
   {
     pattern:
-      /\b(tuition|matrikula|bayad|fees?|miscellaneous|augmentation|matriculation|magkano|how\s+much|fms)\b/i,
+      /\b(tuition|tf|matrikula|bayad|fees?|miscellaneous|augmentation|matriculation|magkano|how\s+much|fms)\b/i,
     tokens: ["school", "fees", "tuition", "miscellaneous", "fms", "augmentation"],
+  },
+  {
+    pattern: /\b(sped|special\s+ed(?:ucation)?|special\s+needs)\b/i,
+    tokens: [
+      "maed",
+      "special",
+      "education",
+      "sped",
+      "masters",
+      "profed",
+      "18",
+      "units",
+      "non-education",
+    ],
+  },
+  {
+    pattern: /\b(prof\s*ed|non-?educ(?:ation)?)\b/i,
+    tokens: ["profed", "18", "units", "professional", "education", "bridging"],
+  },
+  {
+    pattern: /\b(guidance|counseling)\b/i,
+    tokens: ["maed", "guidance", "counseling", "masters", "education"],
+  },
+  {
+    pattern: /\b(hrm|hotel\s+and\s+restaurant)\b/i,
+    tokens: ["maie", "hotel", "restaurant", "management", "masters"],
+  },
+  {
+    pattern: /\b(psych|psychology)\b/i,
+    tokens: ["maip", "phd", "industrial", "psychology"],
   },
   {
     pattern:
