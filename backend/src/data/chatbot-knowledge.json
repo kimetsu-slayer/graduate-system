@@ -2437,8 +2437,8 @@
       "What file types and max file size are allowed for COR upload?",
       "Paano mag-upload ng COR pagkatapos mag-enroll sa Pinnacle?"
     ],
-    "answerEn": "After passing the Entrance Exam and enrolling in Pinnacle, download your Certificate of Registration (COR) and upload it on the COR Upload page in your Applicant Portal (accepted formats: PDF, JPG, or PNG; max size: 5MB). The system extracts your registration details for Administrator verification. Once verified, your account is promoted to Graduate Student and you receive your confirmed Student Number.",
-    "answerTl": "Pagkatapos pumasa sa Entrance Exam at mag-enroll sa Pinnacle, i-upload ang iyong Certificate of Registration (COR) sa COR Upload page ng Applicant Portal (PDF, JPG, o PNG; max 5MB). Kapag na-verify ito ng Administrator, ma-pro-promote ka sa Student role at matatanggap mo ang iyong opisyal na Student Number.",
+    "answerEn": "After passing the Entrance Exam and enrolling in Pinnacle, download your Certificate of Registration (COR) and upload it on the COR Upload page in your Applicant Portal (accepted formats: PDF, JPG, or PNG; max size: 5MB). The system extracts your registration details for Administrator verification. Once verified, your account is promoted to Graduate Student and you receive your confirmed Student Number to sign in with your existing account password.",
+    "answerTl": "Pagkatapos pumasa sa Entrance Exam at mag-enroll sa Pinnacle, i-upload ang iyong Certificate of Registration (COR) sa COR Upload page ng Applicant Portal (PDF, JPG, o PNG; max 5MB). Kapag na-verify ito ng Administrator, ma-pro-promote ka sa Student role at matatanggap mo ang iyong opisyal na Student Number na gagamitin sa pag-sign in kasama ang iyong kasalukuyang account password.",
     "relatedRoutes": [
       {
         "label": "Upload COR",

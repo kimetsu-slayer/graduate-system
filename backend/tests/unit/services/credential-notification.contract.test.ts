@@ -1,4 +1,4 @@
-import { readFileSync } from "fs";
+import { existsSync, readFileSync } from "fs";
 import { describe, expect, it } from "vitest";
 
 /**
@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
  *
  * Static assertions locking the truthfulness of the credential copy across
  * the canonical email template registry, COR service call, seed loader,
- * and public FAQ.
+ * and chatbot guidance (which replaced the retired legacy public /faq page).
  */
 describe("COR-7 credential notification contract", () => {
   it("registers only safe credential_dispatch variables in the canonical registry", () => {
@@ -55,18 +55,19 @@ describe("COR-7 credential notification contract", () => {
     expect(block).not.toMatch(/date of birth/i);
   });
 
-  it("public FAQ does not claim an initial/DOB/default Student password", () => {
-    const faq = readFileSync(
-      "../frontend/src/app/(public)/faq/page.tsx",
-      "utf8",
-    );
-    const q = faq.indexOf("What happens after my COR is verified?");
-    expect(q).toBeGreaterThan(-1);
-    const answer = faq.slice(q, q + 600);
+  it("chatbot COR promotion guidance does not claim an initial/DOB/default Student password (legacy public FAQ retired)", () => {
+    expect(existsSync("../frontend/src/app/(public)/faq/page.tsx")).toBe(false);
 
-    expect(answer).not.toMatch(/initial password/i);
-    expect(answer).not.toMatch(/date of birth/i);
-    expect(answer).not.toMatch(/default password/i);
-    expect(answer).toMatch(/existing account password/i);
+    const kb = JSON.parse(
+      readFileSync("src/data/chatbot-knowledge.json", "utf8"),
+    ) as Array<{ id: string; answerEn: string; answerTl: string }>;
+    const corChunk = kb.find((c) => c.id === "applicant-cor-upload-promotion");
+    expect(corChunk).toBeDefined();
+
+    const combined = `${corChunk!.answerEn}\n${corChunk!.answerTl}`;
+    expect(combined).not.toMatch(/initial password/i);
+    expect(combined).not.toMatch(/date of birth/i);
+    expect(combined).not.toMatch(/default password/i);
+    expect(corChunk!.answerEn).toMatch(/existing account password/i);
   });
 });
