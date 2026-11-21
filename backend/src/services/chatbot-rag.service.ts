@@ -1502,13 +1502,11 @@ export function getIdentityReply(
 
 export function getGreetingReply(
   language: QueryLanguage,
-  activeRole?: string,
 ): string {
-  const roleLabel = normalizeKnowledgeRole(activeRole);
   if (language === "tl" || language === "taglish") {
-    return `Magandang araw. Ako ang EARIST Graduate School Assistant${roleLabel && roleLabel !== "public" ? ` (${roleLabel} portal)` : ""}. Paano kita matutulungan tungkol sa mga graduate program, entrance examination, academic policies, o proseso ng thesis?`;
+    return "Magandang araw. Ako ang EARIST Graduate School Assistant. Paano kita matutulungan ngayon?";
   }
-  return `Good day. I am the EARIST Graduate School Assistant${roleLabel && roleLabel !== "public" ? ` (${roleLabel} portal)` : ""}. How may I assist you regarding graduate programs, entrance examination guidelines, academic policies, or thesis procedures?`;
+  return "Good day. Welcome to the EARIST Graduate School Assistant. How may I assist you today?";
 }
 
 export function getRoleRestrictedReply(
@@ -1559,7 +1557,7 @@ export function buildGroundedResponseFallback(
 } {
   if (retrieval.isGreeting) {
     return {
-      reply: getGreetingReply(retrieval.language, activeRole),
+      reply: getGreetingReply(retrieval.language),
       citations: [],
       relatedRoutes: [],
     };

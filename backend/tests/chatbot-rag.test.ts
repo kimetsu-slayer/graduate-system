@@ -222,7 +222,8 @@ describe("chatbot-rag.service", () => {
 
     const reply = buildGroundedResponseFallback(applyRes, "public").reply;
     expect(reply).toContain("https://ap.earist.edu.ph/");
-    expect(reply).toContain("not for initial admission applications");
     expect(reply).toContain("Entrance Examination");
+    expect(reply).not.toContain("4-step");
+    expect(reply).not.toContain("Certificate of Registration");
   });
 });

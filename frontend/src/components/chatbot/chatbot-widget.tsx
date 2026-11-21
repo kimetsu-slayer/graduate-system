@@ -71,19 +71,8 @@ function generateId(): string {
   return Math.random().toString(36).substring(2, 9);
 }
 
-function getWelcomeMessage(portalRole: PortalContextRole): string {
-  switch (portalRole) {
-    case "applicant":
-      return "Good day. Welcome to the EARIST Graduate School Assistant. How may I assist you with entrance examination scheduling, examination results, or Certificate of Registration submission?";
-    case "student":
-      return "Good day. Welcome to the EARIST Graduate School Assistant. How may I assist you with academic policies, the Written Comprehensive Examination, thesis milestones, or graduation requirements?";
-    case "faculty":
-      return "Good day. Welcome to the EARIST Graduate School Assistant. How may I assist you with your assigned defenses, Defense Workspace, advisees, or entrance examination essay evaluations?";
-    case "admin":
-      return "Good day. Welcome to the EARIST Graduate School Assistant. How may I assist you with Graduate School policies, operational workflows, System Settings, or the Email Manager?";
-    default:
-      return "Good day. Welcome to the EARIST Graduate School Assistant. How may I assist you with our graduate programs, entrance examination guidelines, or academic policies?";
-  }
+function getWelcomeMessage(): string {
+  return "Good day. Welcome to the EARIST Graduate School Assistant. How may I assist you today?";
 }
 
 export function ChatbotWidget() {
@@ -116,12 +105,12 @@ export function ChatbotWidget() {
       {
         id: "welcome",
         role: "bot",
-        content: getWelcomeMessage(portalRole),
+        content: getWelcomeMessage(),
         timestamp: welcomeTimestamp,
       },
       ...messages,
     ],
-    [portalRole, welcomeTimestamp, messages],
+    [welcomeTimestamp, messages],
   );
 
   const visibleOpen = isOpen && !isExamExecutionRoute;
@@ -256,30 +245,10 @@ export function ChatbotWidget() {
       {!visibleOpen && (
         <button
           onClick={openChat}
-          className="group fixed right-5 bottom-5 z-50 flex items-center gap-2.5 rounded-full border border-[#D4A843]/70 bg-[#8B1A1A] py-2 pr-4 pl-2 text-white shadow-lg transition-all hover:bg-[#721414] hover:shadow-xl focus-visible:ring-2 focus-visible:ring-[#D4A843] focus-visible:ring-offset-2 focus-visible:outline-none sm:right-6 sm:bottom-6"
+          className="fixed right-6 bottom-6 z-50 flex h-14 w-14 items-center justify-center rounded-full border border-[#D4A843]/70 bg-[#8B1A1A] text-white shadow-lg transition-all hover:scale-105 hover:bg-[#721414] hover:shadow-xl focus-visible:ring-2 focus-visible:ring-[#D4A843] focus-visible:ring-offset-2 focus-visible:outline-none"
           aria-label="Open EARIST Graduate School Assistant"
         >
-          <span className="relative flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[#D4A843] bg-white">
-            <Image
-              src={EARIST_SEAL_SRC}
-              alt="EARIST Seal"
-              width={40}
-              height={40}
-              className="h-full w-full object-cover"
-            />
-          </span>
-          <span className="hidden flex-col text-left sm:flex">
-            <span className="text-xs leading-tight font-semibold tracking-tight text-white">
-              GS Assistant
-            </span>
-            <span className="text-[10px] leading-tight text-white/80">
-              Ask an inquiry
-            </span>
-          </span>
-          <MessageCircle
-            className="h-4 w-4 shrink-0 text-[#D4A843] transition-transform group-hover:scale-105"
-            aria-hidden="true"
-          />
+          <MessageCircle className="h-6 w-6" aria-hidden="true" />
         </button>
       )}
 
