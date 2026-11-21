@@ -9,10 +9,10 @@ import {
 } from "../services/chatbot-rag.service";
 import { buildLivePortalContext } from "../services/chatbot-context.service";
 import {
-  generateDeepSeekReply,
-  getDeepSeekConfig,
+  generateChatbotLlmReply,
+  getChatbotLlmConfig,
   type ChatHistoryTurn,
-} from "../services/deepseek-chat.service";
+} from "../services/chatbot-llm.service";
 
 const router = Router();
 
@@ -173,12 +173,12 @@ router.post(
         }
       }
 
-      const { apiKey } = getDeepSeekConfig();
+      const { apiKey } = getChatbotLlmConfig();
 
       // Identity guardrail, RBAC role-restricted portal queries, explicit off-topic queries,
-      // or missing API key short-circuit BEFORE calling DeepSeek.
+      // or missing API key short-circuit BEFORE calling the upstream LLM.
       // Greetings, conversational messages (thanks/ok/wait), pre-question openers, and allowed factual queries
-      // are sent to DeepSeek with top-4 role-filtered chunks, recent history, and server-derived live state.
+      // are sent to the LLM with top-6 role-filtered chunks, recent history, and server-derived live state.
       if (
         !apiKey ||
         retrieval.isIdentityQuery ||
@@ -203,7 +203,7 @@ router.post(
       }
 
       try {
-        const deepSeekReply = await generateDeepSeekReply({
+        const llmReply = await generateChatbotLlmReply({
           message,
           history,
           retrieval,
@@ -211,11 +211,11 @@ router.post(
           userContext,
         });
 
-        if (deepSeekReply) {
+        if (llmReply) {
           res.json({
-            reply: deepSeekReply,
+            reply: llmReply,
             language: retrieval.language,
-            mode: "deepseek-rag",
+            mode: "llm-rag",
             isOutOfScope:
               retrieval.policyCategory === "OUT_OF_SCOPE_UNDERGRAD",
           });
@@ -223,12 +223,12 @@ router.post(
         }
       } catch (err) {
         console.warn(
-          "DeepSeek API call failed, serving deterministic local-RAG fallback:",
+          "Chatbot LLM API call failed, serving deterministic local-RAG fallback:",
           err instanceof Error ? err.message : err,
         );
       }
 
-      // Deterministic Local RAG Fallback when DeepSeek returns empty, times out, or errors out
+      // Deterministic Local RAG Fallback when upstream LLM returns empty, times out, or errors out
       const fallback = buildGroundedResponseFallback(
         retrieval,
         activeRole,

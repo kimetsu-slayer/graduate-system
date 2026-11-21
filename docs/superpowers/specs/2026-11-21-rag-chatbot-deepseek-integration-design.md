@@ -55,7 +55,7 @@ Express Backend (backend/src/routes/chat.routes.ts)
    │     └─ All other messages (all 6 policy categories, greetings/vague openers, operational/live inquiries, factual queries)
    │         → POST ${DEEPSEEK_BASE_URL}/chat/completions (model: DEEPSEEK_MODEL)
    │            with <DETECTED_INQUIRY_CATEGORY>, top-6 role-filtered chunks, last 4 history turns, and current-page-only <LIVE_USER_PORTAL_STATE>
-   │         → sanitize via `cleanAssistantReply(...)` (mode: "deepseek-rag")
+   │         → sanitize via `cleanAssistantReply(...)` (mode: "llm-rag")
    │         → on timeout / non-2xx / empty reply → fall back to category-aware `buildGroundedResponseFallback(...)`
    ▼
 JSON Response: { reply, language, mode, isOutOfScope }
@@ -187,7 +187,7 @@ When `optionalAuthenticateJWT` populates `req.user`, the backend dispatches stri
 - `backend/src/data/chatbot-knowledge.json` — Reconciled 71-chunk Manual + Production Portal knowledge base (16 programs total, FMS/Cashier & EGAT clarity, WCE documentary-checklist note, official FB Page channel, live Faculty/Student/Admin UI labels).
 - `backend/src/services/chatbot-rag.service.ts` — Hybrid TF-IDF + lexical + common inquiry retriever, 23-entry word-boundary pre-retrieval normalizer, 6-category inquiry policy classifier, 3-layer 5-role RBAC filter & cross-role short-circuit, EN/TL/Taglish detector, DeepSeek/vendor/markdown/citation sanitizer (`cleanAssistantReply`), and category-aware deterministic fallback (`buildGroundedResponseFallback`).
 - `backend/src/services/chatbot-context.service.ts` — Current-page-only server-side live portal context dispatcher across Admin, Faculty/Panelist, Student, and Applicant portals (reusing `AdminDashboardService`, `PanelistDashboardService`, `CurriculumService`, `CorRepository`, `DefenseApplicationsRepository`) + strict `resolvePageTitle` allowlist.
-- `backend/src/services/deepseek-chat.service.ts` — Native `fetch` DeepSeek Chat Completions client (`deepseek-flash`, `temperature: 0.2`, `max_tokens: 1200`, `15s` timeout) + 12-rule / 6-category system prompt builder.
+- `backend/src/services/chatbot-llm.service.ts` — Provider-agnostic OpenAI-compatible Chat Completions client (`temperature: 0.2`, `max_tokens: 1200`, `15s` timeout) + 12-rule / 6-category system prompt builder.
 - `backend/src/routes/chat.routes.ts` — `POST /api/chat` with 20 req/min rate limiter, `optionalAuthenticateJWT`, short follow-up enrichment, DeepSeek call, and deterministic fallback.
 - `backend/src/routes/index.ts` — Mounted `router.use('/chat', chatRoutes)`.
 - `backend/.env.example` — Documented `DEEPSEEK_API_KEY`, `DEEPSEEK_MODEL`, `DEEPSEEK_BASE_URL`.

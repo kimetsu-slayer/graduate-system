@@ -12,17 +12,30 @@ export interface ChatHistoryTurn {
   content: string;
 }
 
-const DEFAULT_DEEPSEEK_BASE_URL = "https://api.deepseek.com";
-const DEFAULT_DEEPSEEK_MODEL = "deepseek-flash";
-const DEEPSEEK_TIMEOUT_MS = 15_000;
-const DEEPSEEK_MAX_TOKENS = 1200;
-const DEEPSEEK_TEMPERATURE = 0.2;
+const DEFAULT_LLM_BASE_URL = "https://api.deepseek.com";
+const DEFAULT_LLM_MODEL = "deepseek-flash";
+const LLM_TIMEOUT_MS = 15_000;
+const LLM_MAX_TOKENS = 1200;
+const LLM_TEMPERATURE = 0.2;
 
-export function getDeepSeekConfig() {
-  const apiKey = (process.env.DEEPSEEK_API_KEY ?? "").trim();
-  const model = (process.env.DEEPSEEK_MODEL ?? "").trim() || DEFAULT_DEEPSEEK_MODEL;
+export function getChatbotLlmConfig() {
+  const apiKey = (
+    process.env.CHATBOT_LLM_API_KEY ??
+    process.env.DEEPSEEK_API_KEY ??
+    ""
+  ).trim();
+  const model =
+    (
+      process.env.CHATBOT_LLM_MODEL ??
+      process.env.DEEPSEEK_MODEL ??
+      ""
+    ).trim() || DEFAULT_LLM_MODEL;
   const baseUrl = (
-    (process.env.DEEPSEEK_BASE_URL ?? "").trim() || DEFAULT_DEEPSEEK_BASE_URL
+    (
+      process.env.CHATBOT_LLM_BASE_URL ??
+      process.env.DEEPSEEK_BASE_URL ??
+      ""
+    ).trim() || DEFAULT_LLM_BASE_URL
   ).replace(/\/+$/, "");
 
   return { apiKey, model, baseUrl };
@@ -175,7 +188,7 @@ export function buildConversationInput(
   return `Recent conversation context:\n${transcript}\n\nCurrent user question: ${message}`;
 }
 
-interface DeepSeekCompletionResponse {
+interface LlmCompletionResponse {
   choices?: Array<{
     message?: {
       content?: string | null;
@@ -183,14 +196,14 @@ interface DeepSeekCompletionResponse {
   }>;
 }
 
-export async function generateDeepSeekReply(params: {
+export async function generateChatbotLlmReply(params: {
   message: string;
   history: ChatHistoryTurn[];
   retrieval: RetrievalResult;
   activeRole: string;
   userContext?: UserLiveStateContext;
 }): Promise<string | null> {
-  const { apiKey, model, baseUrl } = getDeepSeekConfig();
+  const { apiKey, model, baseUrl } = getChatbotLlmConfig();
   if (!apiKey) {
     return null;
   }
@@ -210,24 +223,24 @@ export async function generateDeepSeekReply(params: {
     },
     body: JSON.stringify({
       model,
-      temperature: DEEPSEEK_TEMPERATURE,
-      max_tokens: DEEPSEEK_MAX_TOKENS,
+      temperature: LLM_TEMPERATURE,
+      max_tokens: LLM_MAX_TOKENS,
       messages: [
         { role: "system", content: systemInstruction },
         { role: "user", content: userInput },
       ],
     }),
-    signal: AbortSignal.timeout(DEEPSEEK_TIMEOUT_MS),
+    signal: AbortSignal.timeout(LLM_TIMEOUT_MS),
   });
 
   if (!response.ok) {
     const errSnippet = await response.text().catch(() => "");
     throw new Error(
-      `DeepSeek API responded with HTTP ${response.status}${errSnippet ? `: ${errSnippet.slice(0, 200)}` : ""}`,
+      `Chatbot LLM API responded with HTTP ${response.status}${errSnippet ? `: ${errSnippet.slice(0, 200)}` : ""}`,
     );
   }
 
-  const data = (await response.json()) as DeepSeekCompletionResponse;
+  const data = (await response.json()) as LlmCompletionResponse;
   const content = data?.choices?.[0]?.message?.content?.trim();
   if (!content) {
     return null;

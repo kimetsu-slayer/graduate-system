@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { resolvePageTitle } from "../src/services/chatbot-context.service";
-import { buildSystemInstruction } from "../src/services/deepseek-chat.service";
+import { buildSystemInstruction } from "../src/services/chatbot-llm.service";
 import {
   buildGroundedResponseFallback,
   CANONICAL_GS_EMAIL,

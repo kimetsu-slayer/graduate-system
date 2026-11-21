@@ -217,7 +217,7 @@ describe("POST /api/chat", () => {
     expect(sentPayload.messages[0]?.content).toContain("All 16 Graduate Programs Offered by EARIST");
     expect(sentPayload.messages[1]?.content).toContain("Recent conversation context:");
 
-    expect(json.mode).toBe("deepseek-rag");
+    expect(json.mode).toBe("llm-rag");
     expect(json.isOutOfScope).toBe(false);
     expect(String(json.reply)).not.toMatch(/\*\*|Sec\.\s*\d+|DeepSeek/i);
     expect(String(json.reply)).toContain("Ed.D-EM");
@@ -245,7 +245,7 @@ describe("POST /api/chat", () => {
 
     expect(status).toBe(200);
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(json.mode).toBe("deepseek-rag");
+    expect(json.mode).toBe("llm-rag");
     expect(json.isOutOfScope).toBe(false);
   });
 
@@ -368,7 +368,7 @@ describe("POST /api/chat", () => {
 
     expect(res.status).toBe(200);
     expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(res.json.mode).toBe("deepseek-rag");
+    expect(res.json.mode).toBe("llm-rag");
     const sentSystemPrompt = (
       JSON.parse(String((fetchMock.mock.calls[0]?.[1] as RequestInit).body)) as {
         messages: Array<{ content: string }>;
@@ -460,7 +460,7 @@ describe("POST /api/chat", () => {
     );
 
     expect(status).toBe(200);
-    expect(json.mode).toBe("deepseek-rag");
+    expect(json.mode).toBe("llm-rag");
     const sentPayload = JSON.parse(
       String((fetchMock.mock.calls[0]?.[1] as RequestInit).body),
     ) as { messages: Array<{ content: string }> };
@@ -558,7 +558,7 @@ describe("POST /api/chat", () => {
       pathname: "/",
     });
     expect(undergradRes.status).toBe(200);
-    expect(undergradRes.json.mode).toBe("deepseek-rag");
+    expect(undergradRes.json.mode).toBe("llm-rag");
     expect(undergradRes.json.isOutOfScope).toBe(true);
     const undergradSystem = (
       JSON.parse(String((fetchMock.mock.calls[0]?.[1] as RequestInit).body)) as {
@@ -572,7 +572,7 @@ describe("POST /api/chat", () => {
       pathname: "/",
     });
     expect(liveRes.status).toBe(200);
-    expect(liveRes.json.mode).toBe("deepseek-rag");
+    expect(liveRes.json.mode).toBe("llm-rag");
     expect(liveRes.json.isOutOfScope).toBe(false);
     const liveSystem = (
       JSON.parse(String((fetchMock.mock.calls[1]?.[1] as RequestInit).body)) as {
