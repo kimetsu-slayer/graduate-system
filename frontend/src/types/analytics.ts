@@ -1,232 +1,311 @@
 /**
- * Academic Analytics & Institutional Reports Data Contracts.
- *
- * Modeled strictly after official EARIST GS-IS specifications:
- * - GS_System_Workflow_Revised-6-3-26_Updated.md (Section 11.4)
- * - GSIS_Requirements_Matrix.md (FR43, FR15)
- * - EARIST_GS_UIUX_Design_Documentation_v8.md (Section 1. Analytics & Reports)
- * - Capstone Manuscript Chapter 1 (AI Analytics Assistant)
+ * Live Academic Analytics, Institutional Reports & AI Analytics Assistant
+ * TypeScript contracts aligned with `/api/admin/analytics`.
  */
 
-export type DegreeLevel = "MASTERS" | "DOCTORAL";
-export type ThesisStage = "TITLE" | "PROPOSAL" | "FINAL";
-export type ResidencyRiskStatus = "NORMAL" | "APPROACHING_LIMIT" | "OVERSTAYING";
-export type AlignmentCategory = "ALIGNED" | "PENDING_WAIVER" | "CLEARED" | "REJECTED";
+export type AnalyticsDegreeLevel = "MASTERS" | "DOCTORAL";
 
-/**
- * High-level Summary KPI Card with sparkline mini-trend
- */
-export interface AnalyticsKpiCard {
+export type AnalyticsReportKey =
+  | "entrance-passers"
+  | "entrance-non-passers"
+  | "entrance-program-summary"
+  | "comp-exam-passers"
+  | "comp-exam-non-passers"
+  | "comp-exam-program-summary"
+  | "thesis-masterlist"
+  | "thesis-completed"
+  | "thesis-delayed"
+  | "thesis-pending-requirements"
+  | "faculty-adviser-load";
+
+export type AnalyticsFocusTab =
+  | "overview"
+  | "entrance"
+  | "comprehensive"
+  | "thesis";
+
+export interface AcademicYearCycleConfig {
+  startMonth: number | null;
+  startDay: number | null;
+  isConfigured: boolean;
+}
+
+export interface AcademicPeriodOption {
+  value: string;
+  label: string;
+  startDateIso: string | null;
+  endDateIso: string | null;
+  isCurrent?: boolean;
+}
+
+export interface AnalyticsProgramRef {
+  id: string;
+  programCode: string;
+  programName: string;
+  degreeLevel: AnalyticsDegreeLevel;
+}
+
+export interface AnalyticsAppliedFilters {
+  period: string;
+  periodLabel: string;
+  dateFrom: string | null;
+  dateTo: string | null;
+  degreeLevel: "ALL" | AnalyticsDegreeLevel;
+  programId: string;
+  programLabel: string;
+}
+
+export interface AnalyticsKpiItem {
   id: string;
   label: string;
-  value: string | number;
-  sublabel?: string;
-  changePercentage: number;
-  isPositiveTrend: boolean;
-  sparklineData: number[];
-  iconName: "users" | "graduation-cap" | "trending-up" | "award" | "book-open";
+  value: string;
+  sublabel: string;
 }
 
-/**
- * Admissions & Program Alignment Analytics
- */
-export interface ProgramApplicationCount {
+export interface EntranceProgramPerformance {
+  programId: string;
   programCode: string;
   programName: string;
-  degreeLevel: DegreeLevel;
-  applicantsCount: number;
-  enrolledCount: number;
-}
-
-export interface MonthlyIntakeTrend {
-  month: string;
+  degreeLevel: AnalyticsDegreeLevel;
   applicants: number;
-  enrolled: number;
-}
-
-export interface AlignmentDistribution {
-  aligned: number;
-  pendingWaiver: number;
-  cleared: number;
-  rejected: number;
-}
-
-export interface UndergradFeederProgram {
-  undergradDegree: string;
-  category: string;
-  applicantCount: number;
-  intendedGraduateProgram: string;
-  alignmentRate: number; // percentage 0-100
-  pendingWaivers: number;
-}
-
-export interface AdmissionsAnalyticsData {
-  applicationsByProgram: ProgramApplicationCount[];
-  monthlyIntakeTrend: MonthlyIntakeTrend[];
-  alignmentDistribution: AlignmentDistribution;
-  feederPrograms: UndergradFeederProgram[];
-}
-
-/**
- * Examination Performance Analytics
- */
-export interface EcatPassFailData {
+  examinees: number;
   passed: number;
+  passedReconsidered: number;
   failed: number;
-  totalExaminees: number;
-  passingRate: number;
+  pendingEvaluation: number;
+  missed: number;
+  enrolled: number;
+  passRate: number;
+  avgMcqPercent: number | null;
+  avgEssayPercent: number | null;
+  avgTotalPercent: number | null;
 }
 
-export interface ProgramScoreAverage {
+export interface EntranceEvaluationAnalytics {
+  summary: {
+    totalApplicants: number;
+    totalExaminees: number;
+    scoredExaminees: number;
+    passed: number;
+    passedReconsidered: number;
+    failed: number;
+    pendingEvaluation: number;
+    missed: number;
+    promotedToEnrolled: number;
+    passRate: number;
+    averageScorePercent: number | null;
+    averageMcqPercent: number | null;
+    averageEssayPercent: number | null;
+    highestPassingProgram: {
+      programCode: string;
+      programName: string;
+      passRate: number;
+      scoredExaminees: number;
+    } | null;
+  };
+  monthlyTrend: Array<{
+    monthKey: string;
+    label: string;
+    applicants: number;
+    examinees: number;
+    enrolled: number;
+  }>;
+  passFailBreakdown: {
+    passed: number;
+    passedReconsidered: number;
+    failed: number;
+    pendingEvaluation: number;
+    missed: number;
+  };
+  programPerformance: EntranceProgramPerformance[];
+}
+
+export interface CompExamProgramSummary {
+  programId: string;
   programCode: string;
   programName: string;
-  mcqAverage: number; // Out of 50
-  essayAverage: number; // Out of 50
-  totalAverage: number; // Out of 100
-  passingScore: number;
-}
-
-export interface CompExamSummary {
+  degreeLevel: AnalyticsDegreeLevel;
+  examinees: number;
   passed: number;
   failed: number;
+  dismissed: number;
   pending: number;
-  totalTracked: number;
   passRate: number;
-  byProgram: Array<{
-    programName: string;
+}
+
+export interface ComprehensiveExamAnalytics {
+  summary: {
+    totalExaminees: number;
+    totalAttempts: number;
     passed: number;
+    failedRetakeEligible: number;
+    dismissedThirdAttempt: number;
+    pending: number;
+    passRate: number;
+  };
+  byProgram: CompExamProgramSummary[];
+  historicalTrend: Array<{
+    monthKey: string;
+    label: string;
+    attempts: number;
+    passed: number;
+    failed: number;
+  }>;
+  attemptBreakdown: Array<{
+    attemptNumber: number;
+    label: string;
+    total: number;
+    passed: number;
+    failed: number;
     pending: number;
   }>;
 }
 
-export interface ExaminationAnalyticsData {
-  ecatPassFail: EcatPassFailData;
-  programScoreAverages: ProgramScoreAverage[];
-  compExamSummary: CompExamSummary;
-}
-
-/**
- * Thesis & STRIKE Plagiarism Pipeline Analytics
- */
-export interface DefenseFunnelStage {
-  stage: ThesisStage;
+export interface DefenseStageSuccessRow {
+  stage: "TITLE" | "PROPOSAL" | "FINAL";
   stageLabel: string;
-  activeCount: number;
-  completedCount: number;
-  averageTurnaroundDays: number;
+  totalConcluded: number;
+  passed: number;
+  redefenseRequired: number;
+  revisionOrFailed: number;
+  passRate: number;
 }
 
-export interface PlagiarismAnalyticsData {
-  monthlySimilarityTrend: Array<{
-    month: string;
-    averageSimilarity: number;
-  }>;
-  similarityBrackets: {
-    belowTenPercent: number; // Highly original (<10%)
-    tenToNineteenPercent: number; // Passed threshold (10-19%)
-    twentyPercentAndAbove: number; // Revision required (>=20%)
+export interface ThesisProgressAnalytics {
+  stageCounts: {
+    title: number;
+    proposal: number;
+    final: number;
+    completed: number;
   };
-  highRevisionPrograms: Array<{
-    programName: string;
-    submissionCount: number;
-    averageSimilarity: number;
-    revisionRate: number; // percentage needing 2nd+ check
-  }>;
+  defenseSuccessRates: DefenseStageSuccessRow[];
+  operationalMetrics: {
+    activeStudents: number;
+    completedCount: number;
+    averageCompletionDays: number | null;
+    delayedStudentsCount: number;
+    approachingLimitCount: number;
+    overstayingCount: number;
+    pendingRequirementsCount: number;
+  };
 }
 
-export interface RepositoryActivityData {
-  totalDownloads: number;
-  totalPublications: number;
-  downloadsByDepartment: Array<{
-    department: string;
-    publicationsCount: number;
-    downloadsCount: number;
-  }>;
-  topDownloadedManuscripts: Array<{
-    id: string;
-    rank: number;
-    title: string;
-    author: string;
-    program: string;
-    publishedYear: number;
-    downloads: number;
-    views: number;
-  }>;
+export interface AnalyticsDashboardPayload {
+  meta: {
+    cycleConfig: AcademicYearCycleConfig;
+    activeAcademicYearLabel: string;
+    activeAcademicYearRange: string;
+    availablePeriods: AcademicPeriodOption[];
+    programs: AnalyticsProgramRef[];
+    appliedFilters: AnalyticsAppliedFilters;
+    generatedAt: string;
+  };
+  kpis: AnalyticsKpiItem[];
+  entranceEvaluation: EntranceEvaluationAnalytics;
+  comprehensiveExam: ComprehensiveExamAnalytics;
+  thesisProgress: ThesisProgressAnalytics;
 }
 
-export interface ThesisPipelineAnalyticsData {
-  defenseFunnel: DefenseFunnelStage[];
-  stageCompletionRates: Array<{
-    programName: string;
-    titlePassRate: number;
-    proposalPassRate: number;
-    finalPassRate: number;
-  }>;
-  plagiarism: PlagiarismAnalyticsData;
-  repository: RepositoryActivityData;
+export interface AnalyticsReportColumn {
+  key: string;
+  label: string;
 }
 
-/**
- * Institutional Compliance & Reports
- */
-export interface ResidencyStudentItem {
-  id: string;
-  studentNumber: string;
-  name: string;
-  program: string;
-  degreeLevel: DegreeLevel;
-  enrollmentDate: string;
-  elapsedYears: number;
-  maxResidencyYears: number;
-  remainingMonths: number;
-  status: ResidencyRiskStatus;
-  warningSentAt: string | null;
-}
-
-export interface AdviserLoadItem {
-  id: string;
-  name: string;
-  department: string;
-  specialization: string;
-  activeAdviseesCount: number;
-  maxCapacity: number;
-  capacityStatus: "AVAILABLE" | "AT_CAPACITY";
-  assignedPrograms: string[];
-  advisees: Array<{
-    studentName: string;
-    studentNumber: string;
-    program: string;
-    stage: ThesisStage;
-  }>;
-}
-
-export interface InstitutionalReportsData {
-  residencyRegistry: ResidencyStudentItem[];
-  adviserLoadMatrix: AdviserLoadItem[];
-}
-
-/**
- * Capstone Chapter 1: AI-Powered Analytics Assistant Briefing
- */
-export interface AiAnalyticsBriefing {
+export interface AnalyticsReportPayload {
+  reportKey: AnalyticsReportKey;
+  title: string;
+  description: string;
   generatedAt: string;
-  executiveSummary: string;
-  keyObservations: string[];
-  bottlenecks: string[];
-  actionableRecommendations: string[];
+  appliedFilters: AnalyticsAppliedFilters;
+  columns: AnalyticsReportColumn[];
+  rows: Array<Record<string, string | number | null>>;
+  totalRows: number;
 }
 
-/**
- * Complete Analytics Dashboard Read Model
- */
-export interface AnalyticsDashboardData {
-  academicYear: string;
-  semester: string;
-  lastUpdated: string;
-  kpis: AnalyticsKpiCard[];
-  admissions: AdmissionsAnalyticsData;
-  examinations: ExaminationAnalyticsData;
-  thesisPipeline: ThesisPipelineAnalyticsData;
-  reports: InstitutionalReportsData;
-  aiBriefing: AiAnalyticsBriefing;
+export interface AnalyticsAiSummaryResponse {
+  kind: "summary";
+  mode: "llm" | "local-summary";
+  generatedAt: string;
+  scopeLabel: string;
+  focusTab: AnalyticsFocusTab;
+  executiveSummary: string;
+  keyFindings: string[];
+  areasForAttention: string[];
+  suggestedActions: string[];
 }
+
+export interface AnalyticsAiAnswerResponse {
+  kind: "answer";
+  mode: "llm" | "local-summary";
+  generatedAt: string;
+  scopeLabel: string;
+  focusTab: AnalyticsFocusTab;
+  question: string;
+  answer: string;
+}
+
+export type AnalyticsAiResponse =
+  | AnalyticsAiSummaryResponse
+  | AnalyticsAiAnswerResponse;
+
+export const ANALYTICS_REPORT_CATALOG: ReadonlyArray<{
+  key: AnalyticsReportKey;
+  group: string;
+  label: string;
+}> = [
+  {
+    key: "entrance-passers",
+    group: "Entrance Evaluation",
+    label: "Entrance Examination Passers",
+  },
+  {
+    key: "entrance-non-passers",
+    group: "Entrance Evaluation",
+    label: "Entrance Examination Non-Passers, Pending & Missed",
+  },
+  {
+    key: "entrance-program-summary",
+    group: "Entrance Evaluation",
+    label: "Entrance Evaluation Program Summary",
+  },
+  {
+    key: "comp-exam-passers",
+    group: "Comprehensive Examination",
+    label: "Comprehensive Examination Passers",
+  },
+  {
+    key: "comp-exam-non-passers",
+    group: "Comprehensive Examination",
+    label: "Comprehensive Examination Non-Passers & Dismissals",
+  },
+  {
+    key: "comp-exam-program-summary",
+    group: "Comprehensive Examination",
+    label: "Comprehensive Examination Program Summary",
+  },
+  {
+    key: "thesis-masterlist",
+    group: "Thesis & Dissertation",
+    label: "Thesis & Dissertation Progress Masterlist",
+  },
+  {
+    key: "thesis-completed",
+    group: "Thesis & Dissertation",
+    label: "Completed Theses & Dissertations",
+  },
+  {
+    key: "thesis-delayed",
+    group: "Thesis & Dissertation",
+    label: "Delayed / Residency Risk Students",
+  },
+  {
+    key: "thesis-pending-requirements",
+    group: "Thesis & Dissertation",
+    label: "Students with Pending Thesis Requirements",
+  },
+  {
+    key: "faculty-adviser-load",
+    group: "Thesis & Dissertation",
+    label: "Faculty Adviser Load Summary",
+  },
+];

@@ -1,42 +1,153 @@
 "use client";
 
 import { useState } from "react";
-import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
-import {
-  GraduationCap,
-  FileCheck2,
-  BookOpen,
-  FileText,
-} from "lucide-react";
+import { useQuery } from "@tanstack/react-query";
+import { BookOpen, FileCheck2, FileText, GraduationCap } from "lucide-react";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
-
-// Analytics Sub-Components
+import { Button } from "@/components/ui/button";
+import { apiClientRequest } from "@/lib/api.client";
 import { AnalyticsHeader } from "@/components/admin/analytics/analytics-header";
 import { AnalyticsKpiRow } from "@/components/admin/analytics/analytics-kpi-row";
 import { AiAnalyticsAssistant } from "@/components/admin/analytics/ai-analytics-assistant";
-import { AdmissionsTab } from "@/components/admin/analytics/admissions-tab";
-import { ExaminationsTab } from "@/components/admin/analytics/examinations-tab";
-import { ThesisPipelineTab } from "@/components/admin/analytics/thesis-pipeline-tab";
-import { InstitutionalReportsTab } from "@/components/admin/analytics/institutional-reports-tab";
+import { EntranceEvaluationTab } from "@/components/admin/analytics/entrance-evaluation-tab";
+import { ComprehensiveExamTab } from "@/components/admin/analytics/comprehensive-exam-tab";
+import { ThesisProgressTab } from "@/components/admin/analytics/thesis-progress-tab";
+import { ReportsTab } from "@/components/admin/analytics/reports-tab";
+import type {
+  AnalyticsDashboardPayload,
+  AnalyticsDegreeLevel,
+  AnalyticsFocusTab,
+  AnalyticsReportKey,
+  AnalyticsReportPayload,
+} from "@/types/analytics";
 
-// Mock Data Source
-import {
-  MOCK_ANALYTICS_KPIS,
-  MOCK_AI_ANALYTICS_BRIEFING,
-  MOCK_ADMISSIONS_ANALYTICS,
-  MOCK_EXAMINATION_ANALYTICS,
-  MOCK_THESIS_PIPELINE_ANALYTICS,
-  MOCK_INSTITUTIONAL_REPORTS,
-} from "@/lib/mock/analytics-data";
+function downloadUtf8Csv(
+  filename: string,
+  headers: string[],
+  rows: Array<Array<string | number | null | undefined>>,
+) {
+  const escape = (v: string | number | null | undefined) =>
+    `"${String(v ?? "").replace(/"/g, '""')}"`;
+  const lines = [
+    headers.map(escape).join(","),
+    ...rows.map((r) => r.map(escape).join(",")),
+  ];
+  const blob = new Blob(["\uFEFF" + lines.join("\r\n")], {
+    type: "text/csv;charset=utf-8;",
+  });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.style.visibility = "hidden";
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
 
 export default function AdminAnalyticsPage() {
-  // Global Filter States
-  const [selectedAy, setSelectedAy] = useState("AY 2025–2026");
-  const [selectedSemester, setSelectedSemester] = useState("1st Semester");
-  const [selectedProgram, setSelectedProgram] = useState("ALL");
+  const [selectedPeriod, setSelectedPeriod] = useState("ALL");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
+  const [selectedDegreeLevel, setSelectedDegreeLevel] = useState<
+    "ALL" | AnalyticsDegreeLevel
+  >("ALL");
+  const [selectedProgramId, setSelectedProgramId] = useState("ALL");
+  const [activeTab, setActiveTab] = useState<
+    "entrance" | "comprehensive" | "thesis" | "reports"
+  >("entrance");
   const [isAiAssistantOpen, setIsAiAssistantOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState("admissions");
+
+  // Reports tab state
+  const [selectedReportKey, setSelectedReportKey] =
+    useState<AnalyticsReportKey>("entrance-passers");
+  const [reportSearch, setReportSearch] = useState("");
+
+  const buildFilterQueryString = () => {
+    const params = new URLSearchParams();
+    params.set("period", selectedPeriod);
+    if (selectedPeriod === "CUSTOM") {
+      if (dateFrom) params.set("dateFrom", dateFrom);
+      if (dateTo) params.set("dateTo", dateTo);
+    }
+    if (selectedDegreeLevel !== "ALL") {
+      params.set("degreeLevel", selectedDegreeLevel);
+    }
+    if (selectedProgramId !== "ALL") {
+      params.set("programId", selectedProgramId);
+    }
+    return params.toString();
+  };
+
+  const filterQs = buildFilterQueryString();
+
+  const {
+    data: analytics,
+    isLoading: analyticsLoading,
+    isError: analyticsError,
+    error: analyticsErrorObj,
+    refetch: refetchAnalytics,
+  } = useQuery<AnalyticsDashboardPayload>({
+    queryKey: ["adminAnalytics", filterQs],
+    queryFn: async () =>
+      (await apiClientRequest(
+        `/admin/analytics?${filterQs}`,
+      )) as AnalyticsDashboardPayload,
+  });
+
+  const {
+    data: activeReport,
+    isLoading: reportLoading,
+    isError: reportError,
+  } = useQuery<AnalyticsReportPayload>({
+    queryKey: [
+      "adminAnalyticsReport",
+      selectedReportKey,
+      filterQs,
+      reportSearch,
+    ],
+    queryFn: async () => {
+      const qs = new URLSearchParams(filterQs);
+      if (reportSearch.trim()) qs.set("search", reportSearch.trim());
+      return (await apiClientRequest(
+        `/admin/analytics/reports/${selectedReportKey}?${qs.toString()}`,
+      )) as AnalyticsReportPayload;
+    },
+    enabled: activeTab === "reports",
+  });
+
+  const handleDegreeLevelChange = (next: "ALL" | AnalyticsDegreeLevel) => {
+    setSelectedDegreeLevel(next);
+    if (next !== "ALL" && selectedProgramId !== "ALL" && analytics) {
+      const prog = analytics.meta.programs.find(
+        (p) => p.id === selectedProgramId,
+      );
+      if (prog && prog.degreeLevel !== next) {
+        setSelectedProgramId("ALL");
+      }
+    }
+  };
+
+  const hasActiveFilters =
+    selectedPeriod !== "ALL" ||
+    selectedDegreeLevel !== "ALL" ||
+    selectedProgramId !== "ALL";
+
+  const handleResetFilters = () => {
+    setSelectedPeriod("ALL");
+    setDateFrom("");
+    setDateTo("");
+    setSelectedDegreeLevel("ALL");
+    setSelectedProgramId("ALL");
+  };
+
+  const handleOpenReport = (key: AnalyticsReportKey) => {
+    setSelectedReportKey(key);
+    setReportSearch("");
+    setActiveTab("reports");
+  };
 
   const handlePrint = () => {
     if (typeof window !== "undefined") {
@@ -44,116 +155,275 @@ export default function AdminAnalyticsPage() {
     }
   };
 
-  const handleExportSummary = () => {
-    const headers = ["Metric ID", "Indicator Label", "Current Value", "Supporting Note", "YoY Change %"];
-    const rows = MOCK_ANALYTICS_KPIS.map((kpi) => [
-      kpi.id,
-      kpi.label,
-      kpi.value,
-      kpi.sublabel || "",
-      `${kpi.isPositiveTrend ? "+" : "-"}${kpi.changePercentage}%`,
-    ]);
-    const content = [
-      headers.join(","),
-      ...rows.map((r) => r.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(",")),
-    ].join("\r\n");
+  const handleExportCsv = () => {
+    const safePeriod = selectedPeriod.replace(/[^A-Za-z0-9_-]/g, "_");
+    if (activeTab === "reports" && activeReport) {
+      downloadUtf8Csv(
+        `EARIST_${activeReport.reportKey}_${safePeriod}.csv`,
+        activeReport.columns.map((c) => c.label),
+        activeReport.rows.map((row) =>
+          activeReport.columns.map((col) => row[col.key]),
+        ),
+      );
+      return;
+    }
 
-    const blob = new Blob([content], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.setAttribute("href", url);
-    link.setAttribute("download", `EARIST_Executive_Analytics_Summary_${selectedAy.replace(/\s+/g, "_")}.csv`);
-    link.style.visibility = "hidden";
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    URL.revokeObjectURL(url);
+    if (!analytics) return;
+
+    if (activeTab === "entrance") {
+      downloadUtf8Csv(
+        `EARIST_Entrance_Evaluation_${safePeriod}.csv`,
+        [
+          "Program",
+          "Degree Level",
+          "Applicants",
+          "Examinees",
+          "Passed",
+          "Reconsidered",
+          "Failed",
+          "Pending",
+          "Enrolled",
+          "Pass Rate (%)",
+          "Avg MCQ (%)",
+          "Avg Essay (%)",
+          "Avg Total (%)",
+        ],
+        analytics.entranceEvaluation.programPerformance.map((p) => [
+          p.programName,
+          p.degreeLevel === "DOCTORAL" ? "Doctoral" : "Master's",
+          p.applicants,
+          p.examinees,
+          p.passed,
+          p.passedReconsidered,
+          p.failed,
+          p.pendingEvaluation,
+          p.enrolled,
+          p.passRate.toFixed(1),
+          p.avgMcqPercent !== null ? p.avgMcqPercent.toFixed(1) : "",
+          p.avgEssayPercent !== null ? p.avgEssayPercent.toFixed(1) : "",
+          p.avgTotalPercent !== null ? p.avgTotalPercent.toFixed(1) : "",
+        ]),
+      );
+      return;
+    }
+
+    if (activeTab === "comprehensive") {
+      downloadUtf8Csv(
+        `EARIST_Comprehensive_Exam_${safePeriod}.csv`,
+        [
+          "Program",
+          "Degree Level",
+          "Examinees",
+          "Passed",
+          "Failed (Retake)",
+          "Dismissed (3rd)",
+          "Pending",
+          "Pass Rate (%)",
+        ],
+        analytics.comprehensiveExam.byProgram.map((p) => [
+          p.programName,
+          p.degreeLevel === "DOCTORAL" ? "Doctoral" : "Master's",
+          p.examinees,
+          p.passed,
+          p.failed,
+          p.dismissed,
+          p.pending,
+          p.passRate.toFixed(1),
+        ]),
+      );
+      return;
+    }
+
+    downloadUtf8Csv(
+      `EARIST_Thesis_Progress_${safePeriod}.csv`,
+      ["Defense Stage", "Concluded", "Passed", "Re-defense", "Revision/Failed", "Pass Rate (%)"],
+      analytics.thesisProgress.defenseSuccessRates.map((r) => [
+        r.stageLabel,
+        r.totalConcluded,
+        r.passed,
+        r.redefenseRequired,
+        r.revisionOrFailed,
+        r.passRate.toFixed(1),
+      ]),
+    );
   };
+
+  const focusTab: AnalyticsFocusTab =
+    activeTab === "reports" ? "overview" : activeTab;
+
+  const scopeSummary = analytics
+    ? `${analytics.meta.appliedFilters.periodLabel} · ${analytics.meta.appliedFilters.programLabel}`
+    : "Current filters";
 
   return (
     <div className="space-y-6 pb-12">
-      {/* 1. Global Filter Header */}
+      {/* Institutional Print Header (visible only when printing) */}
+      <div className="hidden border-b border-gray-300 pb-3 print:block">
+        <p className="text-xs font-semibold uppercase tracking-wide text-gray-600">
+          Eulogio &ldquo;Amang&rdquo; Rodriguez Institute of Science and Technology — Graduate School
+        </p>
+        <h1 className="text-lg font-bold text-black">
+          {activeTab === "reports" && activeReport
+            ? activeReport.title
+            : "Academic Analytics & Institutional Report"}
+        </h1>
+        <p className="text-xs text-gray-600">
+          Scope: {scopeSummary} · Generated{" "}
+          {new Date().toLocaleDateString("en-US", {
+            year: "numeric",
+            month: "long",
+            day: "numeric",
+          })}
+        </p>
+      </div>
+
+      {/* Header + Single Global Filter Bar */}
       <AnalyticsHeader
-        selectedAy={selectedAy}
-        onAyChange={setSelectedAy}
-        selectedSemester={selectedSemester}
-        onSemesterChange={setSelectedSemester}
-        selectedProgram={selectedProgram}
-        onProgramChange={setSelectedProgram}
+        selectedPeriod={selectedPeriod}
+        onPeriodChange={setSelectedPeriod}
+        dateFrom={dateFrom}
+        onDateFromChange={setDateFrom}
+        dateTo={dateTo}
+        onDateToChange={setDateTo}
+        selectedDegreeLevel={selectedDegreeLevel}
+        onDegreeLevelChange={handleDegreeLevelChange}
+        selectedProgramId={selectedProgramId}
+        onProgramIdChange={setSelectedProgramId}
+        availablePeriods={analytics?.meta.availablePeriods ?? []}
+        programs={analytics?.meta.programs ?? []}
+        activeAcademicYearLabel={analytics?.meta.activeAcademicYearLabel}
+        hasActiveFilters={hasActiveFilters}
+        onResetFilters={handleResetFilters}
+        onExportCsv={handleExportCsv}
+        exportLabel={activeTab === "reports" ? "Export Report (CSV)" : "Export CSV"}
+        exportDisabled={
+          !analytics || (activeTab === "reports" && (!activeReport || activeReport.rows.length === 0))
+        }
+        onPrint={handlePrint}
         isAiAssistantOpen={isAiAssistantOpen}
         onToggleAiAssistant={() => setIsAiAssistantOpen((prev) => !prev)}
-        onPrint={handlePrint}
-        onExportCsv={handleExportSummary}
       />
 
-      {/* 2. Top Summary KPI Row with Chart.js Sparklines */}
-      <AnalyticsKpiRow kpis={MOCK_ANALYTICS_KPIS} />
-
-      {/* 3. AI-Powered Analytics Assistant Drawer / Panel */}
+      {/* AI Analytics Assistant Panel (Objective 5) */}
       <AiAnalyticsAssistant
-        briefing={MOCK_AI_ANALYTICS_BRIEFING}
         isOpen={isAiAssistantOpen}
         onToggle={() => setIsAiAssistantOpen((prev) => !prev)}
+        filters={{
+          period: selectedPeriod,
+          dateFrom,
+          dateTo,
+          degreeLevel: selectedDegreeLevel,
+          programId: selectedProgramId,
+        }}
+        focusTab={focusTab}
+        scopeSummary={scopeSummary}
       />
 
-      {/* 4. Tabbed Analytics Modules */}
-      <Tabs value={activeTab} onValueChange={setActiveTab} className="space-y-6">
-        <div className="rounded-xl border border-gray-100 bg-white px-2 py-1.5 shadow-sm">
-          <TabsList className="h-10 bg-transparent p-0 gap-1.5">
-            <TabsTrigger
-              value="admissions"
-              className="h-9 gap-1.5 rounded-lg px-3.5 text-xs font-semibold data-[state=active]:bg-[#e02b20] data-[state=active]:text-white"
+      {analyticsLoading ? (
+        <Card className="border-(--earist-border-gray) bg-white">
+          <CardContent className="p-8 text-center text-xs text-(--earist-body-text)">
+            Loading live academic analytics...
+          </CardContent>
+        </Card>
+      ) : analyticsError || !analytics ? (
+        <Card className="border-(--earist-border-gray) bg-white">
+          <CardContent className="space-y-3 p-6 text-center">
+            <p className="text-xs text-red-600">
+              {analyticsErrorObj instanceof Error
+                ? analyticsErrorObj.message
+                : "Unable to load academic analytics."}
+            </p>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={() => refetchAnalytics()}
+              className="text-xs"
             >
-              <GraduationCap className="h-3.5 w-3.5" />
-              Admissions & Alignment
-            </TabsTrigger>
+              Retry
+            </Button>
+          </CardContent>
+        </Card>
+      ) : (
+        <>
+          {/* 4 Truthful Top KPI Cards */}
+          <AnalyticsKpiRow kpis={analytics.kpis} />
 
-            <TabsTrigger
-              value="examinations"
-              className="h-9 gap-1.5 rounded-lg px-3.5 text-xs font-semibold data-[state=active]:bg-[#e02b20] data-[state=active]:text-white"
-            >
-              <FileCheck2 className="h-3.5 w-3.5" />
-              Examination Performance
-            </TabsTrigger>
+          {/* 4 Clean Tabs */}
+          <Tabs
+            value={activeTab}
+            onValueChange={(v) =>
+              setActiveTab(
+                v as "entrance" | "comprehensive" | "thesis" | "reports",
+              )
+            }
+            className="space-y-6"
+          >
+            <div className="rounded-xl border border-(--earist-border-gray) bg-white px-2 py-1.5 shadow-2xs print:hidden">
+              <TabsList className="h-auto flex-wrap gap-1.5 bg-transparent p-0">
+                <TabsTrigger
+                  value="entrance"
+                  className="h-9 gap-1.5 rounded-lg px-3.5 text-xs font-semibold data-[state=active]:bg-(--earist-primary) data-[state=active]:text-white"
+                >
+                  <GraduationCap className="h-3.5 w-3.5" />
+                  Entrance Evaluation
+                </TabsTrigger>
 
-            <TabsTrigger
-              value="thesis"
-              className="h-9 gap-1.5 rounded-lg px-3.5 text-xs font-semibold data-[state=active]:bg-[#e02b20] data-[state=active]:text-white"
-            >
-              <BookOpen className="h-3.5 w-3.5" />
-              Thesis & STRIKE Pipeline
-            </TabsTrigger>
+                <TabsTrigger
+                  value="comprehensive"
+                  className="h-9 gap-1.5 rounded-lg px-3.5 text-xs font-semibold data-[state=active]:bg-(--earist-primary) data-[state=active]:text-white"
+                >
+                  <FileCheck2 className="h-3.5 w-3.5" />
+                  Comprehensive Examination
+                </TabsTrigger>
 
-            <TabsTrigger
-              value="institutional"
-              className="h-9 gap-1.5 rounded-lg px-3.5 text-xs font-semibold data-[state=active]:bg-[#e02b20] data-[state=active]:text-white"
-            >
-              <FileText className="h-3.5 w-3.5" />
-              Institutional Reports & Compliance
-            </TabsTrigger>
-          </TabsList>
-        </div>
+                <TabsTrigger
+                  value="thesis"
+                  className="h-9 gap-1.5 rounded-lg px-3.5 text-xs font-semibold data-[state=active]:bg-(--earist-primary) data-[state=active]:text-white"
+                >
+                  <BookOpen className="h-3.5 w-3.5" />
+                  Thesis &amp; Dissertation Progress
+                </TabsTrigger>
 
-        {/* Tab 1 Content: Admissions & Program Alignment */}
-        <TabsContent value="admissions" className="m-0 focus-visible:outline-none">
-          <AdmissionsTab data={MOCK_ADMISSIONS_ANALYTICS} />
-        </TabsContent>
+                <TabsTrigger
+                  value="reports"
+                  className="h-9 gap-1.5 rounded-lg px-3.5 text-xs font-semibold data-[state=active]:bg-(--earist-primary) data-[state=active]:text-white"
+                >
+                  <FileText className="h-3.5 w-3.5" />
+                  Reports
+                </TabsTrigger>
+              </TabsList>
+            </div>
 
-        {/* Tab 2 Content: Examination Performance */}
-        <TabsContent value="examinations" className="m-0 focus-visible:outline-none">
-          <ExaminationsTab data={MOCK_EXAMINATION_ANALYTICS} />
-        </TabsContent>
+            <TabsContent value="entrance" className="mt-0">
+              <EntranceEvaluationTab data={analytics.entranceEvaluation} />
+            </TabsContent>
 
-        {/* Tab 3 Content: Thesis & STRIKE Pipeline */}
-        <TabsContent value="thesis" className="m-0 focus-visible:outline-none">
-          <ThesisPipelineTab data={MOCK_THESIS_PIPELINE_ANALYTICS} />
-        </TabsContent>
+            <TabsContent value="comprehensive" className="mt-0">
+              <ComprehensiveExamTab data={analytics.comprehensiveExam} />
+            </TabsContent>
 
-        {/* Tab 4 Content: Institutional Reports */}
-        <TabsContent value="institutional" className="m-0 focus-visible:outline-none">
-          <InstitutionalReportsTab data={MOCK_INSTITUTIONAL_REPORTS} />
-        </TabsContent>
-      </Tabs>
+            <TabsContent value="thesis" className="mt-0">
+              <ThesisProgressTab
+                data={analytics.thesisProgress}
+                onOpenReport={handleOpenReport}
+              />
+            </TabsContent>
+
+            <TabsContent value="reports" className="mt-0">
+              <ReportsTab
+                selectedReportKey={selectedReportKey}
+                onReportKeyChange={setSelectedReportKey}
+                search={reportSearch}
+                onSearchChange={setReportSearch}
+                report={activeReport}
+                isLoading={reportLoading}
+                isError={reportError}
+              />
+            </TabsContent>
+          </Tabs>
+        </>
+      )}
     </div>
   );
 }
