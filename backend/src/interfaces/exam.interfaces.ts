@@ -6,6 +6,14 @@
  */
 
 import type { ApplicantExamQuestion } from "./exam-content.interfaces";
+export type {
+  EssayGrammarAnalysis,
+  EssayGrammarCategory,
+  EssayGrammarIssue,
+  EssayGrammarMetrics,
+  EssayGrammarSeverity,
+  EssayWritingInsight,
+} from "../services/essay-grammar-analyzer.rules";
 
 export type EssayEvaluation = {
   status: "PENDING" | "COMPLETED";
