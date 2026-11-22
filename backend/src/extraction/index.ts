@@ -23,7 +23,16 @@ export {
   parseEaristCorText,
 } from "./earist-cor.parser";
 export {
+  TESSERACT_OCR_EXTRACTOR_VERSION,
+  TesseractOcrExtractor,
   UnavailableOcrExtractor,
+  formatOcrExtractorVersion,
+  preprocessImageForOcr,
+  rasterizePdfForOcr,
+  recognizeBufferWithTesseract,
+  resolveExtractionConfidence,
+  type OcrBufferRecognizer,
   type OcrExtractor,
   type OcrExtractionInput,
+  type OcrRecognizerPageOutput,
 } from "./ocr.extractor";

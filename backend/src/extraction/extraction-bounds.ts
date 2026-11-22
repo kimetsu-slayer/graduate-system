@@ -70,7 +70,14 @@ export function boundExtractionPages(pages: ExtractedPage[]): ExtractedPage[] {
       remainingItems -= 1;
     }
 
-    bounded.push({ page: page.page, text: pageText, items });
+    bounded.push({
+      page: page.page,
+      text: pageText,
+      items,
+      ...(typeof page.confidence === "number" && Number.isFinite(page.confidence)
+        ? { confidence: Math.round(Math.min(100, Math.max(0, page.confidence))) }
+        : {}),
+    });
   }
 
   return bounded;

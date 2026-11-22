@@ -1,0 +1,481 @@
+[
+  {
+    "id": "OCR-01-A",
+    "category": "OCR-01",
+    "categoryLabel": "Digital PDF COR",
+    "folder": "01-digital-pdf",
+    "filename": "OCR-01-A_Digital-PDF_MBA.pdf",
+    "mimeType": "application/pdf",
+    "mode": "DIGITAL_PDF",
+    "reference": {
+      "registrationNumber": "2526210101",
+      "studentNumber": "241-10101M",
+      "rawName": "REYES, JUAN CARLOS SANTOS",
+      "surname": "REYES",
+      "firstName": "JUAN",
+      "middleNameOrInitial": "CARLOS SANTOS",
+      "program": "Master in Business Administration",
+      "major": null,
+      "curriculum": "2024-2025",
+      "college": "Graduate School",
+      "emailAddress": "juancarlos.reyes@gmail.com"
+    },
+    "expectedFields": [
+      "studentNumber",
+      "surname",
+      "firstName",
+      "middleNameOrInitial",
+      "program",
+      "curriculum",
+      "emailAddress"
+    ]
+  },
+  {
+    "id": "OCR-01-B",
+    "category": "OCR-01",
+    "categoryLabel": "Digital PDF COR",
+    "folder": "01-digital-pdf",
+    "filename": "OCR-01-B_Digital-PDF_MAEd-Admin.pdf",
+    "mimeType": "application/pdf",
+    "mode": "DIGITAL_PDF",
+    "reference": {
+      "registrationNumber": "2526214501",
+      "studentNumber": "241-15088M",
+      "rawName": "DELA CRUZ, MARIA CLARA",
+      "surname": "DELA CRUZ",
+      "firstName": "MARIA",
+      "middleNameOrInitial": "CLARA",
+      "program": "Master of Arts in Education",
+      "major": "Administration and Supervision",
+      "curriculum": "2024-2025",
+      "college": "Graduate School",
+      "emailAddress": "mariaclara.delacruz@gmail.com"
+    },
+    "expectedFields": [
+      "studentNumber",
+      "surname",
+      "firstName",
+      "middleNameOrInitial",
+      "program",
+      "major",
+      "curriculum",
+      "emailAddress"
+    ]
+  },
+  {
+    "id": "OCR-01-C",
+    "category": "OCR-01",
+    "categoryLabel": "Digital PDF COR",
+    "folder": "01-digital-pdf",
+    "filename": "OCR-01-C_Digital-PDF_EdD-EM.pdf",
+    "mimeType": "application/pdf",
+    "mode": "DIGITAL_PDF",
+    "reference": {
+      "registrationNumber": "2526218902",
+      "studentNumber": "231-09411D",
+      "rawName": "VILLANUEVA, ROBERTO REYES",
+      "surname": "VILLANUEVA",
+      "firstName": "ROBERTO",
+      "middleNameOrInitial": "REYES",
+      "program": "Doctor of Education",
+      "major": "Educational Management",
+      "curriculum": "2019-2020",
+      "college": "Graduate School",
+      "emailAddress": "roberto.villanueva@gmail.com"
+    },
+    "expectedFields": [
+      "studentNumber",
+      "surname",
+      "firstName",
+      "middleNameOrInitial",
+      "program",
+      "major",
+      "curriculum",
+      "emailAddress"
+    ]
+  },
+  {
+    "id": "OCR-02-A",
+    "category": "OCR-02",
+    "categoryLabel": "Scanned COR",
+    "folder": "02-scanned-pdf",
+    "filename": "OCR-02-A_Scanned-PDF_MAT-Electrical.pdf",
+    "mimeType": "application/pdf",
+    "mode": "SCANNED_PDF",
+    "reference": {
+      "registrationNumber": "2526219103",
+      "studentNumber": "251-18320M",
+      "rawName": "SANTOS, MARK ANTHONY",
+      "surname": "SANTOS",
+      "firstName": "MARK",
+      "middleNameOrInitial": "ANTHONY",
+      "program": "Master of Arts in Teaching",
+      "major": "Electrical Technology",
+      "curriculum": "2024-2025",
+      "college": "Graduate School",
+      "emailAddress": "markanthony.santos@gmail.com"
+    },
+    "expectedFields": [
+      "studentNumber",
+      "surname",
+      "firstName",
+      "middleNameOrInitial",
+      "program",
+      "major",
+      "curriculum",
+      "emailAddress"
+    ]
+  },
+  {
+    "id": "OCR-02-B",
+    "category": "OCR-02",
+    "categoryLabel": "Scanned COR",
+    "folder": "02-scanned-pdf",
+    "filename": "OCR-02-B_Scanned-PDF_DPA.pdf",
+    "mimeType": "application/pdf",
+    "mode": "SCANNED_PDF",
+    "reference": {
+      "registrationNumber": "2526220445",
+      "studentNumber": "221-04115D",
+      "rawName": "MENDOZA, ELENA GOMEZ",
+      "surname": "MENDOZA",
+      "firstName": "ELENA",
+      "middleNameOrInitial": "GOMEZ",
+      "program": "Doctor of Public Administration",
+      "major": null,
+      "curriculum": "2024-2025",
+      "college": "Graduate School",
+      "emailAddress": "elena.mendoza@gmail.com"
+    },
+    "expectedFields": [
+      "studentNumber",
+      "surname",
+      "firstName",
+      "middleNameOrInitial",
+      "program",
+      "curriculum",
+      "emailAddress"
+    ]
+  },
+  {
+    "id": "OCR-02-C",
+    "category": "OCR-02",
+    "categoryLabel": "Scanned COR",
+    "folder": "02-scanned-pdf",
+    "filename": "OCR-02-C_Scanned-PDF_MPA.pdf",
+    "mimeType": "application/pdf",
+    "mode": "SCANNED_PDF",
+    "reference": {
+      "registrationNumber": "2526221890",
+      "studentNumber": "241-16204M",
+      "rawName": "BAUTISTA, CARLOS MIGUEL",
+      "surname": "BAUTISTA",
+      "firstName": "CARLOS",
+      "middleNameOrInitial": "MIGUEL",
+      "program": "Master in Public Administration",
+      "major": null,
+      "curriculum": "2024-2025",
+      "college": "Graduate School",
+      "emailAddress": "carlos.bautista@gmail.com"
+    },
+    "expectedFields": [
+      "studentNumber",
+      "surname",
+      "firstName",
+      "middleNameOrInitial",
+      "program",
+      "curriculum",
+      "emailAddress"
+    ]
+  },
+  {
+    "id": "OCR-03-A",
+    "category": "OCR-03",
+    "categoryLabel": "Image-based COR",
+    "folder": "03-clear-image",
+    "filename": "OCR-03-A_Clear-Image_DBA.png",
+    "mimeType": "image/png",
+    "mode": "CLEAR_IMAGE_PNG",
+    "reference": {
+      "registrationNumber": "2526223110",
+      "studentNumber": "231-11029D",
+      "rawName": "GARCIA, PATRICIA ANNE",
+      "surname": "GARCIA",
+      "firstName": "PATRICIA",
+      "middleNameOrInitial": "ANNE",
+      "program": "Doctor of Business Administration",
+      "major": null,
+      "curriculum": "2024-2025",
+      "college": "Graduate School",
+      "emailAddress": "patricia.garcia@gmail.com"
+    },
+    "expectedFields": [
+      "studentNumber",
+      "surname",
+      "firstName",
+      "middleNameOrInitial",
+      "program",
+      "curriculum",
+      "emailAddress"
+    ]
+  },
+  {
+    "id": "OCR-03-B",
+    "category": "OCR-03",
+    "categoryLabel": "Image-based COR",
+    "folder": "03-clear-image",
+    "filename": "OCR-03-B_Clear-Image_MAT-Science.jpg",
+    "mimeType": "image/jpeg",
+    "mode": "CLEAR_IMAGE_JPG",
+    "reference": {
+      "registrationNumber": "2526224512",
+      "studentNumber": "241-17490M",
+      "rawName": "RAMOS, CHRISTIAN PAUL",
+      "surname": "RAMOS",
+      "firstName": "CHRISTIAN",
+      "middleNameOrInitial": "PAUL",
+      "program": "Master of Arts in Teaching",
+      "major": "Science",
+      "curriculum": "2024-2025",
+      "college": "Graduate School",
+      "emailAddress": "christian.ramos@gmail.com"
+    },
+    "expectedFields": [
+      "studentNumber",
+      "surname",
+      "firstName",
+      "middleNameOrInitial",
+      "program",
+      "major",
+      "curriculum",
+      "emailAddress"
+    ]
+  },
+  {
+    "id": "OCR-03-C",
+    "category": "OCR-03",
+    "categoryLabel": "Image-based COR",
+    "folder": "03-clear-image",
+    "filename": "OCR-03-C_Clear-Image_MSM.png",
+    "mimeType": "image/png",
+    "mode": "CLEAR_IMAGE_PNG",
+    "reference": {
+      "registrationNumber": "2526225904",
+      "studentNumber": "251-19002M",
+      "rawName": "AQUINO, ANGELA MAE",
+      "surname": "AQUINO",
+      "firstName": "ANGELA",
+      "middleNameOrInitial": "MAE",
+      "program": "Master of Science in Mathematics",
+      "major": null,
+      "curriculum": "2024-2025",
+      "college": "Graduate School",
+      "emailAddress": "angela.aquino@gmail.com"
+    },
+    "expectedFields": [
+      "studentNumber",
+      "surname",
+      "firstName",
+      "middleNameOrInitial",
+      "program",
+      "curriculum",
+      "emailAddress"
+    ]
+  },
+  {
+    "id": "OCR-04-A",
+    "category": "OCR-04",
+    "categoryLabel": "Blurry or low-quality COR",
+    "folder": "04-blurry-low-quality",
+    "filename": "OCR-04-A_Blurry-COR_MAT-Math.jpg",
+    "mimeType": "image/jpeg",
+    "mode": "BLURRY_MILD",
+    "reference": {
+      "registrationNumber": "2526226711",
+      "studentNumber": "241-13880M",
+      "rawName": "CASTRO, JEROME DAVID",
+      "surname": "CASTRO",
+      "firstName": "JEROME",
+      "middleNameOrInitial": "DAVID",
+      "program": "Master of Arts in Teaching",
+      "major": "Mathematics",
+      "curriculum": "2024-2025",
+      "college": "Graduate School",
+      "emailAddress": "jerome.castro@gmail.com"
+    },
+    "expectedFields": [
+      "studentNumber",
+      "surname",
+      "firstName",
+      "middleNameOrInitial",
+      "program",
+      "major",
+      "curriculum",
+      "emailAddress"
+    ]
+  },
+  {
+    "id": "OCR-04-B",
+    "category": "OCR-04",
+    "categoryLabel": "Blurry or low-quality COR",
+    "folder": "04-blurry-low-quality",
+    "filename": "OCR-04-B_Blurry-COR_MAIP.jpg",
+    "mimeType": "image/jpeg",
+    "mode": "BLURRY_MODERATE",
+    "reference": {
+      "registrationNumber": "2526227833",
+      "studentNumber": "231-08712M",
+      "rawName": "TORRES, KATRINA LOUISE",
+      "surname": "TORRES",
+      "firstName": "KATRINA",
+      "middleNameOrInitial": "LOUISE",
+      "program": "Master of Arts in Industrial Psychology",
+      "major": null,
+      "curriculum": "2019-2020",
+      "college": "Graduate School",
+      "emailAddress": "katrina.torres@gmail.com"
+    },
+    "expectedFields": [
+      "studentNumber",
+      "surname",
+      "firstName",
+      "middleNameOrInitial",
+      "program",
+      "curriculum",
+      "emailAddress"
+    ]
+  },
+  {
+    "id": "OCR-04-C",
+    "category": "OCR-04",
+    "categoryLabel": "Blurry or low-quality COR",
+    "folder": "04-blurry-low-quality",
+    "filename": "OCR-04-C_Blurry-COR_PhD-IP.jpg",
+    "mimeType": "image/jpeg",
+    "mode": "BLURRY_HEAVY",
+    "reference": {
+      "registrationNumber": "2526228944",
+      "studentNumber": "221-05318D",
+      "rawName": "NAVARRO, FRANCIS XAVIER",
+      "surname": "NAVARRO",
+      "firstName": "FRANCIS",
+      "middleNameOrInitial": "XAVIER",
+      "program": "Doctor of Philosophy in Industrial Psychology",
+      "major": null,
+      "curriculum": "2024-2025",
+      "college": "Graduate School",
+      "emailAddress": "francis.navarro@gmail.com"
+    },
+    "expectedFields": [
+      "studentNumber",
+      "surname",
+      "firstName",
+      "middleNameOrInitial",
+      "program",
+      "curriculum",
+      "emailAddress"
+    ]
+  },
+  {
+    "id": "OCR-05-A",
+    "category": "OCR-05",
+    "categoryLabel": "COR with incomplete information",
+    "folder": "05-incomplete-info",
+    "filename": "OCR-05-A_Incomplete_No-Major-No-Email.png",
+    "mimeType": "image/png",
+    "mode": "CLEAR_IMAGE_PNG",
+    "reference": {
+      "registrationNumber": "2526229100",
+      "studentNumber": "241-19220M",
+      "rawName": "FLORES, DIANA ROSE",
+      "surname": "FLORES",
+      "firstName": "DIANA",
+      "middleNameOrInitial": "ROSE",
+      "program": "Master in Business Administration",
+      "major": null,
+      "curriculum": "2024-2025",
+      "college": "Graduate School",
+      "emailAddress": null
+    },
+    "expectedFields": [
+      "studentNumber",
+      "surname",
+      "firstName",
+      "middleNameOrInitial",
+      "program",
+      "curriculum"
+    ],
+    "missingFieldsMustBeNull": [
+      "major",
+      "emailAddress"
+    ]
+  },
+  {
+    "id": "OCR-05-B",
+    "category": "OCR-05",
+    "categoryLabel": "COR with incomplete information",
+    "folder": "05-incomplete-info",
+    "filename": "OCR-05-B_Incomplete_No-MiddleName-No-Curriculum.png",
+    "mimeType": "image/png",
+    "mode": "CLEAR_IMAGE_PNG",
+    "reference": {
+      "registrationNumber": "2526229455",
+      "studentNumber": "251-20115D",
+      "rawName": "MORALES, VICTOR",
+      "surname": "MORALES",
+      "firstName": "VICTOR",
+      "middleNameOrInitial": null,
+      "program": "Doctor of Public Administration",
+      "major": null,
+      "curriculum": null,
+      "college": "Graduate School",
+      "emailAddress": "victor.morales@gmail.com"
+    },
+    "expectedFields": [
+      "studentNumber",
+      "surname",
+      "firstName",
+      "program",
+      "emailAddress"
+    ],
+    "missingFieldsMustBeNull": [
+      "middleNameOrInitial",
+      "major",
+      "curriculum"
+    ]
+  },
+  {
+    "id": "OCR-05-C",
+    "category": "OCR-05",
+    "categoryLabel": "COR with incomplete information",
+    "folder": "05-incomplete-info",
+    "filename": "OCR-05-C_Incomplete_Core-Fields-Only.png",
+    "mimeType": "image/png",
+    "mode": "CLEAR_IMAGE_PNG",
+    "reference": {
+      "registrationNumber": "2526229880",
+      "studentNumber": "241-21008M",
+      "rawName": "SALAZAR, BIANCA",
+      "surname": "SALAZAR",
+      "firstName": "BIANCA",
+      "middleNameOrInitial": null,
+      "program": "Master in Public Administration",
+      "major": null,
+      "curriculum": null,
+      "college": "Graduate School",
+      "emailAddress": null
+    },
+    "expectedFields": [
+      "studentNumber",
+      "surname",
+      "firstName",
+      "program"
+    ],
+    "missingFieldsMustBeNull": [
+      "middleNameOrInitial",
+      "major",
+      "curriculum",
+      "emailAddress"
+    ]
+  }
+]

@@ -294,4 +294,33 @@ describe("parseEaristCorText", () => {
     expect(parseEaristCorText(undefined)).toEqual(EMPTY);
     expect(parseEaristCorText("   \n\t  ")).toEqual(EMPTY);
   });
+
+  it("tolerates OCR punctuation and spacing noise (dots, semicolons, spaced hyphens, misread bold colons as 1/*, and table header adjacency)", () => {
+    const ocrSample = [
+      "Registration No : 2526212334 Academic Year/Term : Second Semester AY 2025-2026",
+      "STUDENT GENERAL INFORMATION",
+      "Student No 1 241-14212M College : Graduate School",
+      "Name : RABINO, JAYVEE LACORDA Program : Master in Business Administration",
+      "Gender : Male Major : Curriculum 1 2024-2025",
+      "Age: 128 Year Level : Graduate-Regular Scholarship/Discount :",
+      "Email Address: * jayveerabino24@gmail.com CODE SUBJECT TITLE UNIT SECTION",
+    ].join("\n");
+
+    const result = parseEaristCorText(ocrSample);
+    expect(result).toEqual({
+      studentNumber: "241-14212M",
+      registrationNumber: "2526212334",
+      studentName: {
+        raw: "RABINO, JAYVEE LACORDA",
+        surname: "RABINO",
+        firstName: "JAYVEE",
+        middleNameOrInitial: "LACORDA",
+      },
+      program: "Master in Business Administration",
+      major: null,
+      curriculum: "2024-2025",
+      college: "Graduate School",
+      emailAddress: "jayveerabino24@gmail.com",
+    });
+  });
 });
