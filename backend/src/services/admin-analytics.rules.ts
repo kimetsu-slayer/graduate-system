@@ -33,6 +33,7 @@ export type AnalyticsReportKey = (typeof VALID_ANALYTICS_REPORT_KEYS)[number];
 
 export type ThesisMasterlistStatusFilter =
   | "ALL"
+  | "NOT_YET_FILED"
   | "ACTIVE"
   | "COMPLETED"
   | "PENDING_REQUIREMENTS";
@@ -42,6 +43,7 @@ export function normalizeThesisMasterlistFilter(
 ): ThesisMasterlistStatusFilter {
   const upper = String(raw ?? "ALL").trim().toUpperCase();
   if (
+    upper === "NOT_YET_FILED" ||
     upper === "ACTIVE" ||
     upper === "COMPLETED" ||
     upper === "PENDING_REQUIREMENTS"
@@ -49,6 +51,41 @@ export function normalizeThesisMasterlistFilter(
     return upper;
   }
   return "ALL";
+}
+
+/**
+ * Authoritative manuscript title exists ONLY from Proposal Defense onward
+ * via `ThesisDocument.manuscriptTitle`. Title Defense uses a PDF package
+ * without a structured title, and legacy `thesis_titles` rows are never read.
+ */
+export function resolveAuthoritativeManuscriptTitle(input: {
+  bucket: ThesisProgressBucket;
+  documents: Array<{
+    defenseStage: string | null;
+    manuscriptTitle: string | null;
+  }>;
+}): string {
+  if (input.bucket === "TITLE" || input.bucket === "FAILED_INACTIVE") {
+    return "—";
+  }
+
+  const withTitle = input.documents
+    .map((d) => ({
+      stage: String(d.defenseStage ?? "").toUpperCase(),
+      title: (d.manuscriptTitle ?? "").trim(),
+    }))
+    .filter((d) => d.title.length > 0);
+
+  if (input.bucket === "FINAL" || input.bucket === "COMPLETED") {
+    const finalDoc = withTitle.find((d) => d.stage === "FINAL");
+    if (finalDoc) return finalDoc.title;
+    const proposalDoc = withTitle.find((d) => d.stage === "PROPOSAL");
+    if (proposalDoc) return proposalDoc.title;
+    return "—";
+  }
+
+  const proposalDoc = withTitle.find((d) => d.stage === "PROPOSAL");
+  return proposalDoc?.title ?? "—";
 }
 
 export function isValidReportKey(value: string): value is AnalyticsReportKey {

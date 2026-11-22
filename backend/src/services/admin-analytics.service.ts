@@ -22,6 +22,7 @@ import {
   formatThesisStatusLabel,
   isValidReportKey,
   normalizeThesisMasterlistFilter,
+  resolveAuthoritativeManuscriptTitle,
   resolveStudentCompExamOutcome,
   resolveThesisProgressBucket,
   round1,
@@ -434,8 +435,18 @@ export class AdminAnalyticsService {
                 },
               },
             },
-            thesisTitles: {
-              orderBy: [{ isSelected: "desc" }, { createdAt: "desc" }],
+            thesisDocuments: {
+              where: {
+                isCurrent: true,
+                manuscriptTitle: { not: null },
+                defenseStage: { in: ["PROPOSAL", "FINAL"] },
+              },
+              select: {
+                defenseStage: true,
+                manuscriptTitle: true,
+                uploadedAt: true,
+              },
+              orderBy: { uploadedAt: "desc" },
             },
             assignment: {
               include: {
@@ -642,6 +653,17 @@ export class AdminAnalyticsService {
       return isDateWithinWindow(con.concludedAt, dateWindow);
     });
 
+    // Map WCE pass date per student across all records (for Option A: WCE-eligible students)
+    const wcePassDateByStudent = new Map<string, Date>();
+    for (const rec of allCompRecords) {
+      if (rec.status !== "PASSED") continue;
+      const d = rec.examDate ?? rec.createdAt;
+      const prev = wcePassDateByStudent.get(rec.studentId);
+      if (!prev || d.getTime() > prev.getTime()) {
+        wcePassDateByStudent.set(rec.studentId, d);
+      }
+    }
+
     return {
       now,
       cycleConfig,
@@ -657,8 +679,10 @@ export class AdminAnalyticsService {
       latestExamAppByStudent,
       scopedExamAppsInWindow,
       scopedCompRecordsInWindow,
+      latestThesisByStudent,
       scopedLatestThesisInWindow,
       scopedConclusionsInWindow,
+      wcePassDateByStudent,
       matchesProgramScope,
     };
   }
@@ -1441,35 +1465,39 @@ export class AdminAnalyticsService {
     } else if (reportKey === "thesis-masterlist") {
       const statusFilter = normalizeThesisMasterlistFilter(thesisStatusRaw);
       const suffix =
-        statusFilter === "COMPLETED"
-          ? " — Completed"
-          : statusFilter === "ACTIVE"
-            ? " — Active"
-            : statusFilter === "PENDING_REQUIREMENTS"
-              ? " — Pending Requirements"
-              : "";
+        statusFilter === "NOT_YET_FILED"
+          ? " — Not Yet Filed"
+          : statusFilter === "COMPLETED"
+            ? " — Completed"
+            : statusFilter === "ACTIVE"
+              ? " — Active"
+              : statusFilter === "PENDING_REQUIREMENTS"
+                ? " — Pending Requirements"
+                : "";
       title = `Thesis & Dissertation Progress Masterlist${suffix}`;
       description =
-        statusFilter === "COMPLETED"
-          ? "Students who have passed Final Defense or completed graduation."
-          : statusFilter === "PENDING_REQUIREMENTS"
-            ? "Active thesis/dissertation students waiting on adviser assignment, application review, resubmission, or defense scheduling."
-            : statusFilter === "ACTIVE"
-              ? "Students actively progressing across Title, Proposal, and Final Defense stages."
-              : "Unified student thesis and dissertation status, adviser assignment, pending requirements, and defense verdicts.";
+        statusFilter === "NOT_YET_FILED"
+          ? "Students who passed the Written Comprehensive Examination and have not yet filed Title Defense."
+          : statusFilter === "COMPLETED"
+            ? "Students who have passed Final Defense or completed graduation."
+            : statusFilter === "PENDING_REQUIREMENTS"
+              ? "Active thesis/dissertation students waiting on adviser assignment, application review, resubmission, or defense scheduling."
+              : statusFilter === "ACTIVE"
+                ? "Students actively progressing across Title, Proposal, and Final Defense stages."
+                : "Comprehensive Exam-eligible students and their current thesis or dissertation stage, adviser, and status.";
 
       columns = [
         { key: "studentNumber", label: "Student Number" },
         { key: "fullName", label: "Full Name" },
         { key: "program", label: "Program" },
-        { key: "title", label: "Research Title" },
+        { key: "manuscriptTitle", label: "Manuscript Title" },
         { key: "adviser", label: "Adviser" },
-        { key: "stage", label: "Current Stage" },
-        { key: "statusOrBlocker", label: "Status / Pending Action" },
-        { key: "latestVerdict", label: "Latest Verdict" },
-        { key: "completionTime", label: "Completion Time" },
+        { key: "stage", label: "Stage" },
+        { key: "status", label: "Status" },
       ];
 
+      // 1. Students with an active/completed ThesisRecord in scope & window
+      const includedStudentIds = new Set<string>();
       for (const rec of snap.scopedLatestThesisInWindow) {
         const studentMeta = studentById.get(rec.studentId);
         const concludedFinalPass = rec.defenseConclusions.find(
@@ -1509,6 +1537,9 @@ export class AdminAnalyticsService {
           hasScheduledDefenseForStage: hasScheduledForStage,
         });
 
+        includedStudentIds.add(rec.studentId);
+
+        if (statusFilter === "NOT_YET_FILED") continue;
         if (statusFilter === "COMPLETED" && bucket !== "COMPLETED") continue;
         if (
           statusFilter === "ACTIVE" &&
@@ -1522,37 +1553,57 @@ export class AdminAnalyticsService {
           rec.assignment?.adviser ??
           studentMeta?.adviserAssignments[0]?.adviser ??
           null;
-        const activeTitle =
-          rec.thesisTitles[0]?.titleText?.trim() || "Untitled Research";
+        const adviserLabel =
+          bucket === "TITLE" || bucket === "FAILED_INACTIVE"
+            ? "—"
+            : adviserUser
+              ? formatFullName(adviserUser)
+              : "Pending Assignment";
 
-        const days = concludedFinalPass
-          ? Math.round(
-              Math.max(
-                0,
-                (concludedFinalPass.concludedAt.getTime() - rec.createdAt.getTime()) /
-                  (24 * 60 * 60 * 1000),
-              ),
-            )
-          : null;
+        const manuscriptTitle = resolveAuthoritativeManuscriptTitle({
+          bucket,
+          documents: rec.thesisDocuments,
+        });
 
         rows.push({
           studentNumber: rec.student.studentNumber ?? "—",
           fullName: formatFullName(rec.student.user),
           program: rec.student.program.programName,
-          title: activeTitle,
-          adviser: adviserUser ? formatFullName(adviserUser) : "Not Assigned",
+          manuscriptTitle,
+          adviser: adviserLabel,
           stage: formatThesisStageLabel(
             bucket === "COMPLETED" ? "COMPLETED" : rec.stage,
           ),
-          statusOrBlocker:
+          status:
             bucket === "COMPLETED"
               ? "Completed"
               : blocker ?? formatThesisStatusLabel(rec.status),
-          latestVerdict: formatDefenseOutcomeLabel(
-            rec.defenseConclusions[0]?.outcome,
-          ),
-          completionTime: days !== null ? `${days} days` : "—",
         });
+      }
+
+      // 2. WCE-passed enrolled/graduated students who have not yet filed Title Defense
+      if (statusFilter === "ALL" || statusFilter === "NOT_YET_FILED") {
+        for (const s of snap.scopedStudents) {
+          if (s.admissionStatus !== "ENROLLED" && s.admissionStatus !== "GRADUATED") {
+            continue;
+          }
+          if (includedStudentIds.has(s.id) || snap.latestThesisByStudent.has(s.id)) {
+            continue;
+          }
+          const wcePassDate = snap.wcePassDateByStudent.get(s.id);
+          if (!wcePassDate) continue;
+          if (!isDateWithinWindow(wcePassDate, snap.dateWindow)) continue;
+
+          rows.push({
+            studentNumber: s.studentNumber ?? "—",
+            fullName: formatFullName(s.user),
+            program: s.program.programName,
+            manuscriptTitle: "—",
+            adviser: "—",
+            stage: "Not Yet Filed",
+            status: "Ready for Title Defense",
+          });
+        }
       }
     } else if (reportKey === "thesis-delayed") {
       title = "Delayed / Residency Risk Students";

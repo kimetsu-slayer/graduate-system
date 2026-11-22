@@ -4,6 +4,7 @@ import {
   detectThesisPendingBlocker,
   extractDynamicExamScorePercentages,
   isValidReportKey,
+  resolveAuthoritativeManuscriptTitle,
   resolveStudentCompExamOutcome,
   resolveThesisProgressBucket,
 } from "../src/services/admin-analytics.rules";
@@ -133,5 +134,35 @@ describe("admin-analytics.rules", () => {
     expect(isValidReportKey("thesis-pending-requirements")).toBe(false);
     expect(isValidReportKey("alignment-waivers")).toBe(false);
     expect(isValidReportKey("strike-plagiarism")).toBe(false);
+  });
+
+  it("derives authoritative manuscript title strictly from Proposal/Final ThesisDocument and never for Title Defense", () => {
+    expect(
+      resolveAuthoritativeManuscriptTitle({
+        bucket: "TITLE",
+        documents: [
+          { defenseStage: "PROPOSAL", manuscriptTitle: "Should Not Appear At Title" },
+        ],
+      }),
+    ).toBe("—");
+
+    expect(
+      resolveAuthoritativeManuscriptTitle({
+        bucket: "PROPOSAL",
+        documents: [
+          { defenseStage: "PROPOSAL", manuscriptTitle: "Digital Inclusion Practices" },
+        ],
+      }),
+    ).toBe("Digital Inclusion Practices");
+
+    expect(
+      resolveAuthoritativeManuscriptTitle({
+        bucket: "COMPLETED",
+        documents: [
+          { defenseStage: "PROPOSAL", manuscriptTitle: "Proposal Draft Title" },
+          { defenseStage: "FINAL", manuscriptTitle: "Final Approved Dissertation Title" },
+        ],
+      }),
+    ).toBe("Final Approved Dissertation Title");
   });
 });

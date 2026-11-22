@@ -49,10 +49,11 @@ const THESIS_STATUS_OPTIONS: ReadonlyArray<{
   value: ThesisMasterlistStatusFilter;
   label: string;
 }> = [
-  { value: "ALL", label: "All Thesis Statuses" },
-  { value: "ACTIVE", label: "Active Only" },
-  { value: "COMPLETED", label: "Completed Only" },
-  { value: "PENDING_REQUIREMENTS", label: "Pending Requirements Only" },
+  { value: "ALL", label: "All Eligible Students" },
+  { value: "NOT_YET_FILED", label: "Not Yet Filed" },
+  { value: "ACTIVE", label: "Active in Defense" },
+  { value: "PENDING_REQUIREMENTS", label: "Pending Requirements" },
+  { value: "COMPLETED", label: "Completed" },
 ];
 
 const PAGE_SIZE = 10;

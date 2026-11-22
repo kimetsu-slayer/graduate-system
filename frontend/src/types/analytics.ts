@@ -17,6 +17,7 @@ export type AnalyticsReportKey =
 
 export type ThesisMasterlistStatusFilter =
   | "ALL"
+  | "NOT_YET_FILED"
   | "ACTIVE"
   | "COMPLETED"
   | "PENDING_REQUIREMENTS";
@@ -297,7 +298,7 @@ export const ANALYTICS_REPORT_CATALOG: ReadonlyArray<{
     key: "thesis-masterlist",
     group: "Thesis & Dissertation",
     label: "Thesis & Dissertation Progress Masterlist",
-    description: "Unified student thesis status, active adviser, pending actions, defense verdicts, and completion time.",
+    description: "Comprehensive Exam-eligible students with their current thesis stage, manuscript title, adviser, and status.",
   },
   {
     key: "thesis-delayed",
