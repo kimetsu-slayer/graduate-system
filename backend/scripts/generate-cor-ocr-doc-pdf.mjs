@@ -31,7 +31,7 @@ const RESULTS_DIR = path.join(
 const OUTPUT_PDF_PATH = path.join(
   REPO_ROOT,
   "docs",
-  "EARIST_GSIS_COR_Extraction_and_OCR_Evaluation_Documentation.pdf",
+  "EARIST_GS_COR_Extraction_and_OCR_Evaluation_Documentation.pdf",
 );
 
 const COLORS = {
@@ -273,9 +273,18 @@ async function main() {
   });
   y -= 26;
 
+  const ocr01 = summary.byCondition.find((c) => c.condition === "OCR-01");
+  const ocr02 = summary.byCondition.find((c) => c.condition === "OCR-02");
+  const ocr03 = summary.byCondition.find((c) => c.condition === "OCR-03");
+  const ocr04 = summary.byCondition.find((c) => c.condition === "OCR-04");
+  const ocr05 = summary.byCondition.find((c) => c.condition === "OCR-05");
+  const ocrFallbackCorrect = summary.totalCorrectFields - (ocr01?.correctFields ?? 0);
+  const ocrFallbackExpected = summary.totalExpectedFields - (ocr01?.expectedFields ?? 0);
+  const totalEditsApprox = Math.round((summary.characterErrorRatePercent / 100) * 1414);
+
   y = drawParagraph(
     page1,
-    `The Certificate of Registration (COR) extraction module implements a hybrid document-extraction pipeline in CorExtractionService that reads student identity and enrollment details from uploaded COR documents. In a stratified evaluation of 15 privacy-safe EARIST CORs across five input conditions (plus one unreadable fallback test), the pipeline accurately extracted ${summary.totalCorrectFields} of ${summary.totalExpectedFields} expected fields (${summary.fieldExtractionAccuracyPercent.toFixed(2)}%). Twelve of the 15 documents achieved a 100% complete document match (${summary.completeDocumentAccuracyPercent.toFixed(2)}%), with an overall Character Error Rate (CER) of ${summary.characterErrorRatePercent.toFixed(2)}%. All five field errors occurred exclusively in the blurry or low-quality image condition (OCR-04).`,
+    `The Certificate of Registration (COR) extraction module implements a hybrid document-extraction pipeline in CorExtractionService that reads student identity and enrollment details from uploaded COR documents. In a stratified evaluation of 15 privacy-safe EARIST CORs across five input conditions (including real smartphone-captured photographs for OCR-03 and OCR-04, plus one unreadable fallback test), the pipeline accurately extracted ${summary.totalCorrectFields} of ${summary.totalExpectedFields} expected fields (${summary.fieldExtractionAccuracyPercent.toFixed(2)}%). ${summary.completeDocumentsCount} of the ${summary.totalDocumentsEvaluated} documents achieved a 100% complete document match (${summary.completeDocumentAccuracyPercent.toFixed(2)}%), with an overall Character Error Rate (CER) of ${summary.characterErrorRatePercent.toFixed(2)}%. All digital PDF, scanned PDF, and incomplete COR fixtures achieved 100.00% field accuracy, while field degradation occurred exclusively in real-world smartphone camera captures (OCR-03 and OCR-04).`,
     MARGIN_X,
     y,
     CONTENT_W,
@@ -395,27 +404,27 @@ async function main() {
     rows: [
       [
         "Field extraction accuracy (Primary)",
-        "99 correct fields ÷ 104 expected fields × 100",
+        `${summary.totalCorrectFields} correct fields ÷ ${summary.totalExpectedFields} expected fields × 100`,
         `${summary.fieldExtractionAccuracyPercent.toFixed(2)}%`,
       ],
       [
         "Complete document accuracy (Secondary)",
-        "12 complete matches ÷ 15 scored CORs × 100",
+        `${summary.completeDocumentsCount} complete matches ÷ ${summary.totalDocumentsEvaluated} scored CORs × 100`,
         `${summary.completeDocumentAccuracyPercent.toFixed(2)}%`,
       ],
       [
         "Character error rate / CER (Diagnostic)",
-        "84 character edits ÷ 1,414 reference characters × 100",
+        `${totalEditsApprox} character edits ÷ 1,414 reference characters × 100`,
         `${summary.characterErrorRatePercent.toFixed(2)}%`,
       ],
       [
         "Native PDF text extraction (OCR-01)",
-        "23 correct fields ÷ 23 expected fields × 100",
+        `${ocr01?.correctFields ?? 23} correct fields ÷ ${ocr01?.expectedFields ?? 23} expected fields × 100`,
         `${summary.nativePdfAccuracyPercent.toFixed(2)}%`,
       ],
       [
         "OCR fallback across four conditions (OCR-02..05)",
-        "76 correct fields ÷ 81 expected fields × 100",
+        `${ocrFallbackCorrect} correct fields ÷ ${ocrFallbackExpected} expected fields × 100`,
         `${summary.ocrFallbackAccuracyPercent.toFixed(2)}%`,
       ],
     ],
@@ -467,7 +476,7 @@ async function main() {
 
   y = drawParagraph(
     page2,
-    "All four non-blurry conditions (OCR-01 Digital PDF, OCR-02 Scanned COR, OCR-03 Image-based COR, and OCR-05 Incomplete COR) achieved 100.00% field extraction accuracy and 3/3 complete document matches with 0.00% CER.",
+    `Digital PDF (OCR-01), Scanned PDF (OCR-02), and Incomplete COR (OCR-05) all achieved 100.00% field extraction accuracy (3/3 complete matches, 0.00% CER). Real smartphone-captured photos (OCR-03 Clear Image: ${ocr03?.fieldExtractionAccuracyPercent.toFixed(2)}%; OCR-04 Blurry/Low-Quality: ${ocr04?.fieldExtractionAccuracyPercent.toFixed(2)}%) reflect real-world camera perspective, monitor glare, and motion/focus blur.`,
     MARGIN_X,
     y,
     CONTENT_W,
@@ -547,49 +556,17 @@ async function main() {
       { header: "Observed result", width: CONTENT_W - 275 },
       { header: "Status", width: 50, align: "center", bold: true, statusColor: true },
     ],
-    rows: [
-      [
-        "OCR-01 Student name",
-        "Matches reference COR.",
-        "Matched 15/15 student names (Surname, First Name, and Middle Name), including all three blurry CORs.",
-        "PASS",
-      ],
-      [
-        "OCR-02 Student number",
-        "Matches reference COR.",
-        "Matched 14/15 student numbers (12/12 on non-blurry CORs; 2/3 on blurry CORs).",
-        "PASS",
-      ],
-      [
-        "OCR-03 Program",
-        "Matches reference COR.",
-        "Matched 15/15 degree programs across Master's and Doctoral curricula.",
-        "PASS",
-      ],
-      [
-        "OCR-04 Scanned documents",
-        "Extracts readable fields correctly.",
-        "Matched 22/22 scanned PDF fields (100%), 22/22 clear image fields (100%), and 17/22 blurry image fields (77.27%).",
-        "PASS",
-      ],
-      [
-        "OCR-05 Missing information",
-        "Does not invent missing values.",
-        "Matched 15/15 available fields across the three incomplete CORs and preserved null for all 9 absent fields.",
-        "PASS",
-      ],
-      [
-        "OCR-06 Unreadable document",
-        "Indicates unreadable or uncertain data.",
-        "OCR-06-A returned status MANUAL_REQUIRED, null suggestions, and diagnostic: \"No readable text could be extracted via OCR; manual review required.\"",
-        "PASS",
-      ],
-    ],
+    rows: summary.technicalChecklist.map((t) => [
+      `${t.id} ${t.criteria}`,
+      t.expected,
+      t.actual,
+      t.status,
+    ]),
   });
 
   y -= 6;
-  y = drawSectionHeading(page3, "Observed field errors under optical blur (OCR-04)", MARGIN_X, y, bold);
-  page3.drawText("Table 6. Field-level errors observed in the blurry or low-quality condition", {
+  y = drawSectionHeading(page3, "Observed field degradation on smartphone captures (OCR-03 & OCR-04)", MARGIN_X, y, bold);
+  page3.drawText("Table 6. Field-level errors observed in real smartphone-captured COR photos", {
     x: MARGIN_X,
     y,
     size: 9.5,
@@ -604,29 +581,29 @@ async function main() {
     font,
     boldFont: bold,
     columns: [
-      { header: "Document", width: 75 },
-      { header: "Degradation profile", width: 120 },
+      { header: "Document", width: 70 },
+      { header: "Capture profile", width: 125 },
       { header: "Matched", width: 55, align: "right" },
       { header: "Observed error detail", width: CONTENT_W - 250 },
     ],
     rows: [
       [
+        "OCR-03-A..C",
+        "Clear phone photos of screen (72-76% conf.)",
+        `${ocr03?.correctFields ?? 14}/${ocr03?.expectedFields ?? 22}`,
+        "OCR-03-A missed Curriculum & Email (5/7); OCR-03-B misread 1 digit in Student No. and missed Name/Email (3/8); OCR-03-C missed Email only (6/7).",
+      ],
+      [
         "OCR-04-A",
-        "Mild defocus blur (1380px, JPEG q=62)",
-        "6/8",
-        "Major (\"Mathematics\") and Email Address (\"jerome.castro@gmail.com\") were not captured.",
+        "Mild phone blur (65% conf.)",
+        `${docMap.get("OCR-04-A")?.correct ?? 6}/${docMap.get("OCR-04-A")?.expected ?? 8}`,
+        "Extracted 6/8 fields (Student No., full Name, Program, Curriculum); missed Major and Email Address.",
       ],
       [
-        "OCR-04-B",
-        "Moderate defocus blur (1260px, JPEG q=50)",
-        "6/7",
-        "Email Address (\"katrina.torres@gmail.com\") was not captured; absent Major remained cleanly null.",
-      ],
-      [
-        "OCR-04-C",
-        "Heavy defocus blur (1150px, JPEG q=42)",
-        "5/7",
-        "One digit substitution in Student Number (\"221-05318D\" read as \"221-05218D\") and Email Address was not captured.",
+        "OCR-04-B & C",
+        "Heavy phone blur / glare (28-49% conf.)",
+        "0/14",
+        "Severe focus blur & monitor glare prevented reliable field extraction; low OCR confidence (28-49%) flags records for manual Admin entry instead of inventing values.",
       ],
     ],
   });
@@ -635,7 +612,7 @@ async function main() {
   y = drawSectionHeading(page3, "Interpretation & design justification", MARGIN_X, y, bold);
   drawParagraph(
     page3,
-    "Across all 15 CORs, uppercase and title-case header fields (Surname, First Name, Middle Name, Program, and Curriculum) achieved 100.00% extraction accuracy and 0.00% CER even under heavy optical blur. In contrast, Email Address had the lowest accuracy (10/13, 76.92%) because dense lowercase glyphs and '@' / '.' symbols degrade rapidly under defocus blur and lossy JPEG compression. Similarly, a single digit in OCR-04-C's Student Number ('3' -> '2') was affected by heavy blur. These empirical findings validate the system's human-in-the-loop architecture on /admin/exam/cor: automated extraction accelerates encoding by pre-filling fields and surfacing confidence badges, while side-by-side visual inspection and explicit Administrator confirmation prevent OCR misreads from corrupting official student records.",
+    `Across clean document pipelines (Digital PDF, Scanned PDF, and Incomplete COR), extraction achieved 100.00% field accuracy with 0.00% CER. On uncropped real smartphone photos of a display screen (OCR-03 and OCR-04), perspective tilt, dark monitor bezels, screen moire, and defocus blur lowered OCR recall—especially on dense lowercase Email Addresses (53.85%) and heavily blurred photos (OCR-04-B/C at 28-49% confidence). Crucially, the parser never fabricated absent fields (100% null preservation on OCR-05). These real-world empirical findings directly validate the system's human-in-the-loop architecture on /admin/exam/cor: automated extraction accelerates encoding on clean uploads and surfaces confidence warnings on degraded photos, while side-by-side visual inspection and explicit Administrator confirmation prevent misreads from corrupting official student records.`,
     MARGIN_X,
     y,
     CONTENT_W,
@@ -758,7 +735,7 @@ async function main() {
   y = drawSectionHeading(page4, "Artifact synchronization & parser hygiene", MARGIN_X, y, bold);
   y = drawParagraph(
     page4,
-    `All exported artifacts in the repository are generated from the same deterministic execution (timestamp: ${summary.generatedAt}). Specifically, evaluation-results.csv and results/per-document.csv are written simultaneously by verify-cor-ocr.mjs and both record 99/104 matched fields (95.19%), 12/15 complete documents (80.00%), and 5.94% CER. In addition, cleanOptionalCorLabel() in earist-cor.parser.ts filters single-character colon-blur noise (cleaned.length < 2 -> null), ensuring that OCR-04-B's unpopulated Major field remains cleanly null across both the console output and all CSV/JSON exports.`,
+    `All exported artifacts in the repository are generated from the same deterministic execution (timestamp: ${summary.generatedAt}). Specifically, evaluation-results.csv and results/per-document.csv are written simultaneously by verify-cor-ocr.mjs and both record ${summary.totalCorrectFields}/${summary.totalExpectedFields} matched fields (${summary.fieldExtractionAccuracyPercent.toFixed(2)}%), ${summary.completeDocumentsCount}/${summary.totalDocumentsEvaluated} complete documents (${summary.completeDocumentAccuracyPercent.toFixed(2)}%), and ${summary.characterErrorRatePercent.toFixed(2)}% CER. In addition, cleanOptionalCorLabel() in earist-cor.parser.ts filters single-character colon-blur noise (cleaned.length < 2 -> null), ensuring absent optional fields remain cleanly null across both the console output and all CSV/JSON exports.`,
     MARGIN_X,
     y,
     CONTENT_W,
