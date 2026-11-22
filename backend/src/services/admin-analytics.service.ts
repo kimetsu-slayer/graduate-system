@@ -21,6 +21,7 @@ import {
   formatThesisStageLabel,
   formatThesisStatusLabel,
   isValidReportKey,
+  normalizeThesisMasterlistFilter,
   resolveStudentCompExamOutcome,
   resolveThesisProgressBucket,
   round1,
@@ -302,7 +303,7 @@ function buildDistinctProgramLabels(
 
 export class AdminAnalyticsService {
   private async loadSharedSnapshot(rawFilters: AnalyticsQueryFilters) {
-    const [{ config: cycleConfig }, allPrograms, allStudents, allExamApps, allCompRecords, allThesisRecords, allConclusions, allPanelists] =
+    const [{ config: cycleConfig }, allPrograms, allStudents, allExamApps, allCompRecords, allThesisRecords, allConclusions] =
       await Promise.all([
         loadAcademicYearCycleConfig(),
         prisma.program.findMany({
@@ -482,43 +483,6 @@ export class AdminAnalyticsService {
             },
           },
         }),
-        prisma.panelist.findMany({
-          where: { isActive: true, isExternal: false },
-          include: {
-            user: {
-              select: {
-                id: true,
-                firstName: true,
-                lastName: true,
-                isActive: true,
-                adviserAssignments: {
-                  where: { isActive: true },
-                  include: {
-                    student: {
-                      include: {
-                        user: {
-                          select: {
-                            firstName: true,
-                            lastName: true,
-                          },
-                        },
-                        program: {
-                          select: {
-                            id: true,
-                            programCode: true,
-                            programName: true,
-                            programType: true,
-                          },
-                        },
-                      },
-                    },
-                  },
-                },
-              },
-            },
-          },
-          orderBy: { user: { lastName: "asc" } },
-        }),
       ]);
 
     const windowRes = resolveAnalyticsDateWindow(
@@ -695,7 +659,6 @@ export class AdminAnalyticsService {
       scopedCompRecordsInWindow,
       scopedLatestThesisInWindow,
       scopedConclusionsInWindow,
-      allPanelists,
       matchesProgramScope,
     };
   }
@@ -1268,6 +1231,7 @@ export class AdminAnalyticsService {
     reportKeyRaw: string,
     rawFilters: AnalyticsQueryFilters = {},
     searchRaw?: string,
+    thesisStatusRaw?: string,
   ): Promise<AnalyticsReportPayload> {
     const reportKey = String(reportKeyRaw ?? "").trim();
     if (!isValidReportKey(reportKey)) {
@@ -1474,37 +1438,40 @@ export class AdminAnalyticsService {
         pending: p.pending,
         passRate: `${p.passRate.toFixed(1)}%`,
       }));
-    } else if (reportKey === "thesis-masterlist" || reportKey === "thesis-completed") {
-      const onlyCompleted = reportKey === "thesis-completed";
-      title = onlyCompleted
-        ? "Completed Theses & Dissertations"
-        : "Thesis & Dissertation Progress Masterlist";
-      description = onlyCompleted
-        ? "Students who have successfully passed their Final Defense or completed graduation."
-        : "Current research stage, active adviser, and latest defense verdict per student.";
+    } else if (reportKey === "thesis-masterlist") {
+      const statusFilter = normalizeThesisMasterlistFilter(thesisStatusRaw);
+      const suffix =
+        statusFilter === "COMPLETED"
+          ? " — Completed"
+          : statusFilter === "ACTIVE"
+            ? " — Active"
+            : statusFilter === "PENDING_REQUIREMENTS"
+              ? " — Pending Requirements"
+              : "";
+      title = `Thesis & Dissertation Progress Masterlist${suffix}`;
+      description =
+        statusFilter === "COMPLETED"
+          ? "Students who have passed Final Defense or completed graduation."
+          : statusFilter === "PENDING_REQUIREMENTS"
+            ? "Active thesis/dissertation students waiting on adviser assignment, application review, resubmission, or defense scheduling."
+            : statusFilter === "ACTIVE"
+              ? "Students actively progressing across Title, Proposal, and Final Defense stages."
+              : "Unified student thesis and dissertation status, adviser assignment, pending requirements, and defense verdicts.";
 
-      columns = onlyCompleted
-        ? [
-            { key: "studentNumber", label: "Student Number" },
-            { key: "fullName", label: "Full Name" },
-            { key: "program", label: "Program" },
-            { key: "title", label: "Research Title" },
-            { key: "adviser", label: "Adviser" },
-            { key: "finalDefenseDate", label: "Final Defense Date" },
-            { key: "duration", label: "Completion Duration" },
-          ]
-        : [
-            { key: "studentNumber", label: "Student Number" },
-            { key: "fullName", label: "Full Name" },
-            { key: "program", label: "Program" },
-            { key: "title", label: "Research Title" },
-            { key: "adviser", label: "Adviser" },
-            { key: "stage", label: "Current Stage" },
-            { key: "stageStatus", label: "Status" },
-            { key: "latestVerdict", label: "Latest Verdict" },
-          ];
+      columns = [
+        { key: "studentNumber", label: "Student Number" },
+        { key: "fullName", label: "Full Name" },
+        { key: "program", label: "Program" },
+        { key: "title", label: "Research Title" },
+        { key: "adviser", label: "Adviser" },
+        { key: "stage", label: "Current Stage" },
+        { key: "statusOrBlocker", label: "Status / Pending Action" },
+        { key: "latestVerdict", label: "Latest Verdict" },
+        { key: "completionTime", label: "Completion Time" },
+      ];
 
       for (const rec of snap.scopedLatestThesisInWindow) {
+        const studentMeta = studentById.get(rec.studentId);
         const concludedFinalPass = rec.defenseConclusions.find(
           (c) =>
             c.schedule.defenseType === "FINAL_DEFENSE" && c.outcome === "PASSED",
@@ -1515,51 +1482,77 @@ export class AdminAnalyticsService {
           admissionStatus: rec.student.admissionStatus,
           hasConcludedFinalPass: Boolean(concludedFinalPass),
         });
-        if (onlyCompleted && bucket !== "COMPLETED") continue;
 
-        const studentMeta = studentById.get(rec.studentId);
+        const stageDefenseType =
+          rec.stage === "FINAL"
+            ? "FINAL_DEFENSE"
+            : rec.stage === "PROPOSAL"
+              ? "PROPOSAL_DEFENSE"
+              : "TITLE_DEFENSE";
+        const hasScheduledForStage = rec.defenseSchedules.some(
+          (ds) =>
+            ds.defenseType === stageDefenseType &&
+            (ds.sessionStatus === "SCHEDULED" ||
+              ds.sessionStatus === "IN_PROGRESS" ||
+              ds.sessionStatus === "AWAITING_CONCLUSION"),
+        );
+
+        const blocker = detectThesisPendingBlocker({
+          bucket,
+          stage: rec.stage,
+          status: rec.status,
+          hasActiveAdviser: Boolean(
+            rec.assignmentId || (studentMeta?.adviserAssignments.length ?? 0) > 0,
+          ),
+          hasPendingAdviserRequest:
+            (studentMeta?.adviserRequests.length ?? 0) > 0,
+          hasScheduledDefenseForStage: hasScheduledForStage,
+        });
+
+        if (statusFilter === "COMPLETED" && bucket !== "COMPLETED") continue;
+        if (
+          statusFilter === "ACTIVE" &&
+          (bucket === "COMPLETED" || bucket === "FAILED_INACTIVE")
+        ) {
+          continue;
+        }
+        if (statusFilter === "PENDING_REQUIREMENTS" && !blocker) continue;
+
         const adviserUser =
           rec.assignment?.adviser ??
           studentMeta?.adviserAssignments[0]?.adviser ??
           null;
-        const activeTitle = rec.thesisTitles[0]?.titleText?.trim() || "Untitled Research";
+        const activeTitle =
+          rec.thesisTitles[0]?.titleText?.trim() || "Untitled Research";
 
-        if (onlyCompleted) {
-          const days = concludedFinalPass
-            ? Math.round(
-                Math.max(
-                  0,
-                  (concludedFinalPass.concludedAt.getTime() - rec.createdAt.getTime()) /
-                    (24 * 60 * 60 * 1000),
-                ),
-              )
-            : null;
-          rows.push({
-            studentNumber: rec.student.studentNumber ?? "—",
-            fullName: formatFullName(rec.student.user),
-            program: rec.student.program.programName,
-            title: activeTitle,
-            adviser: adviserUser ? formatFullName(adviserUser) : "Not Assigned",
-            finalDefenseDate: formatShortDate(
-              concludedFinalPass?.schedule.defenseDate ?? concludedFinalPass?.concludedAt,
-            ),
-            duration: days !== null ? `${days} days` : "—",
-          });
-        } else {
-          rows.push({
-            studentNumber: rec.student.studentNumber ?? "—",
-            fullName: formatFullName(rec.student.user),
-            program: rec.student.program.programName,
-            title: activeTitle,
-            adviser: adviserUser ? formatFullName(adviserUser) : "Not Assigned",
-            stage: formatThesisStageLabel(bucket === "COMPLETED" ? "COMPLETED" : rec.stage),
-            stageStatus:
-              bucket === "COMPLETED"
-                ? "Completed"
-                : formatThesisStatusLabel(rec.status),
-            latestVerdict: formatDefenseOutcomeLabel(rec.defenseConclusions[0]?.outcome),
-          });
-        }
+        const days = concludedFinalPass
+          ? Math.round(
+              Math.max(
+                0,
+                (concludedFinalPass.concludedAt.getTime() - rec.createdAt.getTime()) /
+                  (24 * 60 * 60 * 1000),
+              ),
+            )
+          : null;
+
+        rows.push({
+          studentNumber: rec.student.studentNumber ?? "—",
+          fullName: formatFullName(rec.student.user),
+          program: rec.student.program.programName,
+          title: activeTitle,
+          adviser: adviserUser ? formatFullName(adviserUser) : "Not Assigned",
+          stage: formatThesisStageLabel(
+            bucket === "COMPLETED" ? "COMPLETED" : rec.stage,
+          ),
+          statusOrBlocker:
+            bucket === "COMPLETED"
+              ? "Completed"
+              : blocker ?? formatThesisStatusLabel(rec.status),
+          latestVerdict: formatDefenseOutcomeLabel(
+            rec.defenseConclusions[0]?.outcome,
+          ),
+          completionTime: days !== null ? `${days} days` : "—",
+        });
       }
     } else if (reportKey === "thesis-delayed") {
       title = "Delayed / Residency Risk Students";
@@ -1604,100 +1597,6 @@ export class AdminAnalyticsService {
             risk.status === "OVERSTAYING" ? "Overstaying" : "Approaching Limit",
         });
       }
-    } else if (reportKey === "thesis-pending-requirements") {
-      title = "Students with Pending Thesis Requirements";
-      description =
-        "Active thesis/dissertation students currently waiting on adviser assignment, application review, resubmission, or defense scheduling.";
-      columns = [
-        { key: "studentNumber", label: "Student Number" },
-        { key: "fullName", label: "Full Name" },
-        { key: "program", label: "Program" },
-        { key: "stage", label: "Current Stage" },
-        { key: "blocker", label: "Pending Requirement" },
-        { key: "submittedDate", label: "Record Date" },
-      ];
-
-      for (const rec of snap.scopedLatestThesisInWindow) {
-        const studentMeta = studentById.get(rec.studentId);
-        const concludedFinalPass = rec.defenseConclusions.find(
-          (c) =>
-            c.schedule.defenseType === "FINAL_DEFENSE" && c.outcome === "PASSED",
-        );
-        const bucket = resolveThesisProgressBucket({
-          stage: rec.stage,
-          status: rec.status,
-          admissionStatus: rec.student.admissionStatus,
-          hasConcludedFinalPass: Boolean(concludedFinalPass),
-        });
-        const stageDefenseType =
-          rec.stage === "FINAL"
-            ? "FINAL_DEFENSE"
-            : rec.stage === "PROPOSAL"
-              ? "PROPOSAL_DEFENSE"
-              : "TITLE_DEFENSE";
-        const hasScheduledForStage = rec.defenseSchedules.some(
-          (ds) =>
-            ds.defenseType === stageDefenseType &&
-            (ds.sessionStatus === "SCHEDULED" ||
-              ds.sessionStatus === "IN_PROGRESS" ||
-              ds.sessionStatus === "AWAITING_CONCLUSION"),
-        );
-
-        const blocker = detectThesisPendingBlocker({
-          bucket,
-          stage: rec.stage,
-          status: rec.status,
-          hasActiveAdviser: Boolean(
-            rec.assignmentId || (studentMeta?.adviserAssignments.length ?? 0) > 0,
-          ),
-          hasPendingAdviserRequest:
-            (studentMeta?.adviserRequests.length ?? 0) > 0,
-          hasScheduledDefenseForStage: hasScheduledForStage,
-        });
-        if (!blocker) continue;
-
-        rows.push({
-          studentNumber: rec.student.studentNumber ?? "—",
-          fullName: formatFullName(rec.student.user),
-          program: rec.student.program.programName,
-          stage: formatThesisStageLabel(rec.stage),
-          blocker,
-          submittedDate: formatShortDate(rec.createdAt),
-        });
-      }
-    } else if (reportKey === "faculty-adviser-load") {
-      title = "Faculty Adviser Load Summary";
-      description =
-        "Active internal faculty members, adviser availability status, and current advisee count within the selected program scope.";
-      columns = [
-        { key: "facultyName", label: "Faculty Name" },
-        { key: "specialization", label: "Specialization" },
-        { key: "availability", label: "Available as Adviser" },
-        { key: "activeAdvisees", label: "Active Advisees" },
-        { key: "programs", label: "Advisee Programs" },
-      ];
-
-      for (const panelist of snap.allPanelists) {
-        if (!panelist.user.isActive) continue;
-        const scopedAdvisees = panelist.user.adviserAssignments.filter((a) =>
-          snap.matchesProgramScope(a.student.program),
-        );
-        const programCodes = Array.from(
-          new Set(scopedAdvisees.map((a) => shortProgramCode(a.student.program))),
-        );
-
-        rows.push({
-          facultyName: formatFullName(panelist.user),
-          specialization: panelist.specialization?.trim() || "—",
-          availability: panelist.isAvailableAsAdviser ? "Available" : "Unavailable",
-          activeAdvisees: scopedAdvisees.length,
-          programs: programCodes.length > 0 ? programCodes.join(", ") : "—",
-        });
-      }
-
-      rows.sort(
-        (a, b) => Number(b.activeAdvisees ?? 0) - Number(a.activeAdvisees ?? 0),
-      );
     }
 
     const search = String(searchRaw ?? "").trim().toLowerCase();

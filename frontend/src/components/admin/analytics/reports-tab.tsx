@@ -29,6 +29,7 @@ import {
   ANALYTICS_REPORT_CATALOG,
   type AnalyticsReportKey,
   type AnalyticsReportPayload,
+  type ThesisMasterlistStatusFilter,
 } from "@/types/analytics";
 
 type ReportCategoryFilter =
@@ -44,11 +45,23 @@ const CATEGORY_TABS: readonly ReportCategoryFilter[] = [
   "Thesis & Dissertation",
 ];
 
+const THESIS_STATUS_OPTIONS: ReadonlyArray<{
+  value: ThesisMasterlistStatusFilter;
+  label: string;
+}> = [
+  { value: "ALL", label: "All Thesis Statuses" },
+  { value: "ACTIVE", label: "Active Only" },
+  { value: "COMPLETED", label: "Completed Only" },
+  { value: "PENDING_REQUIREMENTS", label: "Pending Requirements Only" },
+];
+
 const PAGE_SIZE = 10;
 
 interface ReportsTabProps {
   selectedReportKey: AnalyticsReportKey;
   onReportKeyChange: (key: AnalyticsReportKey) => void;
+  thesisStatus: ThesisMasterlistStatusFilter;
+  onThesisStatusChange: (status: ThesisMasterlistStatusFilter) => void;
   search: string;
   onSearchChange: (value: string) => void;
   report: AnalyticsReportPayload | undefined;
@@ -59,6 +72,8 @@ interface ReportsTabProps {
 export function ReportsTab({
   selectedReportKey,
   onReportKeyChange,
+  thesisStatus,
+  onThesisStatusChange,
   search,
   onSearchChange,
   report,
@@ -192,6 +207,37 @@ export function ReportsTab({
               </SelectContent>
             </Select>
           </div>
+
+          {selectedReportKey === "thesis-masterlist" && (
+            <div className="sm:w-56">
+              <Select
+                value={thesisStatus}
+                onValueChange={(val) => {
+                  if (!val) return;
+                  setPage(1);
+                  onThesisStatusChange(val as ThesisMasterlistStatusFilter);
+                }}
+              >
+                <SelectTrigger
+                  aria-label="Filter thesis masterlist status"
+                  className="w-full text-xs font-medium"
+                >
+                  <span className="truncate">
+                    {THESIS_STATUS_OPTIONS.find(
+                      (o) => o.value === thesisStatus,
+                    )?.label ?? "All Thesis Statuses"}
+                  </span>
+                </SelectTrigger>
+                <SelectContent align="start">
+                  {THESIS_STATUS_OPTIONS.map((opt) => (
+                    <SelectItem key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
 
           <div className="relative flex-1 sm:max-w-xs">
             <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" />

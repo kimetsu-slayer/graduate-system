@@ -26,13 +26,30 @@ export const VALID_ANALYTICS_REPORT_KEYS = [
   "comp-exam-non-passers",
   "comp-exam-program-summary",
   "thesis-masterlist",
-  "thesis-completed",
   "thesis-delayed",
-  "thesis-pending-requirements",
-  "faculty-adviser-load",
 ] as const;
 
 export type AnalyticsReportKey = (typeof VALID_ANALYTICS_REPORT_KEYS)[number];
+
+export type ThesisMasterlistStatusFilter =
+  | "ALL"
+  | "ACTIVE"
+  | "COMPLETED"
+  | "PENDING_REQUIREMENTS";
+
+export function normalizeThesisMasterlistFilter(
+  raw: string | undefined,
+): ThesisMasterlistStatusFilter {
+  const upper = String(raw ?? "ALL").trim().toUpperCase();
+  if (
+    upper === "ACTIVE" ||
+    upper === "COMPLETED" ||
+    upper === "PENDING_REQUIREMENTS"
+  ) {
+    return upper;
+  }
+  return "ALL";
+}
 
 export function isValidReportKey(value: string): value is AnalyticsReportKey {
   return (VALID_ANALYTICS_REPORT_KEYS as readonly string[]).includes(value);

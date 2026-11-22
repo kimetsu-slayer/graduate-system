@@ -17,12 +17,16 @@ import {
 } from "@/lib/chartjs-registry";
 import type {
   AnalyticsReportKey,
+  ThesisMasterlistStatusFilter,
   ThesisProgressAnalytics,
 } from "@/types/analytics";
 
 interface ThesisProgressTabProps {
   data: ThesisProgressAnalytics;
-  onOpenReport: (reportKey: AnalyticsReportKey) => void;
+  onOpenReport: (
+    reportKey: AnalyticsReportKey,
+    thesisStatus?: ThesisMasterlistStatusFilter,
+  ) => void;
 }
 
 export function ThesisProgressTab({
@@ -125,8 +129,8 @@ export function ThesisProgressTab({
             </p>
             <button
               type="button"
-              onClick={() => onOpenReport("thesis-completed")}
-              className="inline-flex items-center gap-1 text-xs font-medium text-(--earist-primary) hover:underline print:hidden"
+              onClick={() => onOpenReport("thesis-masterlist", "COMPLETED")}
+              className="inline-flex items-center gap-1 text-xs font-medium text-(--earist-primary) hover:underline"
             >
               View completed list <ArrowRight className="h-3 w-3" />
             </button>
@@ -179,8 +183,10 @@ export function ThesisProgressTab({
             </p>
             <button
               type="button"
-              onClick={() => onOpenReport("thesis-pending-requirements")}
-              className="inline-flex items-center gap-1 text-xs font-medium text-(--earist-primary) hover:underline print:hidden"
+              onClick={() =>
+                onOpenReport("thesis-masterlist", "PENDING_REQUIREMENTS")
+              }
+              className="inline-flex items-center gap-1 text-xs font-medium text-(--earist-primary) hover:underline"
             >
               View pending list <ArrowRight className="h-3 w-3" />
             </button>

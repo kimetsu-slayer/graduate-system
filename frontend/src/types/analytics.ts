@@ -13,10 +13,13 @@ export type AnalyticsReportKey =
   | "comp-exam-non-passers"
   | "comp-exam-program-summary"
   | "thesis-masterlist"
-  | "thesis-completed"
-  | "thesis-delayed"
-  | "thesis-pending-requirements"
-  | "faculty-adviser-load";
+  | "thesis-delayed";
+
+export type ThesisMasterlistStatusFilter =
+  | "ALL"
+  | "ACTIVE"
+  | "COMPLETED"
+  | "PENDING_REQUIREMENTS";
 
 export type AnalyticsFocusTab =
   | "overview"
@@ -294,30 +297,12 @@ export const ANALYTICS_REPORT_CATALOG: ReadonlyArray<{
     key: "thesis-masterlist",
     group: "Thesis & Dissertation",
     label: "Thesis & Dissertation Progress Masterlist",
-    description: "Current research stage, active adviser, and latest defense verdict per student.",
-  },
-  {
-    key: "thesis-completed",
-    group: "Thesis & Dissertation",
-    label: "Completed Theses & Dissertations",
-    description: "Students who passed Final Defense with completion duration.",
+    description: "Unified student thesis status, active adviser, pending actions, defense verdicts, and completion time.",
   },
   {
     key: "thesis-delayed",
     group: "Thesis & Dissertation",
     label: "Delayed / Residency Risk Students",
     description: "Enrolled students approaching or exceeding 4-year Master's / 6-year Doctoral residency.",
-  },
-  {
-    key: "thesis-pending-requirements",
-    group: "Thesis & Dissertation",
-    label: "Students with Pending Thesis Requirements",
-    description: "Active students waiting on adviser assignment, review, resubmission, or scheduling.",
-  },
-  {
-    key: "faculty-adviser-load",
-    group: "Thesis & Dissertation",
-    label: "Faculty Adviser Load Summary",
-    description: "Internal faculty availability status and active advisee count by program.",
   },
 ];

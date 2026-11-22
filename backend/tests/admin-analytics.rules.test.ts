@@ -126,8 +126,11 @@ describe("admin-analytics.rules", () => {
   it("validates supported institutional report keys strictly", () => {
     expect(isValidReportKey("entrance-passers")).toBe(true);
     expect(isValidReportKey("comp-exam-passers")).toBe(true);
+    expect(isValidReportKey("thesis-masterlist")).toBe(true);
     expect(isValidReportKey("thesis-delayed")).toBe(true);
-    expect(isValidReportKey("faculty-adviser-load")).toBe(true);
+    expect(isValidReportKey("faculty-adviser-load")).toBe(false);
+    expect(isValidReportKey("thesis-completed")).toBe(false);
+    expect(isValidReportKey("thesis-pending-requirements")).toBe(false);
     expect(isValidReportKey("alignment-waivers")).toBe(false);
     expect(isValidReportKey("strike-plagiarism")).toBe(false);
   });

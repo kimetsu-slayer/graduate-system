@@ -247,7 +247,7 @@ export function buildDeterministicSummary(
   }
   if (ops.pendingRequirementsCount > 0) {
     suggestedActions.push(
-      "Review the Students with Pending Thesis Requirements list in the Reports tab to clear adviser assignments and pending defense applications.",
+      "Review the Thesis & Dissertation Progress Masterlist filtered to Pending Requirements in the Reports tab to clear adviser assignments and pending defense applications.",
     );
   }
   if (ops.delayedStudentsCount > 0) {

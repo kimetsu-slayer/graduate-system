@@ -52,10 +52,15 @@ export class AdminAnalyticsController {
       );
       const search =
         typeof req.query.search === "string" ? req.query.search : undefined;
+      const thesisStatus =
+        typeof req.query.thesisStatus === "string"
+          ? req.query.thesisStatus
+          : undefined;
       const report = await analyticsService.getReport(
         reportKey,
         filters,
         search,
+        thesisStatus,
       );
       res.json(report);
     } catch (error: unknown) {
@@ -77,10 +82,15 @@ export class AdminAnalyticsController {
       );
       const search =
         typeof req.query.search === "string" ? req.query.search : undefined;
+      const thesisStatus =
+        typeof req.query.thesisStatus === "string"
+          ? req.query.thesisStatus
+          : undefined;
       const report = await analyticsService.getReport(
         reportKey,
         filters,
         search,
+        thesisStatus,
       );
       const pdfBytes = await renderAnalyticsReportPdf(report);
       const safePeriod = report.appliedFilters.period.replace(

@@ -21,6 +21,7 @@ import type {
   AnalyticsFocusTab,
   AnalyticsReportKey,
   AnalyticsReportPayload,
+  ThesisMasterlistStatusFilter,
 } from "@/types/analytics";
 
 function triggerBlobDownload(blob: Blob, filename: string) {
@@ -68,6 +69,8 @@ export default function AdminAnalyticsPage() {
   // Reports tab state
   const [selectedReportKey, setSelectedReportKey] =
     useState<AnalyticsReportKey>("entrance-passers");
+  const [thesisStatus, setThesisStatus] =
+    useState<ThesisMasterlistStatusFilter>("ALL");
   const [reportSearch, setReportSearch] = useState("");
   const [exportState, setExportState] = useState<"csv" | "pdf" | null>(null);
 
@@ -111,12 +114,16 @@ export default function AdminAnalyticsPage() {
     queryKey: [
       "adminAnalyticsReport",
       selectedReportKey,
+      thesisStatus,
       filterQs,
       reportSearch,
     ],
     queryFn: async () => {
       const qs = new URLSearchParams(filterQs);
       if (reportSearch.trim()) qs.set("search", reportSearch.trim());
+      if (selectedReportKey === "thesis-masterlist" && thesisStatus !== "ALL") {
+        qs.set("thesisStatus", thesisStatus);
+      }
       return (await apiClientRequest(
         `/admin/analytics/reports/${selectedReportKey}?${qs.toString()}`,
       )) as AnalyticsReportPayload;
@@ -149,8 +156,12 @@ export default function AdminAnalyticsPage() {
     setSelectedProgramId("ALL");
   };
 
-  const handleOpenReport = (key: AnalyticsReportKey) => {
+  const handleOpenReport = (
+    key: AnalyticsReportKey,
+    nextThesisStatus: ThesisMasterlistStatusFilter = "ALL",
+  ) => {
     setSelectedReportKey(key);
+    setThesisStatus(nextThesisStatus);
     setReportSearch("");
     setActiveTab("reports");
   };
@@ -167,8 +178,11 @@ export default function AdminAnalyticsPage() {
     setExportState("pdf");
     try {
       const qs = new URLSearchParams(filterQs);
-      if (activeTab === "reports" && reportSearch.trim()) {
-        qs.set("search", reportSearch.trim());
+      if (activeTab === "reports") {
+        if (reportSearch.trim()) qs.set("search", reportSearch.trim());
+        if (key === "thesis-masterlist" && thesisStatus !== "ALL") {
+          qs.set("thesisStatus", thesisStatus);
+        }
       }
       const { blob, filename } = await apiClientBlob(
         `/admin/analytics/reports/${key}/pdf?${qs.toString()}`,
@@ -446,7 +460,12 @@ export default function AdminAnalyticsPage() {
             <TabsContent value="reports" className="mt-0">
               <ReportsTab
                 selectedReportKey={selectedReportKey}
-                onReportKeyChange={setSelectedReportKey}
+                onReportKeyChange={(k) => {
+                  setSelectedReportKey(k);
+                  if (k !== "thesis-masterlist") setThesisStatus("ALL");
+                }}
+                thesisStatus={thesisStatus}
+                onThesisStatusChange={setThesisStatus}
                 search={reportSearch}
                 onSearchChange={setReportSearch}
                 report={activeReport}
