@@ -1,6 +1,6 @@
 Condition_Code,Condition_Label,Documents_Count,Complete_Documents,Complete_Document_Accuracy_Percent,Correct_Fields,Expected_Fields,Field_Extraction_Accuracy_Percent,Character_Error_Rate_Percent,Average_Confidence_Percent,Average_Latency_Ms
-OCR-01,Digital PDF COR,3,3,100.00,23,23,100.00,0.00,100.0,40
-OCR-02,Scanned COR,3,3,100.00,22,22,100.00,0.00,82.7,2322
-OCR-03,Image-based COR,3,3,100.00,22,22,100.00,0.00,86.0,1899
-OCR-04,Blurry or low-quality COR,3,0,0.00,17,22,77.27,27.45,82.0,1652
-OCR-05,COR with incomplete information,3,3,100.00,15,15,100.00,0.00,85.7,1832
+OCR-01,Digital PDF COR,3,3,100.00,23,23,100.00,0.00,100.0,38
+OCR-02,Scanned COR,3,3,100.00,22,22,100.00,0.00,82.7,2629
+OCR-03,Image-based COR,3,3,100.00,22,22,100.00,0.00,86.0,2132
+OCR-04,Blurry or low-quality COR,3,0,0.00,17,22,77.27,27.45,82.0,1815
+OCR-05,COR with incomplete information,3,3,100.00,15,15,100.00,0.00,85.7,1996

@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-11-22T18:49:00.585Z",
+  "generatedAt": "2026-11-22T19:20:13.609Z",
   "totalDocumentsEvaluated": 15,
   "completeDocumentsCount": 12,
   "completeDocumentAccuracyPercent": 80,
@@ -21,7 +21,7 @@
       "fieldExtractionAccuracyPercent": 100,
       "characterErrorRatePercent": 0,
       "averageConfidencePercent": 100,
-      "averageLatencyMs": 40
+      "averageLatencyMs": 38
     },
     {
       "condition": "OCR-02",
@@ -34,7 +34,7 @@
       "fieldExtractionAccuracyPercent": 100,
       "characterErrorRatePercent": 0,
       "averageConfidencePercent": 82.7,
-      "averageLatencyMs": 2322
+      "averageLatencyMs": 2629
     },
     {
       "condition": "OCR-03",
@@ -47,7 +47,7 @@
       "fieldExtractionAccuracyPercent": 100,
       "characterErrorRatePercent": 0,
       "averageConfidencePercent": 86,
-      "averageLatencyMs": 1899
+      "averageLatencyMs": 2132
     },
     {
       "condition": "OCR-04",
@@ -60,7 +60,7 @@
       "fieldExtractionAccuracyPercent": 77.27,
       "characterErrorRatePercent": 27.45,
       "averageConfidencePercent": 82,
-      "averageLatencyMs": 1652
+      "averageLatencyMs": 1815
     },
     {
       "condition": "OCR-05",
@@ -73,7 +73,7 @@
       "fieldExtractionAccuracyPercent": 100,
       "characterErrorRatePercent": 0,
       "averageConfidencePercent": 85.7,
-      "averageLatencyMs": 1832
+      "averageLatencyMs": 1996
     }
   ],
   "byField": [

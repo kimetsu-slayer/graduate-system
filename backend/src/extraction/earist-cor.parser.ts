@@ -147,10 +147,11 @@ function cleanHyphenatedIdentifier(raw: string | null): string | null {
 function cleanOptionalCorLabel(raw: string | null): string | null {
   if (!raw) return null;
   const cleaned = raw
-    .replace(/[\s:;]+$/g, "")
+    .replace(/[\s:;.*|]+$/g, "")
     .replace(/(\b(?:19|20)\d{2})\s*[–—-]\s*((?:19|20)\d{2}\b)/g, "$1-$2")
     .trim();
-  if (!cleaned || /^(?:n\/a|na|none|-+)$/i.test(cleaned)) {
+  // Reject empty strings, placeholder tokens, or single-character OCR colon noise (e.g. "H", "1", "I")
+  if (!cleaned || cleaned.length < 2 || /^(?:n\/a|na|none|-+)$/i.test(cleaned)) {
     return null;
   }
   return cleaned;
