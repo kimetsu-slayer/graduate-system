@@ -12,6 +12,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { EssayEvaluationPanel } from "@/components/admin/exam/essay-evaluation-panel";
+import { EssayGrammarAnalysisCard } from "@/components/admin/exam/essay-grammar-analysis-card";
 import { ResultBreakdown } from "@/components/exam-content/result-breakdown";
 import { formatExamDate, formatExamTime } from "@/lib/exam-record-state";
 import type { ExamRecordDetail } from "@/types";
@@ -177,6 +178,11 @@ export default function FacultyEssayEvaluationDetailPage() {
               score.
             </p>
           </div>
+
+          <EssayGrammarAnalysisCard
+            applicationId={applicationId}
+            evaluation={record.essayEvaluation}
+          />
 
           <EssayEvaluationPanel
             key={applicationId}

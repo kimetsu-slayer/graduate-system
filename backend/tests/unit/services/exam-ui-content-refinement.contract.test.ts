@@ -45,6 +45,7 @@ const modules: Record<string, any> = {
   },
   "@/components/exam-content/semantic-text": { SemanticText: ({ text }: any) => text },
   "@/components/exam-content/stimulus-renderer": { StimulusRenderer: () => null },
+  "@/components/admin/exam/essay-grammar-analysis-card": { EssayGrammarAnalysisCard: () => null },
   sonner: { toast: { success: vi.fn(), error: vi.fn() } },
   "lucide-react": new Proxy({}, { get: () => () => null }),
 };
