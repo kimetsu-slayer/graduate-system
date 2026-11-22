@@ -1,0 +1,858 @@
+{
+  "datasetVersion": "1.1.0",
+  "title": "EARIST GS-IS Stratified Entrance Examination Essay Grammar Evaluation Dataset",
+  "objective": "Objective 1 — Entrance Evaluation Module (Essay Grammar Analysis)",
+  "createdDate": "2026-11-23",
+  "totalEssays": 25,
+  "conditions": [
+    {
+      "code": "EG-01",
+      "label": "Clean Academic Essays (Zero-Error Control)",
+      "purpose": "Measures specificity and false positive rate on grammatically sound graduate essays, including numbered 4-part responses to the official EARIST prompt."
+    },
+    {
+      "code": "EG-02",
+      "label": "Grammar & Morphosyntactic Errors",
+      "purpose": "Evaluates subject-verb agreement, verb forms, articles, determiners, double comparatives, and confused words."
+    },
+    {
+      "code": "EG-03",
+      "label": "Spelling & Typographical Errors",
+      "purpose": "Evaluates academic misspelling detection, fused words, and consecutive duplicate words."
+    },
+    {
+      "code": "EG-04",
+      "label": "Punctuation & Mechanics Errors",
+      "purpose": "Evaluates sentence capitalization, pronoun capitalization, spacing around punctuation, repeated marks, and terminal punctuation."
+    },
+    {
+      "code": "EG-05",
+      "label": "Mixed Multi-Error & Academic Style Essays",
+      "purpose": "Evaluates combined grammar, spelling, punctuation, informal register, and run-on sentence detection."
+    },
+    {
+      "code": "EG-06",
+      "label": "Contextual Syntax, Tense Shifting, Prepositions & Unseen Typos",
+      "purpose": "Out-of-rule stress test (long-distance SVA, contextual tense shifts, wrong prepositions, comma splices, sentence fragments, and out-of-lexicon typos) empirically comparing deterministic baseline vs. Hybrid LLM."
+    }
+  ],
+  "essays": [
+    {
+      "id": "EG-01-A",
+      "condition": "EG-01",
+      "conditionLabel": "Clean Academic Essays",
+      "program": "Master of Arts in Education major in Administration and Supervision (MAEd)",
+      "prompt": "Discuss the following comprehensively:\n\n1. Reasons in pursuing graduate studies?\n2. Reasons in choosing your field of specialization?\n3. Explain the phrase: “Your philosophy of education is your window to the world and the compass in life.”\n4. Why is teaching a vocation, mission, and profession?",
+      "responseText": "1. I am pursuing graduate studies to deepen my research competencies, broaden my theoretical foundation, and strengthen my capacity for evidence-based institutional leadership.\n\n2. I chose educational administration and supervision because public schools require ethical leaders who can translate empirical findings (e.g., studies by Dr. Santos and Prof. Reyes) into practical curriculum reforms.\n\n3. A personal philosophy of education acts as a window to the world by shaping how educators interpret social realities, and as a compass by guiding every ethical decision made inside and outside the classroom.\n\n4. Teaching is a vocation rooted in selfless service, a mission dedicated to lifelong human formation, and a profession sustained by rigorous academic preparation and accountability.",
+      "expectedClean": true,
+      "expectedIssues": []
+    },
+    {
+      "id": "EG-01-B",
+      "condition": "EG-01",
+      "conditionLabel": "Clean Academic Essays",
+      "program": "Master of Arts in Education major in Administration and Supervision (MAEd)",
+      "prompt": "Explain why ethical educational leadership and curriculum assessment are essential in Philippine public schools today.",
+      "responseText": "Ethical educational leadership ensures that school improvement initiatives remain centered on student learning rather than short-term compliance. When school heads review instructional outcomes transparently, teachers gain the confidence to refine classroom strategies and support struggling learners.\n\nSystematic curriculum assessment complements this mission by revealing gaps between policy standards and daily instruction. Dedicating at least an hour each week to collaborative faculty reflection creates a unique culture of shared responsibility that sustains long-term academic excellence.",
+      "expectedClean": true,
+      "expectedIssues": []
+    },
+    {
+      "id": "EG-01-C",
+      "condition": "EG-01",
+      "conditionLabel": "Clean Academic Essays",
+      "program": "Doctor of Education major in Educational Management (Ed.D.-EM)",
+      "prompt": "Describe a critical institutional challenge in higher education and how doctoral research can help address it.",
+      "responseText": "One persistent challenge in higher education is aligning faculty research productivity with local community needs. Although many institutions maintain rigorous academic standards, research findings rarely translate into practical policy frameworks for regional stakeholders.\n\nCompleting an Ed.D. program equips educational leaders with advanced quantitative and qualitative methodologies to bridge that gap. For example, evaluating retention rates (such as a 3.75 average GWA benchmark across cohorts) enables administrators to design targeted mentoring systems grounded in verifiable evidence.",
+      "expectedClean": true,
+      "expectedIssues": []
+    },
+    {
+      "id": "EG-01-D",
+      "condition": "EG-01",
+      "conditionLabel": "Clean Academic Essays",
+      "program": "Master of Science in Mathematics (MSM)",
+      "prompt": "Reflect on the role of mathematical modeling and quantitative inquiry in solving contemporary societal problems.",
+      "responseText": "Mathematical modeling transforms complex real-world phenomena into structured representations that decision-makers can test systematically. From public health forecasting to urban transport optimization, quantitative inquiry reveals patterns that intuition alone cannot detect.\n\nThrough graduate training in mathematics, I intend to deepen my command of statistical theory and computational methods. Applying these analytical tools responsibly helps public institutions allocate scarce resources with greater transparency and precision.",
+      "expectedClean": true,
+      "expectedIssues": []
+    },
+    {
+      "id": "EG-02-A",
+      "condition": "EG-02",
+      "conditionLabel": "Grammar & Morphosyntactic Errors",
+      "program": "Master in Public Administration (MPA)",
+      "prompt": "Discuss how graduate research and advanced academic training will strengthen your professional leadership.",
+      "responseText": "Many students is eager to pursue a academic degree in public administration because this research are vital for transparent governance. Graduate training will improves my analytical leadership and prepare me for institutional reform.",
+      "expectedClean": false,
+      "expectedIssues": [
+        {
+          "category": "GRAMMAR",
+          "originalText": "students is",
+          "expectedSuggestion": "students are",
+          "ruleType": "SUBJECT_VERB_AGREEMENT"
+        },
+        {
+          "category": "GRAMMAR",
+          "originalText": "a academic",
+          "expectedSuggestion": "an academic",
+          "ruleType": "ARTICLE_USAGE"
+        },
+        {
+          "category": "GRAMMAR",
+          "originalText": "this research are",
+          "expectedSuggestion": "this research is",
+          "ruleType": "SUBJECT_VERB_AGREEMENT"
+        },
+        {
+          "category": "GRAMMAR",
+          "originalText": "will improves",
+          "expectedSuggestion": "will improve",
+          "ruleType": "MODAL_VERB_FORM"
+        }
+      ]
+    },
+    {
+      "id": "EG-02-B",
+      "condition": "EG-02",
+      "conditionLabel": "Grammar & Morphosyntactic Errors",
+      "program": "Master of Arts in Industrial Psychology (MAIP)",
+      "prompt": "Explain how organizational psychology supports employee well-being and productivity.",
+      "responseText": "There is many workplace factors that influence morale, and employees has expressed concern about burnout. She has went to an university seminar to study motivation because it's impact on retention is critical.",
+      "expectedClean": false,
+      "expectedIssues": [
+        {
+          "category": "GRAMMAR",
+          "originalText": "There is many",
+          "expectedSuggestion": "There are many",
+          "ruleType": "EXISTENTIAL_AGREEMENT"
+        },
+        {
+          "category": "GRAMMAR",
+          "originalText": "employees has",
+          "expectedSuggestion": "employees have",
+          "ruleType": "SUBJECT_VERB_AGREEMENT"
+        },
+        {
+          "category": "GRAMMAR",
+          "originalText": "has went",
+          "expectedSuggestion": "has gone",
+          "ruleType": "PERFECT_PARTICIPLE"
+        },
+        {
+          "category": "GRAMMAR",
+          "originalText": "an university",
+          "expectedSuggestion": "a university",
+          "ruleType": "ARTICLE_USAGE"
+        },
+        {
+          "category": "GRAMMAR",
+          "originalText": "it's impact",
+          "expectedSuggestion": "its impact",
+          "ruleType": "CONFUSED_WORD_ITS"
+        }
+      ]
+    },
+    {
+      "id": "EG-02-C",
+      "condition": "EG-02",
+      "conditionLabel": "Grammar & Morphosyntactic Errors",
+      "program": "Master of Arts in Teaching major in Science (MAT)",
+      "prompt": "Describe how inquiry-based instruction improves scientific literacy among learners.",
+      "responseText": "Inquiry-based instruction is more better then traditional memorization because learners did not went through passive lectures. Instead, this challenges motivate teachers to improved laboratory engagement across classrooms.",
+      "expectedClean": false,
+      "expectedIssues": [
+        {
+          "category": "GRAMMAR",
+          "originalText": "more better",
+          "expectedSuggestion": "better",
+          "ruleType": "DOUBLE_COMPARATIVE"
+        },
+        {
+          "category": "GRAMMAR",
+          "originalText": "then",
+          "expectedSuggestion": "than",
+          "ruleType": "CONFUSED_WORD_THAN_THEN"
+        },
+        {
+          "category": "GRAMMAR",
+          "originalText": "did not went",
+          "expectedSuggestion": "did not go",
+          "ruleType": "AUXILIARY_VERB_FORM"
+        },
+        {
+          "category": "GRAMMAR",
+          "originalText": "this challenges",
+          "expectedSuggestion": "these challenges",
+          "ruleType": "DETERMINER_AGREEMENT"
+        },
+        {
+          "category": "GRAMMAR",
+          "originalText": "to improved",
+          "expectedSuggestion": "to improve",
+          "ruleType": "INFINITIVE_VERB_FORM"
+        }
+      ]
+    },
+    {
+      "id": "EG-02-D",
+      "condition": "EG-02",
+      "conditionLabel": "Grammar & Morphosyntactic Errors",
+      "program": "Doctor of Business Administration (DBA)",
+      "prompt": "Evaluate the importance of ethical governance in sustainable business strategy.",
+      "responseText": "Their is strong evidence that ethical governance will effect the growth of modern enterprises. Leaders should of prioritized long-term accountability because these study highlights the positive affect of corporate integrity.",
+      "expectedClean": false,
+      "expectedIssues": [
+        {
+          "category": "GRAMMAR",
+          "originalText": "Their is",
+          "expectedSuggestion": "There is",
+          "ruleType": "CONFUSED_WORD_THERE_THEIR"
+        },
+        {
+          "category": "GRAMMAR",
+          "originalText": "will effect",
+          "expectedSuggestion": "will affect",
+          "ruleType": "CONFUSED_WORD_AFFECT_EFFECT"
+        },
+        {
+          "category": "GRAMMAR",
+          "originalText": "should of",
+          "expectedSuggestion": "should have",
+          "ruleType": "MODAL_OF_HAVE"
+        },
+        {
+          "category": "GRAMMAR",
+          "originalText": "these study",
+          "expectedSuggestion": "this study",
+          "ruleType": "DETERMINER_AGREEMENT"
+        },
+        {
+          "category": "GRAMMAR",
+          "originalText": "positive affect",
+          "expectedSuggestion": "positive effect",
+          "ruleType": "CONFUSED_WORD_AFFECT_EFFECT"
+        }
+      ]
+    },
+    {
+      "id": "EG-03-A",
+      "condition": "EG-03",
+      "conditionLabel": "Spelling & Typographical Errors",
+      "program": "Master of Arts in Education major in Guidance and Counseling (MAEd)",
+      "prompt": "Discuss your motivation for pursuing graduate study in guidance and counseling.",
+      "responseText": "Graduate reserch is very importnat for the developement of proffesional counseling programs. Counseling services help students navigate emotional challenges with empathy and ethical care.",
+      "expectedClean": false,
+      "expectedIssues": [
+        {
+          "category": "SPELLING",
+          "originalText": "reserch",
+          "expectedSuggestion": "research",
+          "ruleType": "SPELLING_LEXICON"
+        },
+        {
+          "category": "SPELLING",
+          "originalText": "importnat",
+          "expectedSuggestion": "important",
+          "ruleType": "SPELLING_LEXICON"
+        },
+        {
+          "category": "SPELLING",
+          "originalText": "developement",
+          "expectedSuggestion": "development",
+          "ruleType": "SPELLING_LEXICON"
+        },
+        {
+          "category": "SPELLING",
+          "originalText": "proffesional",
+          "expectedSuggestion": "professional",
+          "ruleType": "SPELLING_LEXICON"
+        }
+      ]
+    },
+    {
+      "id": "EG-03-B",
+      "condition": "EG-03",
+      "conditionLabel": "Spelling & Typographical Errors",
+      "program": "Master of Arts in Education major in Special Education (MAEd)",
+      "prompt": "Explain how inclusive instructional practices benefit diverse learners.",
+      "responseText": "Creating an inclusive enviroment gives studnets the oppurtunity to acheive meaningful academic progress. Teachers must adapt classroom strategies to support every learner equitably.",
+      "expectedClean": false,
+      "expectedIssues": [
+        {
+          "category": "SPELLING",
+          "originalText": "enviroment",
+          "expectedSuggestion": "environment",
+          "ruleType": "SPELLING_LEXICON"
+        },
+        {
+          "category": "SPELLING",
+          "originalText": "studnets",
+          "expectedSuggestion": "students",
+          "ruleType": "SPELLING_LEXICON"
+        },
+        {
+          "category": "SPELLING",
+          "originalText": "oppurtunity",
+          "expectedSuggestion": "opportunity",
+          "ruleType": "SPELLING_LEXICON"
+        },
+        {
+          "category": "SPELLING",
+          "originalText": "acheive",
+          "expectedSuggestion": "achieve",
+          "ruleType": "SPELLING_LEXICON"
+        }
+      ]
+    },
+    {
+      "id": "EG-03-C",
+      "condition": "EG-03",
+      "conditionLabel": "Spelling & Typographical Errors",
+      "program": "Doctor of Public Administration (DPA)",
+      "prompt": "Analyze the role of digital transformation in improving public service delivery.",
+      "responseText": "Modern goverment agencies require strong managment and teh integration of transparent digital workflows. Alot of citizens benefit when public institutions strengthen thier accountability.",
+      "expectedClean": false,
+      "expectedIssues": [
+        {
+          "category": "SPELLING",
+          "originalText": "goverment",
+          "expectedSuggestion": "government",
+          "ruleType": "SPELLING_LEXICON"
+        },
+        {
+          "category": "SPELLING",
+          "originalText": "managment",
+          "expectedSuggestion": "management",
+          "ruleType": "SPELLING_LEXICON"
+        },
+        {
+          "category": "SPELLING",
+          "originalText": "teh",
+          "expectedSuggestion": "the",
+          "ruleType": "SPELLING_LEXICON"
+        },
+        {
+          "category": "SPELLING",
+          "originalText": "Alot",
+          "expectedSuggestion": "A lot",
+          "ruleType": "FUSED_WORDS"
+        },
+        {
+          "category": "SPELLING",
+          "originalText": "thier",
+          "expectedSuggestion": "their",
+          "ruleType": "SPELLING_LEXICON"
+        }
+      ]
+    },
+    {
+      "id": "EG-03-D",
+      "condition": "EG-03",
+      "conditionLabel": "Spelling & Typographical Errors",
+      "program": "Master of Arts in Teaching major in Mathematics (MAT)",
+      "prompt": "Describe how curriculum alignment improves mathematics instruction.",
+      "responseText": "Revising the the curiculum strengthens knowlege retention and builds competancy in in analytical problem-solving. Infact, structured mentoring elevates classroom performance.",
+      "expectedClean": false,
+      "expectedIssues": [
+        {
+          "category": "SPELLING",
+          "originalText": "the the",
+          "expectedSuggestion": "the",
+          "ruleType": "DUPLICATE_WORD"
+        },
+        {
+          "category": "SPELLING",
+          "originalText": "curiculum",
+          "expectedSuggestion": "curriculum",
+          "ruleType": "SPELLING_LEXICON"
+        },
+        {
+          "category": "SPELLING",
+          "originalText": "knowlege",
+          "expectedSuggestion": "knowledge",
+          "ruleType": "SPELLING_LEXICON"
+        },
+        {
+          "category": "SPELLING",
+          "originalText": "competancy",
+          "expectedSuggestion": "competency",
+          "ruleType": "SPELLING_LEXICON"
+        },
+        {
+          "category": "SPELLING",
+          "originalText": "in in",
+          "expectedSuggestion": "in",
+          "ruleType": "DUPLICATE_WORD"
+        },
+        {
+          "category": "SPELLING",
+          "originalText": "Infact",
+          "expectedSuggestion": "In fact",
+          "ruleType": "FUSED_WORDS"
+        }
+      ]
+    },
+    {
+      "id": "EG-04-A",
+      "condition": "EG-04",
+      "conditionLabel": "Punctuation & Mechanics Errors",
+      "program": "Master in Business Administration (MBA)",
+      "prompt": "Explain how strategic planning strengthens institutional resilience.",
+      "responseText": "strategic planning helps organizations anticipate market shifts.i believe disciplined budgeting protects long-term stability during uncertain periods",
+      "expectedClean": false,
+      "expectedIssues": [
+        {
+          "category": "PUNCTUATION",
+          "originalText": "strategic",
+          "expectedSuggestion": "Strategic",
+          "ruleType": "SENTENCE_CAPITALIZATION"
+        },
+        {
+          "category": "PUNCTUATION",
+          "originalText": ".",
+          "expectedSuggestion": ". ",
+          "ruleType": "MISSING_SPACE_AFTER_PUNCTUATION"
+        },
+        {
+          "category": "PUNCTUATION",
+          "originalText": "i",
+          "expectedSuggestion": "I",
+          "ruleType": "LOWERCASE_PRONOUN_I"
+        },
+        {
+          "category": "PUNCTUATION",
+          "originalText": "periods",
+          "expectedSuggestion": "periods.",
+          "ruleType": "MISSING_TERMINAL_PUNCTUATION"
+        }
+      ]
+    },
+    {
+      "id": "EG-04-B",
+      "condition": "EG-04",
+      "conditionLabel": "Punctuation & Mechanics Errors",
+      "program": "Doctor of Philosophy in Industrial Psychology (PhD-IP)",
+      "prompt": "Discuss the importance of evidence-based assessment in human resource management.",
+      "responseText": "Evidence-based assessment guides hiring ,promotion,and leadership development . Reliable instruments reduce bias and strengthen organizational fairness..",
+      "expectedClean": false,
+      "expectedIssues": [
+        {
+          "category": "PUNCTUATION",
+          "originalText": " ",
+          "expectedSuggestion": "",
+          "ruleType": "SPACE_BEFORE_PUNCTUATION"
+        },
+        {
+          "category": "PUNCTUATION",
+          "originalText": ",",
+          "expectedSuggestion": ", ",
+          "ruleType": "MISSING_SPACE_AFTER_PUNCTUATION"
+        },
+        {
+          "category": "PUNCTUATION",
+          "originalText": ",",
+          "expectedSuggestion": ", ",
+          "ruleType": "MISSING_SPACE_AFTER_PUNCTUATION"
+        },
+        {
+          "category": "PUNCTUATION",
+          "originalText": " ",
+          "expectedSuggestion": "",
+          "ruleType": "SPACE_BEFORE_PUNCTUATION"
+        },
+        {
+          "category": "PUNCTUATION",
+          "originalText": "..",
+          "expectedSuggestion": ".",
+          "ruleType": "REPEATED_PUNCTUATION"
+        }
+      ]
+    },
+    {
+      "id": "EG-04-C",
+      "condition": "EG-04",
+      "conditionLabel": "Punctuation & Mechanics Errors",
+      "program": "Master of Arts in Industrial Education major in HRM (MAIE)",
+      "prompt": "Explain how service quality research elevates hospitality management standards.",
+      "responseText": "Service quality research helps managers evaluate guest satisfaction consistently.  however, i think staff training matters equally,, especially during peak seasons.",
+      "expectedClean": false,
+      "expectedIssues": [
+        {
+          "category": "PUNCTUATION",
+          "originalText": "  ",
+          "expectedSuggestion": " ",
+          "ruleType": "MULTIPLE_SPACES"
+        },
+        {
+          "category": "PUNCTUATION",
+          "originalText": "however",
+          "expectedSuggestion": "However",
+          "ruleType": "SENTENCE_CAPITALIZATION"
+        },
+        {
+          "category": "PUNCTUATION",
+          "originalText": "i",
+          "expectedSuggestion": "I",
+          "ruleType": "LOWERCASE_PRONOUN_I"
+        },
+        {
+          "category": "PUNCTUATION",
+          "originalText": ",,",
+          "expectedSuggestion": ",",
+          "ruleType": "REPEATED_PUNCTUATION"
+        }
+      ]
+    },
+    {
+      "id": "EG-04-D",
+      "condition": "EG-04",
+      "conditionLabel": "Punctuation & Mechanics Errors",
+      "program": "Master of Arts in Teaching major in Electronics Technology (MAT)",
+      "prompt": "Describe how laboratory modernization supports technical teacher education.",
+      "responseText": "Laboratory modernization prepares technical educators for contemporary industry standards.\n\nwhen faculty integrate diagnostic equipment effectively,learners gain practical confidence in circuit troubleshooting",
+      "expectedClean": false,
+      "expectedIssues": [
+        {
+          "category": "PUNCTUATION",
+          "originalText": "when",
+          "expectedSuggestion": "When",
+          "ruleType": "SENTENCE_CAPITALIZATION"
+        },
+        {
+          "category": "PUNCTUATION",
+          "originalText": ",",
+          "expectedSuggestion": ", ",
+          "ruleType": "MISSING_SPACE_AFTER_PUNCTUATION"
+        },
+        {
+          "category": "PUNCTUATION",
+          "originalText": "troubleshooting",
+          "expectedSuggestion": "troubleshooting.",
+          "ruleType": "MISSING_TERMINAL_PUNCTUATION"
+        }
+      ]
+    },
+    {
+      "id": "EG-05-A",
+      "condition": "EG-05",
+      "conditionLabel": "Mixed Multi-Error & Academic Style Essays",
+      "program": "Master in Business Administration (MBA)",
+      "prompt": "Discuss how graduate education will advance your leadership goals.",
+      "responseText": "i wanna pursue a academic degree in business because many organizations is struggling with strategic growth. This program is gonna help me acheive my career vision",
+      "expectedClean": false,
+      "expectedIssues": [
+        {
+          "category": "PUNCTUATION",
+          "originalText": "i",
+          "expectedSuggestion": "I",
+          "ruleType": "LOWERCASE_PRONOUN_I"
+        },
+        {
+          "category": "STYLE",
+          "originalText": "wanna",
+          "expectedSuggestion": "want to",
+          "ruleType": "INFORMAL_LANGUAGE"
+        },
+        {
+          "category": "GRAMMAR",
+          "originalText": "a academic",
+          "expectedSuggestion": "an academic",
+          "ruleType": "ARTICLE_USAGE"
+        },
+        {
+          "category": "GRAMMAR",
+          "originalText": "organizations is",
+          "expectedSuggestion": "organizations are",
+          "ruleType": "SUBJECT_VERB_AGREEMENT"
+        },
+        {
+          "category": "STYLE",
+          "originalText": "gonna",
+          "expectedSuggestion": "going to",
+          "ruleType": "INFORMAL_LANGUAGE"
+        },
+        {
+          "category": "SPELLING",
+          "originalText": "acheive",
+          "expectedSuggestion": "achieve",
+          "ruleType": "SPELLING_LEXICON"
+        },
+        {
+          "category": "PUNCTUATION",
+          "originalText": "vision",
+          "expectedSuggestion": "vision.",
+          "ruleType": "MISSING_TERMINAL_PUNCTUATION"
+        }
+      ]
+    },
+    {
+      "id": "EG-05-B",
+      "condition": "EG-05",
+      "conditionLabel": "Mixed Multi-Error & Academic Style Essays",
+      "program": "Master of Arts in Education major in Administration and Supervision (MAEd)",
+      "prompt": "Explain the challenges of mentoring new teachers in public schools.",
+      "responseText": "Mentoring new teachers requires patience ,and schools must provide thru collaboration alot of structured feedback. When educators has clear guidence,student outcomes improve steadily.",
+      "expectedClean": false,
+      "expectedIssues": [
+        {
+          "category": "PUNCTUATION",
+          "originalText": " ",
+          "expectedSuggestion": "",
+          "ruleType": "SPACE_BEFORE_PUNCTUATION"
+        },
+        {
+          "category": "PUNCTUATION",
+          "originalText": ",",
+          "expectedSuggestion": ", ",
+          "ruleType": "MISSING_SPACE_AFTER_PUNCTUATION"
+        },
+        {
+          "category": "STYLE",
+          "originalText": "thru",
+          "expectedSuggestion": "through",
+          "ruleType": "INFORMAL_LANGUAGE"
+        },
+        {
+          "category": "SPELLING",
+          "originalText": "alot",
+          "expectedSuggestion": "a lot",
+          "ruleType": "FUSED_WORDS"
+        },
+        {
+          "category": "GRAMMAR",
+          "originalText": "educators has",
+          "expectedSuggestion": "educators have",
+          "ruleType": "SUBJECT_VERB_AGREEMENT"
+        },
+        {
+          "category": "SPELLING",
+          "originalText": "guidence",
+          "expectedSuggestion": "guidance",
+          "ruleType": "SPELLING_LEXICON"
+        },
+        {
+          "category": "PUNCTUATION",
+          "originalText": ",",
+          "expectedSuggestion": ", ",
+          "ruleType": "MISSING_SPACE_AFTER_PUNCTUATION"
+        }
+      ]
+    },
+    {
+      "id": "EG-05-C",
+      "condition": "EG-05",
+      "conditionLabel": "Mixed Multi-Error & Academic Style Essays",
+      "program": "Master of Arts in Teaching major in Electrical Technology (MAT)",
+      "prompt": "Discuss how research improves vocational and technical education.",
+      "responseText": "Graduate study in electrical technology strengthens laboratory safety and instructional alignment while simultaneously coordinating curriculum innovation, evaluating hands-on competencies, supporting industry partnerships, expanding faculty mentoring, integrating diagnostic testing frameworks, documenting student performance metrics, improving institutional resource allocation, and preparing technical educators to guide learners effectively across diverse regional engineering workplaces without unnecessary administrative barriers.",
+      "expectedClean": false,
+      "expectedIssues": [
+        {
+          "category": "STYLE",
+          "originalText": "Graduate study in",
+          "expectedSuggestion": "Consider splitting into two clearer sentences.",
+          "ruleType": "LONG_SENTENCE"
+        }
+      ]
+    },
+    {
+      "id": "EG-05-D",
+      "condition": "EG-05",
+      "conditionLabel": "Mixed Multi-Error & Academic Style Essays",
+      "program": "Master in Public Administration (MPA)",
+      "prompt": "Reflect on how ethical research supports community development.",
+      "responseText": "ethical reserch can strengthens public trust when policymakers evaluate programs honestly. However, they has to listen carefully to citizens because there is many local needs that require sustained attention.",
+      "expectedClean": false,
+      "expectedIssues": [
+        {
+          "category": "PUNCTUATION",
+          "originalText": "ethical",
+          "expectedSuggestion": "Ethical",
+          "ruleType": "SENTENCE_CAPITALIZATION"
+        },
+        {
+          "category": "SPELLING",
+          "originalText": "reserch",
+          "expectedSuggestion": "research",
+          "ruleType": "SPELLING_LEXICON"
+        },
+        {
+          "category": "GRAMMAR",
+          "originalText": "can strengthens",
+          "expectedSuggestion": "can strengthen",
+          "ruleType": "MODAL_VERB_FORM"
+        },
+        {
+          "category": "GRAMMAR",
+          "originalText": "they has",
+          "expectedSuggestion": "they have",
+          "ruleType": "SUBJECT_VERB_AGREEMENT"
+        },
+        {
+          "category": "GRAMMAR",
+          "originalText": "there is many",
+          "expectedSuggestion": "there are many",
+          "ruleType": "EXISTENTIAL_AGREEMENT"
+        }
+      ]
+    },
+    {
+      "id": "EG-06-A",
+      "condition": "EG-06",
+      "conditionLabel": "Contextual Syntax, Tense & Unseen Errors",
+      "program": "Doctor of Education major in Educational Management (Ed.D.-EM)",
+      "prompt": "Discuss the following comprehensively:\n\n1. Reasons in pursuing graduate studies?\n2. Reasons in choosing your field of specialization?\n3. Explain the phrase: “Your philosophy of education is your window to the world and the compass in life.”\n4. Why is teaching a vocation, mission, and profession?",
+      "responseText": "1. I am pursuing graduate studies because the quality of research outputs across regional schools have declined in recent years. Last semester, I conduct an internal evaluation and present the findings to our school head.\n\n2. My specialization aligns with my passion for curriculum design and academic leadership.",
+      "expectedClean": false,
+      "expectedIssues": [
+        {
+          "category": "GRAMMAR",
+          "originalText": "have declined",
+          "expectedSuggestion": "has declined",
+          "ruleType": "LONG_DISTANCE_SVA"
+        },
+        {
+          "category": "GRAMMAR",
+          "originalText": "conduct",
+          "expectedSuggestion": "conducted",
+          "ruleType": "CONTEXTUAL_TENSE_SHIFT"
+        },
+        {
+          "category": "GRAMMAR",
+          "originalText": "present",
+          "expectedSuggestion": "presented",
+          "ruleType": "CONTEXTUAL_TENSE_SHIFT"
+        }
+      ]
+    },
+    {
+      "id": "EG-06-B",
+      "condition": "EG-06",
+      "conditionLabel": "Contextual Syntax, Tense & Unseen Errors",
+      "program": "Master of Arts in Education major in Special Education (MAEd)",
+      "prompt": "Discuss the following comprehensively:\n\n1. Reasons in pursuing graduate studies?\n2. Reasons in choosing your field of specialization?\n3. Explain the phrase: “Your philosophy of education is your window to the world and the compass in life.”\n4. Why is teaching a vocation, mission, and profession?",
+      "responseText": "1. I am passionate on advancing inclusive education because student success depends in equitable instructional policy.\n\n2. My specialization is focused to improving literacy outcomes and preparing learners for lifelong growth.",
+      "expectedClean": false,
+      "expectedIssues": [
+        {
+          "category": "GRAMMAR",
+          "originalText": "passionate on",
+          "expectedSuggestion": "passionate about",
+          "ruleType": "PREPOSITION_USAGE"
+        },
+        {
+          "category": "GRAMMAR",
+          "originalText": "depends in",
+          "expectedSuggestion": "depends on",
+          "ruleType": "PREPOSITION_USAGE"
+        },
+        {
+          "category": "GRAMMAR",
+          "originalText": "focused to",
+          "expectedSuggestion": "focused on",
+          "ruleType": "PREPOSITION_USAGE"
+        }
+      ]
+    },
+    {
+      "id": "EG-06-C",
+      "condition": "EG-06",
+      "conditionLabel": "Contextual Syntax, Tense & Unseen Errors",
+      "program": "Master of Arts in Education major in Guidance and Counseling (MAEd)",
+      "prompt": "Discuss the following comprehensively:\n\n1. Reasons in pursuing graduate studies?\n2. Reasons in choosing your field of specialization?\n3. Explain the phrase: “Your philosophy of education is your window to the world and the compass in life.”\n4. Why is teaching a vocation, mission, and profession?",
+      "responseText": "3. A philosophy of education shapes our worldview, it also serves as a moral compass during difficult classroom decisions.\n\n4. Teaching is a noble vocation that inspires lifelong learners. Because dedicated educators shape future generations with integrity.",
+      "expectedClean": false,
+      "expectedIssues": [
+        {
+          "category": "PUNCTUATION",
+          "originalText": "worldview, it",
+          "expectedSuggestion": "worldview; it",
+          "ruleType": "COMMA_SPLICE"
+        },
+        {
+          "category": "GRAMMAR",
+          "originalText": "Because dedicated educators shape future generations with integrity.",
+          "expectedSuggestion": "Dedicated educators shape future generations with integrity.",
+          "ruleType": "SENTENCE_FRAGMENT"
+        }
+      ]
+    },
+    {
+      "id": "EG-06-D",
+      "condition": "EG-06",
+      "conditionLabel": "Contextual Syntax, Tense & Unseen Errors",
+      "program": "Master in Business Administration (MBA)",
+      "prompt": "Discuss the following comprehensively:\n\n1. Reasons in pursuing graduate studies?\n2. Reasons in choosing your field of specialization?\n3. Explain the phrase: “Your philosophy of education is your window to the world and the compass in life.”\n4. Why is teaching a vocation, mission, and profession?",
+      "responseText": "1. Pursuing graduate education strengthens my pedagocial leadership and stratgic planning capacity.\n\n4. Teaching is a vocation and a mission that requires continuous self-refelction and ethical comitment to students.",
+      "expectedClean": false,
+      "expectedIssues": [
+        {
+          "category": "SPELLING",
+          "originalText": "pedagocial",
+          "expectedSuggestion": "pedagogical",
+          "ruleType": "OOV_SPELLING"
+        },
+        {
+          "category": "SPELLING",
+          "originalText": "stratgic",
+          "expectedSuggestion": "strategic",
+          "ruleType": "OOV_SPELLING"
+        },
+        {
+          "category": "SPELLING",
+          "originalText": "self-refelction",
+          "expectedSuggestion": "self-reflection",
+          "ruleType": "OOV_SPELLING"
+        },
+        {
+          "category": "SPELLING",
+          "originalText": "comitment",
+          "expectedSuggestion": "commitment",
+          "ruleType": "OOV_SPELLING"
+        }
+      ]
+    },
+    {
+      "id": "EG-06-E",
+      "condition": "EG-06",
+      "conditionLabel": "Contextual Syntax, Tense & Unseen Errors",
+      "program": "Master of Arts in Teaching major in Mathematics (MAT)",
+      "prompt": "Discuss the following comprehensively:\n\n1. Reasons in pursuing graduate studies?\n2. Reasons in choosing your field of specialization?\n3. Explain the phrase: “Your philosophy of education is your window to the world and the compass in life.”\n4. Why is teaching a vocation, mission, and profession?",
+      "responseText": "1. I am pursuing graduate studies because many educators is seeking deeper research training. Last year, I attend a national symposium that inspired this decision.\n\n2. I chose mathematics education since I am interested on institutional planning and sustainable leadership.\n\n3. My philosophy of education is my window to the world, it guides how I mentor learners equitably.\n\n4. Teaching is a vocation, mission, and profession that demands liflong dedication.",
+      "expectedClean": false,
+      "expectedIssues": [
+        {
+          "category": "GRAMMAR",
+          "originalText": "educators is",
+          "expectedSuggestion": "educators are",
+          "ruleType": "SUBJECT_VERB_AGREEMENT"
+        },
+        {
+          "category": "GRAMMAR",
+          "originalText": "attend",
+          "expectedSuggestion": "attended",
+          "ruleType": "CONTEXTUAL_TENSE_SHIFT"
+        },
+        {
+          "category": "GRAMMAR",
+          "originalText": "interested on",
+          "expectedSuggestion": "interested in",
+          "ruleType": "PREPOSITION_USAGE"
+        },
+        {
+          "category": "PUNCTUATION",
+          "originalText": "world, it",
+          "expectedSuggestion": "world; it",
+          "ruleType": "COMMA_SPLICE"
+        },
+        {
+          "category": "SPELLING",
+          "originalText": "liflong",
+          "expectedSuggestion": "lifelong",
+          "ruleType": "OOV_SPELLING"
+        }
+      ]
+    }
+  ]
+}

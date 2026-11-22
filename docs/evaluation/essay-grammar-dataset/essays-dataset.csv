@@ -1,0 +1,84 @@
+id,condition,conditionLabel,program,expectedClean,expectedIssueCount,prompt,responseText
+EG-01-A,EG-01,Clean Academic Essays,Master of Arts in Education major in Administration and Supervision (MAEd),YES,0,"Discuss the following comprehensively:
+
+1. Reasons in pursuing graduate studies?
+2. Reasons in choosing your field of specialization?
+3. Explain the phrase: “Your philosophy of education is your window to the world and the compass in life.”
+4. Why is teaching a vocation, mission, and profession?","1. I am pursuing graduate studies to deepen my research competencies, broaden my theoretical foundation, and strengthen my capacity for evidence-based institutional leadership.
+
+2. I chose educational administration and supervision because public schools require ethical leaders who can translate empirical findings (e.g., studies by Dr. Santos and Prof. Reyes) into practical curriculum reforms.
+
+3. A personal philosophy of education acts as a window to the world by shaping how educators interpret social realities, and as a compass by guiding every ethical decision made inside and outside the classroom.
+
+4. Teaching is a vocation rooted in selfless service, a mission dedicated to lifelong human formation, and a profession sustained by rigorous academic preparation and accountability."
+EG-01-B,EG-01,Clean Academic Essays,Master of Arts in Education major in Administration and Supervision (MAEd),YES,0,Explain why ethical educational leadership and curriculum assessment are essential in Philippine public schools today.,"Ethical educational leadership ensures that school improvement initiatives remain centered on student learning rather than short-term compliance. When school heads review instructional outcomes transparently, teachers gain the confidence to refine classroom strategies and support struggling learners.
+
+Systematic curriculum assessment complements this mission by revealing gaps between policy standards and daily instruction. Dedicating at least an hour each week to collaborative faculty reflection creates a unique culture of shared responsibility that sustains long-term academic excellence."
+EG-01-C,EG-01,Clean Academic Essays,Doctor of Education major in Educational Management (Ed.D.-EM),YES,0,Describe a critical institutional challenge in higher education and how doctoral research can help address it.,"One persistent challenge in higher education is aligning faculty research productivity with local community needs. Although many institutions maintain rigorous academic standards, research findings rarely translate into practical policy frameworks for regional stakeholders.
+
+Completing an Ed.D. program equips educational leaders with advanced quantitative and qualitative methodologies to bridge that gap. For example, evaluating retention rates (such as a 3.75 average GWA benchmark across cohorts) enables administrators to design targeted mentoring systems grounded in verifiable evidence."
+EG-01-D,EG-01,Clean Academic Essays,Master of Science in Mathematics (MSM),YES,0,Reflect on the role of mathematical modeling and quantitative inquiry in solving contemporary societal problems.,"Mathematical modeling transforms complex real-world phenomena into structured representations that decision-makers can test systematically. From public health forecasting to urban transport optimization, quantitative inquiry reveals patterns that intuition alone cannot detect.
+
+Through graduate training in mathematics, I intend to deepen my command of statistical theory and computational methods. Applying these analytical tools responsibly helps public institutions allocate scarce resources with greater transparency and precision."
+EG-02-A,EG-02,Grammar & Morphosyntactic Errors,Master in Public Administration (MPA),NO,4,Discuss how graduate research and advanced academic training will strengthen your professional leadership.,Many students is eager to pursue a academic degree in public administration because this research are vital for transparent governance. Graduate training will improves my analytical leadership and prepare me for institutional reform.
+EG-02-B,EG-02,Grammar & Morphosyntactic Errors,Master of Arts in Industrial Psychology (MAIP),NO,5,Explain how organizational psychology supports employee well-being and productivity.,"There is many workplace factors that influence morale, and employees has expressed concern about burnout. She has went to an university seminar to study motivation because it's impact on retention is critical."
+EG-02-C,EG-02,Grammar & Morphosyntactic Errors,Master of Arts in Teaching major in Science (MAT),NO,5,Describe how inquiry-based instruction improves scientific literacy among learners.,"Inquiry-based instruction is more better then traditional memorization because learners did not went through passive lectures. Instead, this challenges motivate teachers to improved laboratory engagement across classrooms."
+EG-02-D,EG-02,Grammar & Morphosyntactic Errors,Doctor of Business Administration (DBA),NO,5,Evaluate the importance of ethical governance in sustainable business strategy.,Their is strong evidence that ethical governance will effect the growth of modern enterprises. Leaders should of prioritized long-term accountability because these study highlights the positive affect of corporate integrity.
+EG-03-A,EG-03,Spelling & Typographical Errors,Master of Arts in Education major in Guidance and Counseling (MAEd),NO,4,Discuss your motivation for pursuing graduate study in guidance and counseling.,Graduate reserch is very importnat for the developement of proffesional counseling programs. Counseling services help students navigate emotional challenges with empathy and ethical care.
+EG-03-B,EG-03,Spelling & Typographical Errors,Master of Arts in Education major in Special Education (MAEd),NO,4,Explain how inclusive instructional practices benefit diverse learners.,Creating an inclusive enviroment gives studnets the oppurtunity to acheive meaningful academic progress. Teachers must adapt classroom strategies to support every learner equitably.
+EG-03-C,EG-03,Spelling & Typographical Errors,Doctor of Public Administration (DPA),NO,5,Analyze the role of digital transformation in improving public service delivery.,Modern goverment agencies require strong managment and teh integration of transparent digital workflows. Alot of citizens benefit when public institutions strengthen thier accountability.
+EG-03-D,EG-03,Spelling & Typographical Errors,Master of Arts in Teaching major in Mathematics (MAT),NO,6,Describe how curriculum alignment improves mathematics instruction.,"Revising the the curiculum strengthens knowlege retention and builds competancy in in analytical problem-solving. Infact, structured mentoring elevates classroom performance."
+EG-04-A,EG-04,Punctuation & Mechanics Errors,Master in Business Administration (MBA),NO,4,Explain how strategic planning strengthens institutional resilience.,strategic planning helps organizations anticipate market shifts.i believe disciplined budgeting protects long-term stability during uncertain periods
+EG-04-B,EG-04,Punctuation & Mechanics Errors,Doctor of Philosophy in Industrial Psychology (PhD-IP),NO,5,Discuss the importance of evidence-based assessment in human resource management.,"Evidence-based assessment guides hiring ,promotion,and leadership development . Reliable instruments reduce bias and strengthen organizational fairness.."
+EG-04-C,EG-04,Punctuation & Mechanics Errors,Master of Arts in Industrial Education major in HRM (MAIE),NO,4,Explain how service quality research elevates hospitality management standards.,"Service quality research helps managers evaluate guest satisfaction consistently.  however, i think staff training matters equally,, especially during peak seasons."
+EG-04-D,EG-04,Punctuation & Mechanics Errors,Master of Arts in Teaching major in Electronics Technology (MAT),NO,3,Describe how laboratory modernization supports technical teacher education.,"Laboratory modernization prepares technical educators for contemporary industry standards.
+
+when faculty integrate diagnostic equipment effectively,learners gain practical confidence in circuit troubleshooting"
+EG-05-A,EG-05,Mixed Multi-Error & Academic Style Essays,Master in Business Administration (MBA),NO,7,Discuss how graduate education will advance your leadership goals.,i wanna pursue a academic degree in business because many organizations is struggling with strategic growth. This program is gonna help me acheive my career vision
+EG-05-B,EG-05,Mixed Multi-Error & Academic Style Essays,Master of Arts in Education major in Administration and Supervision (MAEd),NO,7,Explain the challenges of mentoring new teachers in public schools.,"Mentoring new teachers requires patience ,and schools must provide thru collaboration alot of structured feedback. When educators has clear guidence,student outcomes improve steadily."
+EG-05-C,EG-05,Mixed Multi-Error & Academic Style Essays,Master of Arts in Teaching major in Electrical Technology (MAT),NO,1,Discuss how research improves vocational and technical education.,"Graduate study in electrical technology strengthens laboratory safety and instructional alignment while simultaneously coordinating curriculum innovation, evaluating hands-on competencies, supporting industry partnerships, expanding faculty mentoring, integrating diagnostic testing frameworks, documenting student performance metrics, improving institutional resource allocation, and preparing technical educators to guide learners effectively across diverse regional engineering workplaces without unnecessary administrative barriers."
+EG-05-D,EG-05,Mixed Multi-Error & Academic Style Essays,Master in Public Administration (MPA),NO,5,Reflect on how ethical research supports community development.,"ethical reserch can strengthens public trust when policymakers evaluate programs honestly. However, they has to listen carefully to citizens because there is many local needs that require sustained attention."
+EG-06-A,EG-06,"Contextual Syntax, Tense & Unseen Errors",Doctor of Education major in Educational Management (Ed.D.-EM),NO,3,"Discuss the following comprehensively:
+
+1. Reasons in pursuing graduate studies?
+2. Reasons in choosing your field of specialization?
+3. Explain the phrase: “Your philosophy of education is your window to the world and the compass in life.”
+4. Why is teaching a vocation, mission, and profession?","1. I am pursuing graduate studies because the quality of research outputs across regional schools have declined in recent years. Last semester, I conduct an internal evaluation and present the findings to our school head.
+
+2. My specialization aligns with my passion for curriculum design and academic leadership."
+EG-06-B,EG-06,"Contextual Syntax, Tense & Unseen Errors",Master of Arts in Education major in Special Education (MAEd),NO,3,"Discuss the following comprehensively:
+
+1. Reasons in pursuing graduate studies?
+2. Reasons in choosing your field of specialization?
+3. Explain the phrase: “Your philosophy of education is your window to the world and the compass in life.”
+4. Why is teaching a vocation, mission, and profession?","1. I am passionate on advancing inclusive education because student success depends in equitable instructional policy.
+
+2. My specialization is focused to improving literacy outcomes and preparing learners for lifelong growth."
+EG-06-C,EG-06,"Contextual Syntax, Tense & Unseen Errors",Master of Arts in Education major in Guidance and Counseling (MAEd),NO,2,"Discuss the following comprehensively:
+
+1. Reasons in pursuing graduate studies?
+2. Reasons in choosing your field of specialization?
+3. Explain the phrase: “Your philosophy of education is your window to the world and the compass in life.”
+4. Why is teaching a vocation, mission, and profession?","3. A philosophy of education shapes our worldview, it also serves as a moral compass during difficult classroom decisions.
+
+4. Teaching is a noble vocation that inspires lifelong learners. Because dedicated educators shape future generations with integrity."
+EG-06-D,EG-06,"Contextual Syntax, Tense & Unseen Errors",Master in Business Administration (MBA),NO,4,"Discuss the following comprehensively:
+
+1. Reasons in pursuing graduate studies?
+2. Reasons in choosing your field of specialization?
+3. Explain the phrase: “Your philosophy of education is your window to the world and the compass in life.”
+4. Why is teaching a vocation, mission, and profession?","1. Pursuing graduate education strengthens my pedagocial leadership and stratgic planning capacity.
+
+4. Teaching is a vocation and a mission that requires continuous self-refelction and ethical comitment to students."
+EG-06-E,EG-06,"Contextual Syntax, Tense & Unseen Errors",Master of Arts in Teaching major in Mathematics (MAT),NO,5,"Discuss the following comprehensively:
+
+1. Reasons in pursuing graduate studies?
+2. Reasons in choosing your field of specialization?
+3. Explain the phrase: “Your philosophy of education is your window to the world and the compass in life.”
+4. Why is teaching a vocation, mission, and profession?","1. I am pursuing graduate studies because many educators is seeking deeper research training. Last year, I attend a national symposium that inspired this decision.
+
+2. I chose mathematics education since I am interested on institutional planning and sustainable leadership.
+
+3. My philosophy of education is my window to the world, it guides how I mentor learners equitably.
+
+4. Teaching is a vocation, mission, and profession that demands liflong dedication."

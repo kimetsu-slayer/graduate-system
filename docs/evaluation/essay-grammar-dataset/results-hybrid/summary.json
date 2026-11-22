@@ -1,0 +1,181 @@
+{
+  "evaluatedAt": "2026-11-22T20:40:10.325Z",
+  "requestedMode": "hybrid",
+  "llmActiveEssays": 24,
+  "totalEssays": 25,
+  "totalExpectedIssues": 91,
+  "truePositives": 88,
+  "falsePositives": 3,
+  "falseNegatives": 3,
+  "precisionPct": 96.7,
+  "recallPct": 96.7,
+  "f1ScorePct": 96.7,
+  "categoryClassificationAccuracyPct": 100,
+  "suggestionMatchAccuracyPct": 100,
+  "cleanEssaySpecificityPct": 75,
+  "cleanEssayFalsePositiveRatePct": 25,
+  "essayClassificationAccuracyPct": 96,
+  "avgLatencyMs": 5633.77,
+  "technicalChecklistPassed": 5,
+  "technicalChecklistTotal": 6,
+  "technicalChecklist": [
+    {
+      "code": "TC-01",
+      "check": "Exact Verbatim Span Offset Grounding",
+      "status": "PASS"
+    },
+    {
+      "code": "TC-02",
+      "check": "Zero Overlapping Inline Highlight Spans",
+      "status": "PASS"
+    },
+    {
+      "code": "TC-03",
+      "check": "Clean Academic Essay Specificity (0 False Positives on EG-01)",
+      "status": "FAIL"
+    },
+    {
+      "code": "TC-04",
+      "check": "Assistive-Only Ethics Guardrail (Zero Score/Verdict Recommendations)",
+      "status": "PASS"
+    },
+    {
+      "code": "TC-05",
+      "check": "Zero AI Vendor/Model Leakage & Plain Institutional Prose",
+      "status": "PASS"
+    },
+    {
+      "code": "TC-06",
+      "check": "Blank Response Fail-Safe & Quantitative Metric Consistency",
+      "status": "PASS"
+    }
+  ],
+  "perCondition": [
+    {
+      "condition": "EG-01",
+      "conditionLabel": "Clean Academic Essays",
+      "essays": 4,
+      "expectedIssues": 0,
+      "tp": 0,
+      "fp": 1,
+      "fn": 0,
+      "precisionPct": 0,
+      "recallPct": 0,
+      "f1Pct": 0,
+      "essayClassificationAccuracyPct": 75,
+      "avgLatencyMs": 4449.05
+    },
+    {
+      "condition": "EG-02",
+      "conditionLabel": "Grammar & Morphosyntactic Errors",
+      "essays": 4,
+      "expectedIssues": 19,
+      "tp": 19,
+      "fp": 0,
+      "fn": 0,
+      "precisionPct": 100,
+      "recallPct": 100,
+      "f1Pct": 100,
+      "essayClassificationAccuracyPct": 100,
+      "avgLatencyMs": 6368.68
+    },
+    {
+      "condition": "EG-03",
+      "conditionLabel": "Spelling & Typographical Errors",
+      "essays": 4,
+      "expectedIssues": 19,
+      "tp": 19,
+      "fp": 0,
+      "fn": 0,
+      "precisionPct": 100,
+      "recallPct": 100,
+      "f1Pct": 100,
+      "essayClassificationAccuracyPct": 100,
+      "avgLatencyMs": 4266.51
+    },
+    {
+      "condition": "EG-04",
+      "conditionLabel": "Punctuation & Mechanics Errors",
+      "essays": 4,
+      "expectedIssues": 16,
+      "tp": 14,
+      "fp": 2,
+      "fn": 2,
+      "precisionPct": 87.5,
+      "recallPct": 87.5,
+      "f1Pct": 87.5,
+      "essayClassificationAccuracyPct": 100,
+      "avgLatencyMs": 7612.62
+    },
+    {
+      "condition": "EG-05",
+      "conditionLabel": "Mixed Multi-Error & Academic Style Essays",
+      "essays": 4,
+      "expectedIssues": 20,
+      "tp": 20,
+      "fp": 0,
+      "fn": 0,
+      "precisionPct": 100,
+      "recallPct": 100,
+      "f1Pct": 100,
+      "essayClassificationAccuracyPct": 100,
+      "avgLatencyMs": 6459.89
+    },
+    {
+      "condition": "EG-06",
+      "conditionLabel": "Contextual Syntax, Tense & Unseen Errors",
+      "essays": 5,
+      "expectedIssues": 17,
+      "tp": 16,
+      "fp": 0,
+      "fn": 1,
+      "precisionPct": 100,
+      "recallPct": 94.12,
+      "f1Pct": 96.97,
+      "essayClassificationAccuracyPct": 100,
+      "avgLatencyMs": 4843.48
+    }
+  ],
+  "perCategory": [
+    {
+      "category": "GRAMMAR",
+      "expectedIssues": 35,
+      "tp": 34,
+      "fp": 2,
+      "fn": 1,
+      "precisionPct": 94.44,
+      "recallPct": 97.14,
+      "f1Pct": 95.77
+    },
+    {
+      "category": "SPELLING",
+      "expectedIssues": 28,
+      "tp": 28,
+      "fp": 0,
+      "fn": 0,
+      "precisionPct": 100,
+      "recallPct": 100,
+      "f1Pct": 100
+    },
+    {
+      "category": "PUNCTUATION",
+      "expectedIssues": 24,
+      "tp": 22,
+      "fp": 0,
+      "fn": 2,
+      "precisionPct": 100,
+      "recallPct": 91.67,
+      "f1Pct": 95.65
+    },
+    {
+      "category": "STYLE",
+      "expectedIssues": 4,
+      "tp": 4,
+      "fp": 1,
+      "fn": 0,
+      "precisionPct": 80,
+      "recallPct": 100,
+      "f1Pct": 88.89
+    }
+  ]
+}

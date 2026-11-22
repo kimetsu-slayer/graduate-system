@@ -10,7 +10,7 @@ import { BLOCKING_EXAM_STATUSES, requireConsistentCapacity, requireConsistentCou
 import { essayScoreValue } from "./exam-essay-evaluation.rules";
 import { completedResultStatus, resultProjection, validatedResultBasis } from "./exam-result.rules";
 import { canAmendAppointment, requireMissedDate } from "./exam-amendment.rules";
-import { institutionalProjection } from "./exam-effective-result.rules";
+import { hasEffectiveExamPass, institutionalProjection } from "./exam-effective-result.rules";
 
 function assignmentBlockReason(student: {
   admissionStatus: string; pinnacleApplicantId: string | null;
@@ -184,12 +184,20 @@ export class ExamService {
     if (activeApp && canAmendAppointment(activeApp)) {
       try { requireMissedDate(activeApp); canAppealMissedExam = student.user.role === "APPLICANT" && student.user.isActive; } catch { /* same-day and partial evidence stay closed */ }
     }
+    const hasPassedExam = activeApp ? hasEffectiveExamPass(activeApp) : false;
+    const effectiveExamStatus = activeApp
+      ? hasPassedExam && activeApp.status === "FAILED"
+        ? "passed_reconsidered"
+        : activeApp.status.toLowerCase()
+      : "none";
     return {
       programId: student.programId,
       applicationId: activeApp?.id ?? null,
       confirmedSlot: activeApp ? { id: activeApp.slot.id, examDate: activeApp.slot.examDate, examTime: activeApp.slot.examTime,
         programName: activeApp.slot.program?.programName || "Unknown Program" } : null,
       examStatus: activeApp ? activeApp.status.toLowerCase() : "none",
+      effectiveExamStatus,
+      hasPassedExam,
       canBookExam: !activeApp,
       canAppealMissedExam,
       amendment: activeApp?.scheduleAmendment ? {

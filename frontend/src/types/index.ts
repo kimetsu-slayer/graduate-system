@@ -3,6 +3,8 @@ import type { TextEmphasisSpan, StructuredStimulusEmphasis } from "../lib/text-e
 export interface ApplicantStatus {
   applicationId?: string | null;
   examStatus?: string;
+  effectiveExamStatus?: string;
+  hasPassedExam?: boolean;
   canBookExam?: boolean;
   canAppealMissedExam?: boolean;
   programId: string;
@@ -849,6 +851,57 @@ export interface ApiApplication {
  * Bounded ADMIN read model for a single Entrance Exam Record detail.
  * Never includes correct-answer/option data.
  */
+export type EssayGrammarCategory =
+  | "GRAMMAR"
+  | "SPELLING"
+  | "PUNCTUATION"
+  | "STYLE";
+
+export type EssayGrammarSeverity = "ERROR" | "WARNING" | "INFO";
+
+export interface EssayGrammarIssue {
+  id: string;
+  category: EssayGrammarCategory;
+  severity: EssayGrammarSeverity;
+  ruleId: string;
+  originalText: string;
+  suggestion: string;
+  explanation: string;
+  offset: number;
+  length: number;
+  source: "rule" | "llm";
+}
+
+export interface EssayGrammarMetrics {
+  wordCount: number;
+  sentenceCount: number;
+  paragraphCount: number;
+  characterCount: number;
+  avgWordsPerSentence: number;
+  uniqueWordCount: number;
+  lexicalDiversity: number;
+  readabilityScore: number;
+  readabilityLabel: string;
+  mechanicsScore: number;
+  issueCount: number;
+  categoryCounts: Record<EssayGrammarCategory, number>;
+}
+
+export interface EssayWritingInsight {
+  grammarSummary: string;
+  coherenceAndRelevance: string;
+}
+
+export interface EssayGrammarAnalysis {
+  applicationId: string;
+  mode: "llm" | "local-grammar";
+  analyzedAt: string;
+  responseState: "SUBMITTED" | "BLANK" | "MISSING";
+  metrics: EssayGrammarMetrics;
+  insight: EssayWritingInsight;
+  issues: EssayGrammarIssue[];
+}
+
 export type EssayEvaluation = {
   status: "PENDING" | "COMPLETED";
   questionId: string;

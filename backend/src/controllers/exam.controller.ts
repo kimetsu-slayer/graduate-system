@@ -1,6 +1,7 @@
 import { Response } from "express";
 import { AuthenticatedRequest } from "../middlewares/auth.middleware";
 import { ExamService } from "../services/exam.service";
+import { EssayGrammarAnalysisService } from "../services/essay-grammar-analysis.service";
 import { AppError } from "../utils/AppError";
 import { validateAssignmentBody, validateBookingBody, validateBookingStatusBody } from "../services/exam-schedule.rules";
 import { essayEvaluationBody } from "../services/exam-essay-evaluation.rules";
@@ -13,6 +14,7 @@ function schedulingError(res: Response, error: unknown): void {
 
 export class ExamController {
   private examService = new ExamService();
+  private essayGrammarService = new EssayGrammarAnalysisService();
 
   getSlotBookings = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
     res.setHeader("Cache-Control", "private, no-store");
@@ -256,6 +258,42 @@ export class ExamController {
       } else {
         res.status(500).json({ error: "Could not load examination results." });
       }
+    }
+  };
+
+  analyzeEssayGrammar = async (
+    req: AuthenticatedRequest,
+    res: Response,
+  ): Promise<void> => {
+    res.setHeader("Cache-Control", "private, no-store");
+    try {
+      const applicationId = req.params.id as string;
+      const bodyMode =
+        req.body && typeof req.body === "object" && !Array.isArray(req.body)
+          ? (req.body as { mode?: unknown }).mode
+          : undefined;
+      if (
+        bodyMode !== undefined &&
+        bodyMode !== "hybrid" &&
+        bodyMode !== "local"
+      ) {
+        throw new AppError(
+          "Invalid analysis mode. Supported modes are 'hybrid' and 'local'.",
+          400,
+        );
+      }
+      const analysis = await this.essayGrammarService.analyzeApplicationEssay(
+        applicationId,
+        { mode: bodyMode === "local" ? "local" : "hybrid" },
+      );
+      res.status(200).json(analysis);
+    } catch (error: unknown) {
+      res.status(error instanceof AppError ? error.statusCode : 500).json({
+        error:
+          error instanceof AppError
+            ? error.message
+            : "Could not analyze the essay response.",
+      });
     }
   };
 

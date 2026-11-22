@@ -32,6 +32,7 @@ const modules: Record<string, any> = {
   "@/components/ui/card": { Card: primitive(), CardContent: primitive() },
   "@/components/admin/exam/exam-state-badge": { ExamStateBadge: ({ state }: any) => createElement("span", {}, statesHelper.EXAM_STATE_LABEL[state as keyof typeof statesHelper.EXAM_STATE_LABEL]) },
   "@/components/admin/exam/start-authorization": { StartAuthorization: () => createElement("p", {}, "Existing Start Authorization") },
+  "@/components/admin/exam/essay-grammar-analysis-card": { EssayGrammarAnalysisCard: () => null },
   "lucide-react": new Proxy({}, { get: () => () => null }),
 };
 function compile(file: string) {

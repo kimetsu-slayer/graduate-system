@@ -913,7 +913,24 @@ async function main() {
     { email: "applicant12@earist.edu.ph", slotKey: "PAST_MAIE", status: "TAKEN", mcq: 48 },
   ];
 
-  // Canonical Essay question (order 73) so OLSAT 1..72 MCQ import stays conflict-free.
+  // Canonical Essay question (order 73) matching the official EARIST Graduate
+  // School Entrance Examination essay prompt so OLSAT 1..72 MCQ import stays conflict-free.
+  const OFFICIAL_ESSAY_PROMPT = [
+    "Discuss the following comprehensively:",
+    "",
+    "1. Reasons in pursuing graduate studies?",
+    "2. Reasons in choosing your field of specialization?",
+    "3. Explain the phrase: “Your philosophy of education is your window to the world and the compass in life.”",
+    "4. Why is teaching a vocation, mission, and profession?",
+  ].join("\n");
+  const OFFICIAL_ESSAY_EMPHASIS = [
+    {
+      start: 0,
+      end: "Discuss the following comprehensively:".length,
+      style: "BOLD",
+    },
+  ];
+
   let canonicalEssayQuestion = await prisma.examQuestion.findFirst({
     where: { type: "ESSAY" },
     orderBy: { order: "asc" },
@@ -921,10 +938,18 @@ async function main() {
   if (!canonicalEssayQuestion) {
     canonicalEssayQuestion = await prisma.examQuestion.create({
       data: {
-        questionText:
-          "Discuss a pressing research problem in your chosen field of graduate study and explain how your proposed inquiry can improve professional or institutional practice.",
+        questionText: OFFICIAL_ESSAY_PROMPT,
+        questionTextEmphasis: OFFICIAL_ESSAY_EMPHASIS,
         type: "ESSAY",
         order: 73,
+      },
+    });
+  } else if (canonicalEssayQuestion.questionText !== OFFICIAL_ESSAY_PROMPT) {
+    canonicalEssayQuestion = await prisma.examQuestion.update({
+      where: { id: canonicalEssayQuestion.id },
+      data: {
+        questionText: OFFICIAL_ESSAY_PROMPT,
+        questionTextEmphasis: OFFICIAL_ESSAY_EMPHASIS,
       },
     });
   }

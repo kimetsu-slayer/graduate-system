@@ -14,6 +14,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { ExamRecordActions } from "@/components/admin/exam/exam-record-actions";
 import { EssayEvaluationPanel } from "@/components/admin/exam/essay-evaluation-panel";
+import { EssayGrammarAnalysisCard } from "@/components/admin/exam/essay-grammar-analysis-card";
 import { StartAuthorization } from "@/components/admin/exam/start-authorization";
 import {
   deriveExamState,
@@ -327,6 +328,10 @@ export default function ExamRecordDetailPage() {
         <SectionCard title="Essay Evaluation">
           <EssayEvaluationPanel
             key={applicationId}
+            applicationId={applicationId}
+            evaluation={record.essayEvaluation}
+          />
+          <EssayGrammarAnalysisCard
             applicationId={applicationId}
             evaluation={record.essayEvaluation}
           />
