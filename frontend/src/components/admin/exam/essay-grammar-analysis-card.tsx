@@ -173,6 +173,21 @@ export function EssayGrammarAnalysisCard({
   const filteredIssues = (analysis?.issues ?? []).filter(
     (issue) => categoryFilter === "ALL" || issue.category === categoryFilter,
   );
+  const grammarMechanicsErrors = analysis
+    ? analysis.metrics.categoryCounts.GRAMMAR +
+      analysis.metrics.categoryCounts.SPELLING +
+      analysis.metrics.categoryCounts.PUNCTUATION
+    : 0;
+  const styleNotes = analysis ? analysis.metrics.categoryCounts.STYLE : 0;
+
+  const isAdvisorySuggestion = (issue: EssayGrammarIssue): boolean => {
+    if (issue.ruleId === "LONG_SENTENCE") return true;
+    const s = issue.suggestion.trim();
+    if (!s) return false;
+    return /^(?:consider|remove|rewrite|split|revise|avoid|clarify|rephrase|omit|shorten|expand|break|\()/i.test(
+      s,
+    );
+  };
 
   return (
     <div className="space-y-4 rounded-xl border border-(--earist-border-gray) bg-white p-5">
@@ -274,6 +289,13 @@ export function EssayGrammarAnalysisCard({
               </dt>
               <dd className="mt-0.5 text-base font-semibold text-foreground">
                 {analysis.metrics.wordCount}
+                <span className="ml-1 text-xs font-normal text-(--earist-body-text)">
+                  ({analysis.metrics.paragraphCount}{" "}
+                  {analysis.metrics.paragraphCount === 1
+                    ? "paragraph"
+                    : "paragraphs"}
+                  )
+                </span>
               </dd>
             </div>
             <div className="rounded-lg border border-(--earist-border-gray) bg-(--earist-surface-gray)/60 px-3 py-2.5">
@@ -289,32 +311,38 @@ export function EssayGrammarAnalysisCard({
             </div>
             <div className="rounded-lg border border-(--earist-border-gray) bg-(--earist-surface-gray)/60 px-3 py-2.5">
               <dt className="text-[11px] font-medium uppercase tracking-wide text-(--earist-body-text)">
-                Mechanics
+                Grammar &amp; Mechanics
               </dt>
               <dd
                 className={cn(
                   "mt-0.5 text-base font-semibold",
-                  analysis.metrics.mechanicsScore >= 85
+                  grammarMechanicsErrors === 0
                     ? "text-emerald-700"
-                    : analysis.metrics.mechanicsScore >= 65
+                    : grammarMechanicsErrors <= 3
                       ? "text-amber-700"
                       : "text-red-700",
                 )}
               >
-                {analysis.metrics.mechanicsScore}%
+                {grammarMechanicsErrors}{" "}
+                <span className="text-xs font-normal">
+                  {grammarMechanicsErrors === 1 ? "error" : "errors"}
+                </span>
               </dd>
             </div>
             <div className="rounded-lg border border-(--earist-border-gray) bg-(--earist-surface-gray)/60 px-3 py-2.5">
               <dt className="text-[11px] font-medium uppercase tracking-wide text-(--earist-body-text)">
-                Issues Found
+                Style &amp; Clarity
               </dt>
               <dd className="mt-0.5 text-base font-semibold text-foreground">
-                {analysis.metrics.issueCount}
+                {styleNotes}{" "}
+                <span className="text-xs font-normal text-(--earist-body-text)">
+                  {styleNotes === 1 ? "note" : "notes"}
+                </span>
               </dd>
             </div>
             <div className="col-span-2 rounded-lg border border-(--earist-border-gray) bg-(--earist-surface-gray)/60 px-3 py-2.5 sm:col-span-1">
               <dt className="text-[11px] font-medium uppercase tracking-wide text-(--earist-body-text)">
-                Readability
+                Writing Level
               </dt>
               <dd
                 className="mt-0.5 truncate text-xs font-semibold text-foreground"
@@ -454,9 +482,7 @@ export function EssayGrammarAnalysisCard({
                 {filteredIssues.map((issue) => {
                   const meta = CATEGORY_META[issue.category];
                   const isSelected = selectedIssueId === issue.id;
-                  const isAdvisory =
-                    issue.ruleId === "LONG_SENTENCE" ||
-                    issue.severity === "INFO";
+                  const isAdvisory = isAdvisorySuggestion(issue);
                   return (
                     <li
                       key={issue.id}

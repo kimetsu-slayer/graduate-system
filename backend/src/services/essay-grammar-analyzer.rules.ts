@@ -2025,7 +2025,7 @@ export function buildDeterministicEssayInsight(
   // 1. Grammar & Mechanics Summary
   let grammarSummary: string;
   if (issues.length === 0) {
-    grammarSummary = `The response demonstrates clean grammar and writing mechanics across ${metrics.wordCount} word${metrics.wordCount === 1 ? "" : "s"} and ${metrics.sentenceCount} sentence${metrics.sentenceCount === 1 ? "" : "s"} (mechanics score: ${metrics.mechanicsScore}%), with no rule-based grammar, spelling, or punctuation errors detected.`;
+    grammarSummary = `The response demonstrates clean grammar and writing mechanics across ${metrics.wordCount} word${metrics.wordCount === 1 ? "" : "s"} and ${metrics.sentenceCount} sentence${metrics.sentenceCount === 1 ? "" : "s"}, with no rule-based grammar, spelling, or punctuation errors detected.`;
   } else {
     const parts: string[] = [];
     if (metrics.categoryCounts.GRAMMAR > 0) {
@@ -2049,14 +2049,20 @@ export function buildDeterministicEssayInsight(
       );
     }
     const categorySummary = parts.join(", ");
+    const coreErrors =
+      metrics.categoryCounts.GRAMMAR +
+      metrics.categoryCounts.SPELLING +
+      metrics.categoryCounts.PUNCTUATION;
     const qualityTone =
-      metrics.mechanicsScore >= 88
-        ? "generally solid grammatical control with minor surface issues"
-        : metrics.mechanicsScore >= 70
-          ? "moderate grammatical control with noticeable recurring errors"
-          : "frequent grammatical and mechanical issues requiring careful review";
+      coreErrors === 0
+        ? "clean grammar and spelling with minor style or clarity notes"
+        : coreErrors <= 3
+          ? "generally solid grammatical control with minor surface issues"
+          : coreErrors <= 7
+            ? "moderate grammatical control with noticeable recurring errors"
+            : "frequent grammatical and mechanical issues requiring careful review";
 
-    grammarSummary = `Across ${metrics.wordCount} words (${metrics.sentenceCount} sentences, averaging ${metrics.avgWordsPerSentence} words per sentence), the essay shows ${qualityTone} (mechanics score: ${metrics.mechanicsScore}%). Automated inspection flagged ${issues.length} issue${issues.length === 1 ? "" : "s"} (${categorySummary}).`;
+    grammarSummary = `Across ${metrics.wordCount} words (${metrics.sentenceCount} sentences, averaging ${metrics.avgWordsPerSentence} words per sentence), the essay shows ${qualityTone}. Automated inspection flagged ${issues.length} item${issues.length === 1 ? "" : "s"} (${categorySummary}).`;
   }
 
   // 2. Coherence & Prompt Relevance

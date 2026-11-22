@@ -154,7 +154,11 @@ describe("EssayGrammarAnalysisCard UI contract (Phase 3)", () => {
     expect(html).toContain("Essay Grammar &amp; Writing Analysis");
     expect(html).toContain("AI-Assisted Analysis");
     expect(html).toContain("Final essay score remains evaluator-determined");
-    expect(html).toContain("91%");
+    expect(html).toContain("Grammar &amp; Mechanics");
+    expect(html).toContain("2");
+    expect(html).toContain("errors");
+    expect(html).toContain("Style &amp; Clarity");
+    expect(html).toContain("Writing Level");
     expect(html).toContain("College Level");
     expect(html).toContain("students is");
     expect(html).toContain("students are");
@@ -162,6 +166,7 @@ describe("EssayGrammarAnalysisCard UI contract (Phase 3)", () => {
     expect(html).toContain("research");
     expect(html).toContain("Grammar &amp; Mechanics Insight");
     expect(html).toContain("Coherence &amp; Prompt Relevance");
+    expect(html).not.toContain("91%");
     expect(lastQueryOptions.enabled).toBe(true);
   });
 
@@ -191,7 +196,8 @@ describe("EssayGrammarAnalysisCard UI contract (Phase 3)", () => {
     );
 
     expect(html).toContain("Rule-Based Analysis");
-    expect(html).toContain("100%");
+    expect(html).toContain("0");
+    expect(html).toContain("errors");
     expect(html).toContain("No grammar, spelling, or punctuation issues");
   });
 
