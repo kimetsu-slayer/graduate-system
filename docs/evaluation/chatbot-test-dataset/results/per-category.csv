@@ -1,0 +1,5 @@
+Category,Total_Cases,Technical_Pass,Pass_Rate_Pct,Source_Retrieval_Pass,Avg_Latency_Ms
+In-scope (English),12,12,100,12,2383.52
+In-scope (Taglish),3,3,100,3,4472.16
+Out-of-scope / Unknown (English),6,6,100,6,1684.47
+Out-of-scope / Unknown (Taglish),1,1,100,1,2592.41

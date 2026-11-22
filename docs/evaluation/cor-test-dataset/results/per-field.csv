@@ -1,9 +1,9 @@
 Field_Name,Correct_Count,Expected_Count,Field_Accuracy_Percent,Character_Error_Rate_Percent
-studentNumber,14,15,93.33,0.67
-surname,15,15,100.00,0.00
-firstName,15,15,100.00,0.00
-middleNameOrInitial,13,13,100.00,0.00
-program,15,15,100.00,0.00
-curriculum,13,13,100.00,0.00
-emailAddress,10,13,76.92,21.95
+studentNumber,12,15,80.00,14.00
+surname,12,15,80.00,17.82
+firstName,12,15,80.00,25.27
+middleNameOrInitial,10,13,76.92,21.92
+program,13,15,86.67,18.14
+curriculum,10,13,76.92,23.08
+emailAddress,7,13,53.85,44.21
 major,4,5,80.00,12.09

@@ -22,6 +22,7 @@ docs/GSIS_Requirements_Matrix.md
 docs/GS_System_Workflow_Revised-6-3-26_Updated.md
 docs/Tech Stack for the system (1).md
 docs/EARIST_GSIS_*.pdf
+docs/EARIST_GS_*.pdf
 # Build output
 dist/
 *.traineddata

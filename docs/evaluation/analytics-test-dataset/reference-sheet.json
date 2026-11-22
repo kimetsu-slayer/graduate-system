@@ -1,0 +1,163 @@
+{
+  "capturedAt": "2026-11-22T22:03:49.686Z",
+  "backendCalculationNote": "All counts, totals, pass rates, and averages are deterministically computed server-side from MySQL by AdminAnalyticsService before passing compact JSON to the LLM.",
+  "fullDatabaseSnapshot": {
+    "scope": {
+      "period": "ALL",
+      "periodLabel": "All Academic Years",
+      "dateFrom": null,
+      "dateTo": null,
+      "degreeLevel": "ALL",
+      "programId": "ALL",
+      "programLabel": "All Graduate Programs"
+    },
+    "entranceEvaluation": {
+      "totalApplicants": 18,
+      "totalExaminees": 9,
+      "scoredExaminees": 7,
+      "passed": 5,
+      "passedReconsidered": 1,
+      "failed": 1,
+      "pendingEvaluation": 2,
+      "missed": 1,
+      "promotedToEnrolled": 2,
+      "passRate": 85.7,
+      "averageScorePercent": 70.1,
+      "averageMcqPercent": 68.1,
+      "averageEssayPercent": 74.8,
+      "highestPassingProgram": {
+        "programCode": "MBA",
+        "programName": "Master in Business Administration (MBA)",
+        "passRate": 100,
+        "scoredExaminees": 1
+      }
+    },
+    "comprehensiveExam": {
+      "totalExaminees": 32,
+      "totalAttempts": 34,
+      "passed": 29,
+      "failedRetakeEligible": 3,
+      "dismissedThirdAttempt": 0,
+      "pending": 0,
+      "passRate": 90.6
+    },
+    "thesisProgress": {
+      "stageCounts": {
+        "title": 13,
+        "proposal": 7,
+        "final": 2,
+        "completed": 2
+      },
+      "operationalMetrics": {
+        "activeStudents": 22,
+        "completedCount": 2,
+        "averageCompletionDays": 0,
+        "delayedStudentsCount": 0,
+        "approachingLimitCount": 0,
+        "overstayingCount": 0,
+        "pendingRequirementsCount": 17
+      },
+      "defenseSuccessRates": [
+        {
+          "stage": "TITLE",
+          "stageLabel": "Title Defense",
+          "totalConcluded": 17,
+          "passed": 16,
+          "redefenseRequired": 0,
+          "revisionOrFailed": 1,
+          "passRate": 94.1
+        },
+        {
+          "stage": "PROPOSAL",
+          "stageLabel": "Proposal Defense",
+          "totalConcluded": 8,
+          "passed": 8,
+          "redefenseRequired": 0,
+          "revisionOrFailed": 0,
+          "passRate": 100
+        },
+        {
+          "stage": "FINAL",
+          "stageLabel": "Final Defense",
+          "totalConcluded": 2,
+          "passed": 2,
+          "redefenseRequired": 0,
+          "revisionOrFailed": 0,
+          "passRate": 100
+        }
+      ]
+    }
+  },
+  "mbaProgramSnapshot": {
+    "scope": {
+      "period": "ALL",
+      "periodLabel": "All Academic Years",
+      "dateFrom": null,
+      "dateTo": null,
+      "degreeLevel": "ALL",
+      "programId": "32b55fdb-47a1-4552-bfbb-d61d595e7105",
+      "programLabel": "Master in Business Administration (MBA)"
+    },
+    "entranceEvaluation": {
+      "totalApplicants": 5,
+      "totalExaminees": 2,
+      "scoredExaminees": 1,
+      "passed": 1,
+      "passedReconsidered": 0,
+      "failed": 0,
+      "pendingEvaluation": 1,
+      "missed": 0,
+      "promotedToEnrolled": 1,
+      "passRate": 100,
+      "averageScorePercent": 81,
+      "averageMcqPercent": 80,
+      "averageEssayPercent": 83.3,
+      "highestPassingProgram": {
+        "programCode": "MBA",
+        "programName": "Master in Business Administration (MBA)",
+        "passRate": 100,
+        "scoredExaminees": 1
+      }
+    },
+    "comprehensiveExam": {
+      "totalExaminees": 5,
+      "totalAttempts": 6,
+      "passed": 4,
+      "failedRetakeEligible": 1,
+      "dismissedThirdAttempt": 0,
+      "pending": 0,
+      "passRate": 80
+    },
+    "thesisProgress": {
+      "stageCounts": {
+        "title": 0,
+        "proposal": 1,
+        "final": 0,
+        "completed": 1
+      },
+      "operationalMetrics": {
+        "activeStudents": 1,
+        "completedCount": 1,
+        "averageCompletionDays": 0.1,
+        "delayedStudentsCount": 0,
+        "approachingLimitCount": 0,
+        "overstayingCount": 0,
+        "pendingRequirementsCount": 0
+      }
+    }
+  },
+  "emptyWindowSnapshot": {
+    "scope": {
+      "period": "CUSTOM",
+      "periodLabel": "Jan 1, 2099 – Dec 31, 2099",
+      "dateFrom": "2099-01-01",
+      "dateTo": "2099-12-31",
+      "degreeLevel": "ALL",
+      "programId": "ALL",
+      "programLabel": "All Graduate Programs"
+    },
+    "entranceApplicants": 0,
+    "comprehensiveExaminees": 0,
+    "thesisActiveStudents": 0
+  }
+}
