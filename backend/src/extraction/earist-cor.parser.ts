@@ -88,45 +88,68 @@ function normalizeCorText(text: string | null | undefined): string {
  * Requires leading whitespace so a label word is never matched inside a value
  * (e.g. "age" inside "Management").
  */
-const LABEL_WORDS = String.raw`(?:Registration\s*No|Student\s*No|Name|Program|College|Gender|Major|Curriculum|Age|Year\s*Level|Scholarship(?:\/Discount)?|Email\s*Address)`;
+const LABEL_WORDS = String.raw`(?:Registration\s*No\.?|Student\s*No\.?|Name|Program|College|Gender|Major|Curriculum|Age|Year\s*Level|Scholarship(?:\/Discount)?|Email\s*Address|CODE\s+SUBJECT\s+TITLE|STUDENT\s+GENERAL\s+INFORMATION|Academic\s*Year\/Term)`;
 const NEXT_LABEL = String.raw`\s+${LABEL_WORDS}\b`;
 
-const REGISTRATION_NUMBER_RE =
-  /(?<![A-Za-z])Registration\s*No[:\s]*([A-Za-z0-9][A-Za-z0-9-]*)/i;
-const STUDENT_NUMBER_RE =
-  /(?<![A-Za-z])Student\s*No[:\s]*([A-Za-z0-9][A-Za-z0-9-]*)/i;
-const EMAIL_RE =
-  /(?<![A-Za-z])Email\s*Address[:\s]*([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})/i;
+/**
+ * In OCR of the real EARIST TCPDF COR, bold colons `:` are sometimes misread
+ * as `*`, `|`, or a standalone `1` / `I` / `l` token between a label and value
+ * (e.g. `Student No 1 241-14212M`, `Curriculum 1 2024-2025`, `Email Address: * foo@bar`).
+ */
+const SEP = String.raw`(?:[:;.*|]|\s+[1Il](?=\s+[A-Za-z0-9]{2,})|\s)*`;
+
+const REGISTRATION_NUMBER_RE = new RegExp(
+  String.raw`(?<![A-Za-z])Registration\s*No\.?${SEP}([A-Za-z0-9][A-Za-z0-9-]{2,})`,
+  "i",
+);
+const STUDENT_NUMBER_RE = new RegExp(
+  String.raw`(?<![A-Za-z])Student\s*No\.?${SEP}([A-Za-z0-9]{2,4}\s*-\s*[A-Za-z0-9]+|[A-Za-z0-9][A-Za-z0-9-]{2,})`,
+  "i",
+);
+const EMAIL_RE = new RegExp(
+  String.raw`(?<![A-Za-z])Email\s*Address${SEP}([A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,})`,
+  "i",
+);
 const NAME_RE = new RegExp(
-  String.raw`(?<![A-Za-z])Name[:\s]*(.+?)(?=${NEXT_LABEL}|$)`,
+  String.raw`(?<![A-Za-z])Name${SEP}(.+?)(?=${NEXT_LABEL}|$)`,
   "i",
 );
 const PROGRAM_RE = new RegExp(
-  String.raw`(?<![A-Za-z])Program[:\s]*(.+?)(?=${NEXT_LABEL}|$)`,
+  String.raw`(?<![A-Za-z])Program${SEP}(.+?)(?=${NEXT_LABEL}|$)`,
   "i",
 );
 const MAJOR_RE = new RegExp(
-  String.raw`(?<![A-Za-z])Major[\s:]*(?=[A-Za-z0-9])(?!${LABEL_WORDS}(?:[\s:]|$))(.+?)(?=${NEXT_LABEL}|$)`,
+  String.raw`(?<![A-Za-z])Major${SEP}(?=[A-Za-z0-9])(?!${LABEL_WORDS}(?:[\s:;.*|]|$))(.+?)(?=${NEXT_LABEL}|$)`,
   "i",
 );
 const CURRICULUM_RE = new RegExp(
-  String.raw`(?<![A-Za-z])Curriculum[\s:]*(?=[A-Za-z0-9])(?!${LABEL_WORDS}(?:[\s:]|$))(.+?)(?=${NEXT_LABEL}|$)`,
+  String.raw`(?<![A-Za-z])Curriculum${SEP}(?=[A-Za-z0-9])(?!${LABEL_WORDS}(?:[\s:;.*|]|$))(.+?)(?=${NEXT_LABEL}|$)`,
   "i",
 );
 const COLLEGE_RE = new RegExp(
-  String.raw`(?<![A-Za-z])College[:\s]*(.+?)(?=${NEXT_LABEL}|$)`,
+  String.raw`(?<![A-Za-z])College${SEP}(.+?)(?=${NEXT_LABEL}|$)`,
   "i",
 );
 
 function firstCapturedValue(text: string, pattern: RegExp): string | null {
   const match = pattern.exec(text);
-  const value = match?.[1]?.trim();
+  const value = match?.[1]
+    ?.replace(/^(?:[:;.*|]+|[1Il]\s+)+|[:;\s*|]+$/g, "")
+    .trim();
   return value ? value : null;
+}
+
+function cleanHyphenatedIdentifier(raw: string | null): string | null {
+  if (!raw) return null;
+  return raw.replace(/\s*-\s*/g, "-").trim() || null;
 }
 
 function cleanOptionalCorLabel(raw: string | null): string | null {
   if (!raw) return null;
-  const cleaned = raw.replace(/[\s:]+$/g, "").trim();
+  const cleaned = raw
+    .replace(/[\s:;]+$/g, "")
+    .replace(/(\b(?:19|20)\d{2})\s*[–—-]\s*((?:19|20)\d{2}\b)/g, "$1-$2")
+    .trim();
   if (!cleaned || /^(?:n\/a|na|none|-+)$/i.test(cleaned)) {
     return null;
   }
@@ -200,8 +223,12 @@ export function parseEaristCorText(
   if (!normalized) return emptySuggestions();
 
   return {
-    studentNumber: firstCapturedValue(normalized, STUDENT_NUMBER_RE),
-    registrationNumber: firstCapturedValue(normalized, REGISTRATION_NUMBER_RE),
+    studentNumber: cleanHyphenatedIdentifier(
+      firstCapturedValue(normalized, STUDENT_NUMBER_RE),
+    ),
+    registrationNumber: cleanHyphenatedIdentifier(
+      firstCapturedValue(normalized, REGISTRATION_NUMBER_RE),
+    ),
     studentName: parseStudentName(firstCapturedValue(normalized, NAME_RE)),
     program: firstCapturedValue(normalized, PROGRAM_RE),
     major: cleanOptionalCorLabel(firstCapturedValue(normalized, MAJOR_RE)),

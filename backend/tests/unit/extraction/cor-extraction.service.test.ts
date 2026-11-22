@@ -5,7 +5,13 @@ import path from "path";
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { CorExtractionService } from "../../../src/extraction/cor-extraction.service";
 import { NativePdfTextExtractor } from "../../../src/extraction/native-pdf.extractor";
-import { UnavailableOcrExtractor } from "../../../src/extraction/ocr.extractor";
+import {
+  TESSERACT_OCR_EXTRACTOR_VERSION,
+  TesseractOcrExtractor,
+  UnavailableOcrExtractor,
+  resolveExtractionConfidence,
+} from "../../../src/extraction/ocr.extractor";
+import { createCanvas } from "@napi-rs/canvas";
 import { EARIST_COR_PARSER_VERSION } from "../../../src/extraction/earist-cor.parser";
 
 let workDir: string;
@@ -520,5 +526,174 @@ describe("CorExtractionService authority + historical isolation", () => {
 
     expect(completedA?.suggestions?.studentNumber).toBe("111-11111A");
     expect(completedB?.suggestions?.studentNumber).toBe("222-22222B");
+  });
+});
+
+async function writeCorPngImage(name: string, lines: string[]): Promise<string> {
+  const canvas = createCanvas(1200, 900);
+  const ctx = canvas.getContext("2d");
+  ctx.fillStyle = "#ffffff";
+  ctx.fillRect(0, 0, 1200, 900);
+  ctx.fillStyle = "#111111";
+  ctx.font = "22px Arial";
+  let y = 80;
+  for (const line of lines) {
+    ctx.fillText(line, 40, y);
+    y += 42;
+  }
+  const file = path.join(workDir, name);
+  await writeFile(file, canvas.toBuffer("image/png"));
+  return file;
+}
+
+async function writeScannedImageOnlyPdf(
+  name: string,
+  lines: string[],
+): Promise<string> {
+  const pngFile = await writeCorPngImage(`${name}.png`, lines);
+  const pngBytes = await import("fs/promises").then((m) => m.readFile(pngFile));
+  const doc = await PDFDocument.create();
+  const embedded = await doc.embedPng(pngBytes);
+  const page = doc.addPage([612, 792]);
+  page.drawImage(embedded, { x: 0, y: 0, width: 612, height: 792 });
+  const file = path.join(workDir, name);
+  await writeFile(file, await doc.save());
+  return file;
+}
+
+describe("CorExtractionService real OCR fallback (Objective 7)", () => {
+  it("extracts COR suggestions and confidence from a PNG image upload via TesseractOcrExtractor", async () => {
+    const file = await writeCorPngImage("cor-image.png", COR_FULL_LINES);
+    const corRepository = {
+      getExtractionSource: vi.fn().mockResolvedValue({
+        id: "cor-ocr-png",
+        storageKey: null,
+        storageProvider: null,
+        filePath: file,
+        detectedMimeType: "image/png",
+        originalFilename: "cor-image.png",
+      }),
+      verifyAndPromote: vi.fn(),
+    };
+    const extractionRepository = {
+      upsertResult: vi.fn(async (_id: string, result: unknown) => result),
+    };
+    const ocr = new TesseractOcrExtractor(async () => ({
+      text: COR_FULL_LINES.join("\n"),
+      confidence: 94,
+      items: [],
+    }));
+    const service = new CorExtractionService(
+      new NativePdfTextExtractor(),
+      ocr,
+      corRepository as never,
+      extractionRepository as never,
+      { resolveReadPath: vi.fn(async (r: { filePath?: string }) => String(r.filePath)) } as never,
+    );
+
+    const result = await service.processUpload("cor-ocr-png");
+
+    expect(result.status).toBe("COMPLETED");
+    expect(result.method).toBe("OCR");
+    expect(result.confidence).toBe(94);
+    expect(result.extractorVersion).toBe(`${TESSERACT_OCR_EXTRACTOR_VERSION}:conf=94`);
+    expect(
+      resolveExtractionConfidence({
+        method: result.method,
+        extractorVersion: result.extractorVersion,
+        pages: result.pages,
+      }),
+    ).toBe(94);
+    expect(result.parserVersion).toBe(EARIST_COR_PARSER_VERSION);
+    expect(result.suggestions).toEqual({
+      studentNumber: "123-45678A",
+      registrationNumber: "1234567890",
+      studentName: {
+        raw: "DELA CRUZ, JUAN SANTOS",
+        surname: "DELA CRUZ",
+        firstName: "JUAN",
+        middleNameOrInitial: "SANTOS",
+      },
+      program: "Master in Information Technology",
+      major: "Information Systems",
+      curriculum: "2024-2025",
+      college: "Graduate School",
+      emailAddress: "juan.delacruz@example.com",
+    });
+  });
+
+  it("automatically falls back to PDF page rasterization + OCR for a scanned image-only PDF", async () => {
+    const file = await writeScannedImageOnlyPdf("cor-scanned.pdf", COR_FULL_LINES);
+    const corRepository = {
+      getExtractionSource: vi.fn().mockResolvedValue({
+        id: "cor-ocr-pdf",
+        storageKey: null,
+        storageProvider: null,
+        filePath: file,
+        detectedMimeType: "application/pdf",
+        originalFilename: "cor-scanned.pdf",
+      }),
+      verifyAndPromote: vi.fn(),
+    };
+    const extractionRepository = {
+      upsertResult: vi.fn(async (_id: string, result: unknown) => result),
+    };
+    const ocr = new TesseractOcrExtractor(async () => ({
+      text: COR_FULL_LINES.join("\n"),
+      confidence: 91,
+      items: [],
+    }));
+    const service = new CorExtractionService(
+      new NativePdfTextExtractor(),
+      ocr,
+      corRepository as never,
+      extractionRepository as never,
+      { resolveReadPath: vi.fn(async (r: { filePath?: string }) => String(r.filePath)) } as never,
+    );
+
+    const result = await service.processUpload("cor-ocr-pdf");
+
+    expect(result.status).toBe("COMPLETED");
+    expect(result.method).toBe("OCR");
+    expect(result.confidence).toBe(91);
+    expect(result.pageCount).toBe(1);
+    expect(result.suggestions?.studentNumber).toBe("123-45678A");
+    expect(result.suggestions?.program).toBe("Master in Information Technology");
+  });
+
+  it("returns MANUAL_REQUIRED when an uploaded image has no readable OCR text", async () => {
+    const file = await writeCorPngImage("blank-image.png", []);
+    const corRepository = {
+      getExtractionSource: vi.fn().mockResolvedValue({
+        id: "cor-ocr-blank",
+        storageKey: null,
+        storageProvider: null,
+        filePath: file,
+        detectedMimeType: "image/png",
+        originalFilename: "blank-image.png",
+      }),
+    };
+    const extractionRepository = {
+      upsertResult: vi.fn(async (_id: string, result: unknown) => result),
+    };
+    const ocr = new TesseractOcrExtractor(async () => ({
+      text: "",
+      confidence: 0,
+      items: [],
+    }));
+    const service = new CorExtractionService(
+      new NativePdfTextExtractor(),
+      ocr,
+      corRepository as never,
+      extractionRepository as never,
+      { resolveReadPath: vi.fn(async (r: { filePath?: string }) => String(r.filePath)) } as never,
+    );
+
+    const result = await service.processUpload("cor-ocr-blank");
+
+    expect(result.status).toBe("MANUAL_REQUIRED");
+    expect(result.method).toBe("OCR");
+    expect(result.suggestions).toBeNull();
+    expect(result.diagnostic).toMatch(/no readable text/i);
   });
 });

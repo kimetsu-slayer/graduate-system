@@ -1,7 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSession } from "next-auth/react";
 import { toast } from "sonner";
 import { apiClientRequest } from "@/lib/api.client";
 import { cn } from "@/lib/utils";
@@ -39,6 +40,7 @@ import {
   Eye,
   FileText,
   GraduationCap,
+  Loader2,
   RefreshCw,
   X,
   XCircle,
@@ -117,46 +119,6 @@ function resolveProgramId(
   return matches.length === 1 ? matches[0].id : "";
 }
 
-/* ---------------------------------------------------- extraction projection */
-
-const EXTRACTION_LABEL: Record<string, string> = {
-  COMPLETED: "Extraction complete",
-  PROCESSING: "Processing",
-  MANUAL_REQUIRED: "Manual review",
-  FAILED: "Extraction failed",
-  PENDING: "Pending",
-};
-
-const EXTRACTION_BADGE_CLASS: Record<string, string> = {
-  COMPLETED: "text-(--earist-success)",
-  PROCESSING: "text-(--earist-secondary)",
-  MANUAL_REQUIRED: "text-(--earist-warning)",
-  FAILED: "text-destructive",
-  PENDING: "text-(--earist-body-text)/70",
-};
-
-/** Extraction status is assistive context; it is never verification authority. */
-function ExtractionStatusBadge({ status }: { status: string }) {
-  const key = EXTRACTION_LABEL[status] ? status : "PENDING";
-  const Icon =
-    key === "COMPLETED"
-      ? CheckCircle2
-      : key === "MANUAL_REQUIRED"
-        ? AlertTriangle
-        : key === "FAILED"
-          ? XCircle
-          : Clock;
-  return (
-    <Badge
-      variant="outline"
-      className={cn("font-medium", EXTRACTION_BADGE_CLASS[key])}
-    >
-      <Icon className="mr-1 h-3 w-3" aria-hidden="true" />
-      {EXTRACTION_LABEL[key]}
-    </Badge>
-  );
-}
-
 function StatusBadge({ status }: { status: FieldStatus }) {
   switch (status) {
     case "MATCH":
@@ -201,12 +163,85 @@ function MutedValue({
 }) {
   if (!value) {
     return (
-      <span className="text-sm italic text-(--earist-body-text)">
+      <span className="text-xs italic text-(--earist-body-text)">
         {emptyLabel}
       </span>
     );
   }
-  return <span className="text-sm break-words text-(--earist-secondary)">{value}</span>;
+  return <span className="text-xs break-words text-(--earist-secondary)">{value}</span>;
+}
+
+/* ---------------------------------------------------- extraction projection */
+
+const EXTRACTION_LABEL: Record<string, string> = {
+  COMPLETED: "Extraction complete",
+  PROCESSING: "Processing",
+  MANUAL_REQUIRED: "Manual review",
+  FAILED: "Extraction failed",
+  PENDING: "Pending",
+};
+
+const EXTRACTION_BADGE_CLASS: Record<string, string> = {
+  COMPLETED: "text-(--earist-success)",
+  PROCESSING: "text-(--earist-secondary)",
+  MANUAL_REQUIRED: "text-(--earist-warning)",
+  FAILED: "text-destructive",
+  PENDING: "text-(--earist-body-text)/70",
+};
+
+function parseOcrConfidence(extractorVersion: string | null | undefined): number | null {
+  const match = /:conf=(\d{1,3})\b/.exec(String(extractorVersion ?? ""));
+  if (!match) return null;
+  return Math.min(100, Math.max(0, Number(match[1])));
+}
+
+/** Extraction status and method badge (NATIVE_PDF vs OCR confidence); assistive only. */
+function ExtractionStatusBadge({
+  status,
+  method,
+  extractorVersion,
+  showConfidence = false,
+}: {
+  status: string;
+  method?: string | null;
+  extractorVersion?: string | null;
+  showConfidence?: boolean;
+}) {
+  const key = EXTRACTION_LABEL[status] ? status : "PENDING";
+  const Icon =
+    key === "COMPLETED"
+      ? CheckCircle2
+      : key === "MANUAL_REQUIRED"
+        ? AlertTriangle
+        : key === "FAILED"
+          ? XCircle
+          : Clock;
+
+  const confidence = parseOcrConfidence(extractorVersion);
+  let label = EXTRACTION_LABEL[key];
+
+  if (key === "COMPLETED") {
+    if (method === "NATIVE_PDF") {
+      label = showConfidence ? "Digital PDF Extracted" : "Digital PDF";
+    } else if (method === "OCR") {
+      label =
+        showConfidence && confidence !== null
+          ? `OCR Extracted · ${confidence}% confidence`
+          : confidence !== null
+            ? `OCR · ${confidence}%`
+            : "OCR Extracted";
+    }
+  }
+
+  return (
+    <Badge
+      variant="outline"
+      className={cn("font-medium", EXTRACTION_BADGE_CLASS[key])}
+    >
+      <Icon className="mr-1 h-3 w-3" aria-hidden="true" />
+      {label}
+    </Badge>
+  );
 }
 
 function SummaryRow({ label, value }: { label: string; value: string }) {
@@ -389,7 +424,6 @@ function QueueSkeleton() {
         >
           <Skeleton className="h-4 w-40" />
           <Skeleton className="mt-2 h-3 w-28" />
-          <Skeleton className="mt-3 h-3 w-48" />
           <div className="mt-3 flex items-center justify-between gap-2">
             <Skeleton className="h-3 w-24" />
             <Skeleton className="h-5 w-28 rounded-full" />
@@ -397,6 +431,151 @@ function QueueSkeleton() {
         </div>
       ))}
     </div>
+  );
+}
+
+/** Inline side-by-side preview of the uploaded COR PDF or image. */
+function InlineCorPreview({
+  uploadId,
+  filename,
+  uploadDate,
+  onExpand,
+}: {
+  uploadId: string;
+  filename: string;
+  uploadDate: string;
+  onExpand: () => void;
+}) {
+  const { data: session } = useSession();
+  const [state, setState] = useState<"loading" | "loaded" | "error">("loading");
+  const [blobUrl, setBlobUrl] = useState<string | null>(null);
+  const [mimeType, setMimeType] = useState("");
+  const [errorMsg, setErrorMsg] = useState("");
+  const blobRef = useRef<string | null>(null);
+
+  const cleanup = useCallback(() => {
+    if (blobRef.current) {
+      URL.revokeObjectURL(blobRef.current);
+      blobRef.current = null;
+    }
+  }, []);
+
+  useEffect(() => {
+    cleanup();
+    const controller = new AbortController();
+    const token = session?.user?.accessToken;
+    const fetchUrl = `/api/documents/cor-upload/${uploadId}/file`;
+
+    fetch(fetchUrl, {
+      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+      signal: controller.signal,
+    })
+      .then(async (response) => {
+        if (!response.ok) {
+          const data = await response.json().catch(() => null);
+          throw new Error(
+            (typeof data?.error === "string" ? data.error : null) ||
+              `Unable to load COR file (${response.status})`,
+          );
+        }
+        const ct = response.headers.get("Content-Type") || "";
+        const blob = await response.blob();
+        return { ct, blob };
+      })
+      .then(({ ct, blob }) => {
+        const url = URL.createObjectURL(blob);
+        blobRef.current = url;
+        setBlobUrl(url);
+        setMimeType(ct);
+        setState("loaded");
+      })
+      .catch((err: unknown) => {
+        if (err instanceof DOMException && err.name === "AbortError") return;
+        setState("error");
+        setErrorMsg(
+          err instanceof Error ? err.message : "Failed to load COR preview.",
+        );
+      });
+
+    return () => {
+      controller.abort();
+      cleanup();
+    };
+  }, [uploadId, session, cleanup]);
+
+  const isPdf = mimeType.includes("application/pdf");
+  const isImage =
+    mimeType.includes("image/jpeg") || mimeType.includes("image/png");
+
+  return (
+    <Card className="flex h-full flex-col overflow-hidden">
+      <CardHeader className="flex flex-row items-center justify-between gap-2 border-b border-(--earist-border-gray) py-3">
+        <div className="flex min-w-0 items-center gap-2">
+          <FileText
+            className="h-4 w-4 shrink-0 text-(--earist-primary)"
+            aria-hidden="true"
+          />
+          <div className="min-w-0">
+            <CardTitle className="truncate text-sm font-semibold text-(--earist-primary)">
+              Uploaded COR Document
+            </CardTitle>
+            <p className="truncate text-xs text-(--earist-body-text)">
+              {filename} · {uploadDate}
+            </p>
+          </div>
+        </div>
+        <Button variant="outline" size="sm" onClick={onExpand} className="shrink-0">
+          <Eye className="mr-1.5 h-3.5 w-3.5" aria-hidden="true" />
+          Expand View
+        </Button>
+      </CardHeader>
+      <CardContent className="flex-1 p-0">
+        <div className="relative h-[560px] w-full bg-(--earist-surface-gray)">
+          {state === "loading" && (
+            <div className="flex h-full items-center justify-center gap-2 text-sm text-(--earist-body-text)">
+              <Loader2 className="h-5 w-5 animate-spin text-(--earist-primary)" />
+              <span>Loading COR document…</span>
+            </div>
+          )}
+          {state === "error" && (
+            <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center">
+              <AlertCircle className="h-8 w-8 text-destructive" />
+              <p className="text-sm text-(--earist-body-text)">{errorMsg}</p>
+              <Button variant="outline" size="sm" onClick={onExpand}>
+                Open in Document Viewer
+              </Button>
+            </div>
+          )}
+          {state === "loaded" && isPdf && blobUrl && (
+            <iframe
+              src={blobUrl}
+              className="h-full w-full border-0"
+              title="Uploaded COR Document"
+            />
+          )}
+          {state === "loaded" && isImage && blobUrl && (
+            <div className="flex h-full w-full items-start justify-center overflow-auto p-3">
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={blobUrl}
+                alt="Uploaded COR Document"
+                className="max-w-full rounded border border-(--earist-border-gray) bg-white shadow-xs"
+              />
+            </div>
+          )}
+          {state === "loaded" && !isPdf && !isImage && (
+            <div className="flex h-full flex-col items-center justify-center gap-2 p-6 text-center">
+              <p className="text-sm text-(--earist-body-text)">
+                Preview unavailable for this file type.
+              </p>
+              <Button variant="outline" size="sm" onClick={onExpand}>
+                Open in Document Viewer
+              </Button>
+            </div>
+          )}
+        </div>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -470,8 +649,6 @@ export default function AdminCorVerificationPage() {
   // COR-AUTH-2 FIX1: preselect a uniquely, exactly matched existing Program by
   // DERIVING it during render — so it applies whenever the graduate Program list
   // finishes loading — while a manual Admin selection always takes precedence.
-  // No effect (avoids cascading setState), no fuzzy matching, no Program
-  // creation, and no other edited field is ever reset.
   const autoProgramId = resolveProgramId(
     suggestions?.program,
     graduatePrograms,
@@ -528,6 +705,8 @@ export default function AdminCorVerificationPage() {
       middleNameOrInitial: s?.studentName?.middleNameOrInitial ?? "",
       email: s?.emailAddress ?? "",
       studentNumber: s?.studentNumber ?? "",
+      // Registration number is silently populated from extraction suggestions
+      // without requiring a separate manual input field in the UI.
       registrationNumber: s?.registrationNumber ?? "",
     };
   }
@@ -535,8 +714,6 @@ export default function AdminCorVerificationPage() {
   function handleSelectCor(id: string) {
     const upload = corQueue.find((c) => c.id === id);
     setSelectedCor(id);
-    // Reinitialize every confirmation field for the newly selected COR so values
-    // never leak between queued applicants.
     setForm(upload ? buildInitialForm(upload) : EMPTY_FORM);
     setProgramSelection(null);
     setCurriculumSelection(null);
@@ -546,7 +723,6 @@ export default function AdminCorVerificationPage() {
     setShowVerifyConfirm(false);
     setShowRejectModal(false);
     setRejectReason("");
-    // A new selection supersedes any prior success/failure banner.
     setFeedback(null);
   }
 
@@ -629,9 +805,6 @@ export default function AdminCorVerificationPage() {
 
   const verifyMutation = useMutation({
     mutationFn: async (payload: Record<string, string>) =>
-      // COR-AUTH-1 authority payload only — the confirmed Student Number,
-      // Registration Number, name, email and existing Program id. No deferred
-      // fields and no client-chosen verification method.
       apiClientRequest(`/cor/verify/${selectedCor}`, {
         method: "POST",
         body: JSON.stringify(payload),
@@ -652,8 +825,6 @@ export default function AdminCorVerificationPage() {
       toast.success("COR verified. Student record created successfully.");
     },
     onError: (error: Error) => {
-      // Keep the Admin's typed corrections/selections intact; show the error
-      // inside the confirmation dialog next to the action that failed.
       const msg = error.message || "Verification failed. Please try again.";
       setVerifyError(msg);
       toast.error(msg);
@@ -728,9 +899,6 @@ export default function AdminCorVerificationPage() {
   }
 
   const studentNumberExtracted = Boolean(collapse(suggestions?.studentNumber));
-  const registrationExtracted = Boolean(
-    collapse(suggestions?.registrationNumber),
-  );
 
   const isQueueLoading = pendingQuery.isLoading;
   const isQueueError = pendingQuery.isError;
@@ -740,7 +908,7 @@ export default function AdminCorVerificationPage() {
     <div className="space-y-6">
       <PageHeader
         title="COR Verification"
-        description="Review uploaded Certificates of Registration and confirm the information that will become the student's official record in this system."
+        description="Review uploaded Certificates of Registration alongside extracted fields and confirm the information that will become the student's official record."
       />
 
       {feedback && (
@@ -785,11 +953,14 @@ export default function AdminCorVerificationPage() {
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 lg:grid-cols-12">
         {/* Left — pending COR review queue */}
-        <section aria-label="Pending COR reviews" className="space-y-3 lg:col-span-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h2 className="text-lg font-semibold text-(--earist-primary)">
+        <section
+          aria-label="Pending COR reviews"
+          className="space-y-3 lg:col-span-3"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-base font-semibold text-(--earist-primary)">
               Pending COR Reviews
             </h2>
             {!isQueueLoading && !isQueueError && (
@@ -880,15 +1051,14 @@ export default function AdminCorVerificationPage() {
                           />
                         ) : null}
                       </div>
-                      <p className="mt-2 text-xs break-words text-(--earist-body-text)">
-                        {cor.originalFilename}
-                      </p>
-                      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+                      <div className="mt-2.5 flex flex-wrap items-center justify-between gap-2">
                         <span className="text-xs text-(--earist-body-text)">
-                          Uploaded {cor.uploadDate}
+                          {cor.uploadDate}
                         </span>
                         <ExtractionStatusBadge
                           status={cor.extractionStatus}
+                          method={cor.extractionMethod}
+                          extractorVersion={cor.extractorVersion}
                         />
                       </div>
                     </button>
@@ -899,475 +1069,350 @@ export default function AdminCorVerificationPage() {
           )}
         </section>
 
-        {/* Right — selected COR review workspace */}
-        <div className="lg:col-span-2">
+        {/* Right — Side-by-Side Document Preview + Unified Confirmation Form */}
+        <div className="lg:col-span-9">
           {selectedCorData ? (
-            <div className="space-y-4">
-              {/* A. Applicant / review summary */}
-              <div className="flex flex-wrap items-start justify-between gap-3 rounded-lg border border-(--earist-border-gray) bg-(--earist-surface-gray) px-4 py-3">
-                <div className="min-w-0">
-                  <h2 className="text-base font-semibold text-(--earist-primary)">
-                    Review COR — {applicantName}
-                  </h2>
-                  <p className="mt-0.5 text-sm break-words text-(--earist-body-text)">
-                    {selectedCorData.email}
-                  </p>
-                  <p className="text-sm break-words text-(--earist-body-text)">
-                    {applicantProgramLabel}
-                  </p>
-                </div>
-                <ExtractionStatusBadge status={selectedCorData.extractionStatus} />
+            <div className="grid grid-cols-1 gap-4 xl:grid-cols-12">
+              {/* Left Pane: Live Inline COR Document Preview */}
+              <div className="xl:col-span-6">
+                <InlineCorPreview
+                  key={selectedCorData.id}
+                  uploadId={selectedCorData.id}
+                  filename={selectedCorData.originalFilename}
+                  uploadDate={selectedCorData.uploadDate}
+                  onExpand={handleViewCor}
+                />
               </div>
 
-              {/* B. Uploaded COR */}
-              <Card>
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-sm font-semibold text-(--earist-secondary)">
-                    Uploaded COR
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="flex flex-wrap items-center justify-between gap-3 rounded-md border border-(--earist-border-gray) px-3 py-2.5">
-                    <div className="flex min-w-0 flex-wrap items-center gap-2">
-                      <FileText
-                        className="h-5 w-5 shrink-0 text-(--earist-body-text)/60"
-                        aria-hidden="true"
-                      />
-                      <div className="min-w-0">
-                        <p className="text-sm break-words text-(--earist-secondary)">
-                          {selectedCorData.originalFilename}
-                        </p>
-                        <p className="text-xs text-(--earist-body-text)">
-                          Uploaded {selectedCorData.uploadDate}
+              {/* Right Pane: Single Unified Confirmation Card */}
+              <div className="xl:col-span-6">
+                <Card>
+                  <CardHeader className="border-b border-(--earist-border-gray) pb-3">
+                    <div className="flex flex-wrap items-start justify-between gap-2">
+                      <div>
+                        <CardTitle className="text-base font-semibold text-(--earist-primary)">
+                          Confirm COR Information
+                        </CardTitle>
+                        <p className="mt-0.5 text-xs text-(--earist-body-text)">
+                          Extraction is assistive only. Confirm or edit the fields
+                          below before creating the official Student record.
                         </p>
                       </div>
                       <ExtractionStatusBadge
                         status={selectedCorData.extractionStatus}
+                        method={selectedCorData.extractionMethod}
+                        extractorVersion={selectedCorData.extractorVersion}
+                        showConfidence
                       />
                     </div>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={handleViewCor}
-                    >
-                      <Eye className="mr-2 h-4 w-4" aria-hidden="true" />
-                      View COR
-                    </Button>
-                  </div>
-                  <p className="mt-2 text-xs text-(--earist-body-text)">
-                    Extraction is assistive only. Review the actual COR before
-                    confirming.
-                  </p>
-                </CardContent>
-              </Card>
-
-              {/* C. Confirm COR Information */}
-              <Card>
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-sm font-semibold text-(--earist-secondary)">
-                    Confirm COR Information
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="space-y-3">
-                  <p className="text-xs text-(--earist-body-text)">
-                    The confirmed COR information will become the official
-                    Student information in this system.
-                  </p>
-
-                  {/* Name */}
-                  <div className="rounded-lg border border-(--earist-border-gray) p-3">
-                    <div className="mb-2 flex items-center justify-between gap-2">
-                      <p className="text-sm font-semibold text-(--earist-primary)">
-                        Name
-                      </p>
-                      <StatusBadge status={nameStatus} />
-                    </div>
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <div>
-                        <p className="mb-1 text-xs font-medium text-(--earist-body-text)">
-                          Current Applicant Record
-                        </p>
-                        <MutedValue
-                          value={applicantName}
-                          emptyLabel="No existing data"
-                        />
+                    {selectedCorData.diagnostic && (
+                      <div className="mt-2 rounded-md border border-(--earist-warning)/40 bg-(--earist-surface-gray) px-3 py-2 text-xs text-(--earist-body-text)">
+                        {selectedCorData.diagnostic}
                       </div>
-                      <div>
-                        <p className="mb-1 text-xs font-medium text-(--earist-body-text)">
-                          Confirmed COR Information
-                        </p>
-                        <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
-                          <div className="space-y-1">
-                            <Label htmlFor="surname" className="text-xs">
-                              Surname
-                            </Label>
-                            <Input
-                              id="surname"
-                              value={form.surname}
-                              onChange={(e) =>
-                                setField("surname", e.target.value)
-                              }
-                              placeholder="Surname"
+                    )}
+                  </CardHeader>
+
+                  <CardContent className="space-y-4 pt-4">
+                    {/* 1. Student Number */}
+                    <div className="space-y-1.5">
+                      <div className="flex items-center justify-between gap-2">
+                        <Label
+                          htmlFor="studentNumber"
+                          className="text-xs font-semibold text-(--earist-primary)"
+                        >
+                          Student Number{" "}
+                          <span className="text-destructive">*</span>
+                        </Label>
+                        <Badge
+                          variant="outline"
+                          className={cn(
+                            "font-medium",
+                            studentNumberExtracted
+                              ? "text-(--earist-success)"
+                              : "text-(--earist-body-text)/70",
+                          )}
+                        >
+                          {studentNumberExtracted
+                            ? "Extracted from COR"
+                            : "Manual entry"}
+                        </Badge>
+                      </div>
+                      <Input
+                        id="studentNumber"
+                        value={form.studentNumber}
+                        onChange={(e) =>
+                          setField("studentNumber", e.target.value)
+                        }
+                        placeholder="e.g. 241-14212M"
+                      />
+                    </div>
+
+                    {/* 2. Student Name (Compact 3-Column Row) */}
+                    <div className="space-y-2 rounded-lg border border-(--earist-border-gray) p-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <p className="text-xs font-semibold text-(--earist-primary)">
+                            Student Name
+                          </p>
+                          <span className="text-xs text-(--earist-body-text)">
+                            (Applicant record:{" "}
+                            <MutedValue
+                              value={applicantName}
+                              emptyLabel="No existing data"
                             />
-                          </div>
-                          <div className="space-y-1">
-                            <Label htmlFor="firstName" className="text-xs">
-                              First Name
-                            </Label>
-                            <Input
-                              id="firstName"
-                              value={form.firstName}
-                              onChange={(e) =>
-                                setField("firstName", e.target.value)
-                              }
-                              placeholder="First name"
-                            />
-                          </div>
-                          <div className="space-y-1 sm:col-span-2">
-                            <Label htmlFor="middleName" className="text-xs">
-                              Middle Name / Initial
-                            </Label>
-                            <Input
-                              id="middleName"
-                              value={form.middleNameOrInitial}
-                              onChange={(e) =>
-                                setField(
-                                  "middleNameOrInitial",
-                                  e.target.value,
-                                )
-                              }
-                              placeholder="Optional"
-                            />
-                          </div>
+                            )
+                          </span>
+                        </div>
+                        <StatusBadge status={nameStatus} />
+                      </div>
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+                        <div className="space-y-1">
+                          <Label htmlFor="surname" className="text-xs">
+                            Surname <span className="text-destructive">*</span>
+                          </Label>
+                          <Input
+                            id="surname"
+                            value={form.surname}
+                            onChange={(e) => setField("surname", e.target.value)}
+                            placeholder="Surname"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label htmlFor="firstName" className="text-xs">
+                            First Name{" "}
+                            <span className="text-destructive">*</span>
+                          </Label>
+                          <Input
+                            id="firstName"
+                            value={form.firstName}
+                            onChange={(e) =>
+                              setField("firstName", e.target.value)
+                            }
+                            placeholder="First name"
+                          />
+                        </div>
+                        <div className="space-y-1">
+                          <Label htmlFor="middleName" className="text-xs">
+                            Middle Name / Initial
+                          </Label>
+                          <Input
+                            id="middleName"
+                            value={form.middleNameOrInitial}
+                            onChange={(e) =>
+                              setField("middleNameOrInitial", e.target.value)
+                            }
+                            placeholder="Optional"
+                          />
                         </div>
                       </div>
                     </div>
-                  </div>
 
-                  {/* Email */}
-                  <div className="rounded-lg border border-(--earist-border-gray) p-3">
-                    <div className="mb-2 flex items-center justify-between gap-2">
-                      <p className="text-sm font-semibold text-(--earist-primary)">
-                        Email
-                      </p>
-                      <StatusBadge status={emailStatus} />
-                    </div>
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <div>
-                        <p className="mb-1 text-xs font-medium text-(--earist-body-text)">
-                          Current Applicant Record
-                        </p>
-                        <MutedValue
-                          value={selectedCorData.email}
-                          emptyLabel="No existing data"
-                        />
+                    {/* 3. Email Address */}
+                    <div className="space-y-1.5 rounded-lg border border-(--earist-border-gray) p-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <Label
+                            htmlFor="email"
+                            className="text-xs font-semibold text-(--earist-primary)"
+                          >
+                            Email Address{" "}
+                            <span className="text-destructive">*</span>
+                          </Label>
+                          <span className="text-xs text-(--earist-body-text)">
+                            (Applicant:{" "}
+                            <MutedValue
+                              value={selectedCorData.email}
+                              emptyLabel="No existing data"
+                            />
+                            )
+                          </span>
+                        </div>
+                        <StatusBadge status={emailStatus} />
                       </div>
-                      <div>
-                        <p className="mb-1 text-xs font-medium text-(--earist-body-text)">
-                          Confirmed COR Information
+                      <Input
+                        id="email"
+                        type="email"
+                        value={form.email}
+                        onChange={(e) => setField("email", e.target.value)}
+                        placeholder="name@example.com"
+                        aria-invalid={form.email.length > 0 && !emailValid}
+                      />
+                      {form.email.length > 0 && !emailValid && (
+                        <p className="text-xs text-destructive">
+                          Enter a valid email address.
                         </p>
-                        <Input
-                          id="email"
-                          type="email"
-                          value={form.email}
-                          onChange={(e) => setField("email", e.target.value)}
-                          placeholder="name@example.com"
-                          aria-invalid={form.email.length > 0 && !emailValid}
-                        />
-                        {form.email.length > 0 && !emailValid && (
-                          <p className="mt-1 text-xs text-destructive">
-                            Enter a valid email address.
-                          </p>
-                        )}
-                      </div>
+                      )}
                     </div>
-                  </div>
 
-                  {/* Program */}
-                  <div className="rounded-lg border border-(--earist-border-gray) p-3">
-                    <div className="mb-2 flex items-center justify-between gap-2">
-                      <p className="text-sm font-semibold text-(--earist-primary)">
-                        Program
-                      </p>
-                      <StatusBadge status={programStatus} />
-                    </div>
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <div>
-                        <p className="mb-1 text-xs font-medium text-(--earist-body-text)">
-                          Current Applicant Record
-                        </p>
-                        <MutedValue
-                          value={selectedCorData.programName ?? ""}
-                          emptyLabel="No existing data"
-                        />
-                        <p className="mt-1 text-xs break-words text-(--earist-body-text)">
-                          COR extracted:{" "}
+                    {/* 4. Academic Program */}
+                    <div className="space-y-1.5 rounded-lg border border-(--earist-border-gray) p-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <Label
+                          htmlFor="program"
+                          className="text-xs font-semibold text-(--earist-primary)"
+                        >
+                          Program <span className="text-destructive">*</span>
+                        </Label>
+                        <StatusBadge status={programStatus} />
+                      </div>
+                      <Select
+                        value={confirmedProgramId || null}
+                        onValueChange={(v) => {
+                          setProgramSelection(v ?? "");
+                          setCurriculumSelection(null);
+                        }}
+                        disabled={
+                          programsQuery.isLoading || programsQuery.isError
+                        }
+                      >
+                        <SelectTrigger id="program" className="w-full">
+                          <SelectValue
+                            placeholder={
+                              programsQuery.isLoading
+                                ? "Loading programs…"
+                                : programsQuery.isError
+                                  ? "Programs unavailable"
+                                  : "Select existing program…"
+                            }
+                          />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {graduatePrograms.map((p) => (
+                            <SelectItem key={p.id} value={p.id}>
+                              {p.programName}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <p className="text-xs text-(--earist-body-text)">
+                        COR extracted:{" "}
+                        <span className="font-medium text-(--earist-secondary)">
                           {collapse(suggestions?.program) || "Not extracted"}
                           {collapse(suggestions?.major)
                             ? ` — Major: ${collapse(suggestions?.major)}`
                             : ""}
-                        </p>
-                      </div>
-                      <div>
-                        <p className="mb-1 text-xs font-medium text-(--earist-body-text)">
-                          Confirmed COR Information (existing Program)
-                        </p>
-                        <Select
-                          value={confirmedProgramId || null}
-                          onValueChange={(v) => {
-                            setProgramSelection(v ?? "");
-                            setCurriculumSelection(null);
-                          }}
-                          disabled={
-                            programsQuery.isLoading || programsQuery.isError
-                          }
-                        >
-                          <SelectTrigger id="program" className="w-full">
-                            <SelectValue
-                              placeholder={
-                                programsQuery.isLoading
-                                  ? "Loading programs…"
-                                  : programsQuery.isError
-                                    ? "Programs unavailable"
-                                    : "Select existing program…"
-                              }
-                            />
-                          </SelectTrigger>
-                          <SelectContent>
-                            {graduatePrograms.map((p) => (
-                              <SelectItem key={p.id} value={p.id}>
-                                {p.programName}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                        {programsQuery.isLoading && (
-                          <p className="mt-1 text-xs text-(--earist-body-text)">
-                            Loading programs…
-                          </p>
-                        )}
-                        {programsQuery.isError && (
-                          <p className="mt-1 text-xs text-destructive">
-                            Could not load the Program list. Refresh and try
-                            again.
-                          </p>
-                        )}
-                        {!programsQuery.isLoading &&
-                          !programsQuery.isError &&
-                          !confirmedProgramId && (
-                            <p className="mt-1 text-xs text-(--earist-body-text)">
-                              Select the existing program that matches the COR.
-                              Programs are never created here.
-                            </p>
-                          )}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Curriculum Version */}
-                  <div className="rounded-lg border border-(--earist-border-gray) p-3">
-                    <div className="mb-2 flex items-center justify-between gap-2">
-                      <p className="text-sm font-semibold text-(--earist-primary)">
-                        Curriculum
+                        </span>
+                        {selectedCorData.programName &&
+                        selectedCorData.programId !== confirmedProgramId
+                          ? ` · Applicant registered: ${selectedCorData.programName}`
+                          : ""}
                       </p>
-                      <CurriculumBadge
-                        source={effectiveCurriculumBadgeSource}
-                        hasExtractedCurriculum={Boolean(
-                          collapse(suggestions?.curriculum),
-                        )}
-                      />
+                      {programsQuery.isLoading && (
+                        <p className="text-xs text-(--earist-body-text)">
+                          Loading programs…
+                        </p>
+                      )}
+                      {programsQuery.isError && (
+                        <p className="text-xs text-destructive">
+                          Could not load the Program list. Refresh and try again.
+                        </p>
+                      )}
                     </div>
-                    <div className="grid gap-3 sm:grid-cols-2">
-                      <div>
-                        <p className="mb-1 text-xs font-medium text-(--earist-body-text)">
-                          COR Reference
-                        </p>
-                        <p className="text-xs break-words text-(--earist-body-text)">
-                          COR extracted:{" "}
-                          {collapse(suggestions?.curriculum) || "Not extracted"}
-                        </p>
-                        <p className="mt-1 text-xs text-(--earist-body-text)">
-                          {!confirmedProgramId
-                            ? "Select a Program first to load its curriculum versions."
-                            : curriculumVersionsQuery.isLoading
-                              ? "Loading curriculum versions…"
-                              : curriculumVersionsQuery.isError ||
-                                  activeCurriculumVersions.length === 0
-                                ? "Verification will fall back to this program's default active curriculum."
-                                : curriculumResolution.note}
-                        </p>
-                      </div>
-                      <div>
-                        <p className="mb-1 text-xs font-medium text-(--earist-body-text)">
-                          Confirmed Curriculum Version
-                        </p>
-                        <Select
-                          value={confirmedCurriculumVersionId || null}
-                          onValueChange={(v) => setCurriculumSelection(v ?? "")}
-                          disabled={
-                            !confirmedProgramId ||
-                            curriculumVersionsQuery.isLoading ||
-                            curriculumVersionsQuery.isError ||
-                            activeCurriculumVersions.length === 0
-                          }
+
+                    {/* 5. Curriculum Version */}
+                    <div className="space-y-1.5 rounded-lg border border-(--earist-border-gray) p-3">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <Label
+                          htmlFor="curriculum"
+                          className="text-xs font-semibold text-(--earist-primary)"
                         >
-                          <SelectTrigger id="curriculum" className="w-full">
-                            <span
-                              className={cn(
-                                "flex-1 truncate text-left",
-                                !selectedCurriculumVersion &&
-                                  "text-muted-foreground",
-                              )}
-                            >
-                              {!confirmedProgramId
-                                ? "Select a program first…"
-                                : curriculumVersionsQuery.isLoading
-                                  ? "Loading curriculum versions…"
-                                  : curriculumVersionsQuery.isError ||
-                                      activeCurriculumVersions.length === 0
-                                    ? "Default active curriculum (fallback)"
-                                    : selectedCurriculumLabel}
-                            </span>
-                          </SelectTrigger>
-                          <SelectContent
-                            alignItemWithTrigger={false}
-                            className="w-(--anchor-width)"
-                          >
-                            {activeCurriculumVersions.map((v) => (
-                              <SelectItem key={v.id} value={v.id}>
-                                {formatCurriculumOptionLabel(v)}
-                              </SelectItem>
-                            ))}
-                          </SelectContent>
-                        </Select>
-                        <p className="mt-1 text-xs text-(--earist-body-text)">
-                          Determines the student&apos;s initial Plan of
-                          Coursework checklist (NEW vs. OLD); adjustable later
-                          by Admin if needed.
-                        </p>
+                          Curriculum Version
+                        </Label>
+                        <CurriculumBadge
+                          source={effectiveCurriculumBadgeSource}
+                          hasExtractedCurriculum={Boolean(
+                            collapse(suggestions?.curriculum),
+                          )}
+                        />
                       </div>
+                      <Select
+                        value={confirmedCurriculumVersionId || null}
+                        onValueChange={(v) => setCurriculumSelection(v ?? "")}
+                        disabled={
+                          !confirmedProgramId ||
+                          curriculumVersionsQuery.isLoading ||
+                          curriculumVersionsQuery.isError ||
+                          activeCurriculumVersions.length === 0
+                        }
+                      >
+                        <SelectTrigger id="curriculum" className="w-full">
+                          <span
+                            className={cn(
+                              "flex-1 truncate text-left",
+                              !selectedCurriculumVersion &&
+                                "text-muted-foreground",
+                            )}
+                          >
+                            {!confirmedProgramId
+                              ? "Select a program first…"
+                              : curriculumVersionsQuery.isLoading
+                                ? "Loading curriculum versions…"
+                                : curriculumVersionsQuery.isError ||
+                                    activeCurriculumVersions.length === 0
+                                  ? "Default active curriculum (fallback)"
+                                  : selectedCurriculumLabel}
+                          </span>
+                        </SelectTrigger>
+                        <SelectContent
+                          alignItemWithTrigger={false}
+                          className="w-(--anchor-width)"
+                        >
+                          {activeCurriculumVersions.map((v) => (
+                            <SelectItem key={v.id} value={v.id}>
+                              {formatCurriculumOptionLabel(v)}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                      <p className="text-xs text-(--earist-body-text)">
+                        COR extracted:{" "}
+                        <span className="font-medium text-(--earist-secondary)">
+                          {collapse(suggestions?.curriculum) || "Not extracted"}
+                        </span>
+                        {confirmedProgramId && curriculumResolution.note
+                          ? ` · ${curriculumResolution.note}`
+                          : ""}
+                      </p>
                     </div>
-                  </div>
 
-                  <p className="text-xs text-(--earist-body-text)">
-                    Differences from the current Applicant record are expected
-                    and do not automatically mean the COR is invalid. Your
-                    confirmation is authoritative.
-                  </p>
-                </CardContent>
-              </Card>
-
-              {/* D. Student Record Details */}
-              <Card>
-                <CardHeader className="pb-2">
-                  <CardTitle className="text-sm font-semibold text-(--earist-secondary)">
-                    Student Record Details
-                  </CardTitle>
-                </CardHeader>
-                <CardContent className="grid gap-3 sm:grid-cols-2">
-                  <div className="space-y-1">
-                    <Label htmlFor="studentNumber" className="text-xs">
-                      Student Number{" "}
-                      <span className="text-destructive">*</span>
-                    </Label>
-                    <Input
-                      id="studentNumber"
-                      value={form.studentNumber}
-                      onChange={(e) =>
-                        setField("studentNumber", e.target.value)
-                      }
-                      placeholder="e.g. 2026-GS-00123"
-                    />
                     <p className="text-xs text-(--earist-body-text)">
-                      {studentNumberExtracted
-                        ? "Suggested from the COR. Confirm or correct before verification."
-                        : "Enter the confirmed Student Number."}
+                      The student&apos;s existing account and password are
+                      unchanged.
                     </p>
-                  </div>
-                  <div className="space-y-1">
-                    <Label htmlFor="registrationNumber" className="text-xs">
-                      Registration Number
-                    </Label>
-                    <Input
-                      id="registrationNumber"
-                      value={form.registrationNumber}
-                      onChange={(e) =>
-                        setField("registrationNumber", e.target.value)
-                      }
-                      placeholder="Optional"
-                    />
-                    <p className="text-xs text-(--earist-body-text)">
-                      {registrationExtracted
-                        ? "Suggested from the COR. Confirm or correct before verification."
-                        : "Optional."}
-                    </p>
-                  </div>
-                  <p className="text-xs text-(--earist-body-text) sm:col-span-2">
-                    These identify the student&apos;s record in this system. The
-                    existing account and password are unchanged.
-                  </p>
-                </CardContent>
-              </Card>
 
-              {/* E. Extraction Details (secondary / collapsed) */}
-              <details className="rounded-lg border border-(--earist-border-gray) bg-white px-4 py-3 text-sm">
-                <summary className="cursor-pointer text-xs font-semibold text-(--earist-secondary)">
-                  Extraction Details
-                </summary>
-                <div className="mt-2 space-y-1 text-xs text-(--earist-body-text)">
-                  <p>
-                    Status:{" "}
-                    {EXTRACTION_LABEL[selectedCorData.extractionStatus] ??
-                      selectedCorData.extractionStatus}
-                  </p>
-                  <p>Method: {selectedCorData.extractionMethod ?? "—"}</p>
-                  <p>Parser version: {selectedCorData.parserVersion ?? "—"}</p>
-                  <p>
-                    Extractor version: {selectedCorData.extractorVersion ?? "—"}
-                  </p>
-                  <p>
-                    Processed:{" "}
-                    {selectedCorData.processedAt
-                      ? new Date(selectedCorData.processedAt).toLocaleString()
-                      : "—"}
-                  </p>
-                  {selectedCorData.diagnostic && (
-                    <p>Diagnostic: {selectedCorData.diagnostic}</p>
-                  )}
-                  <p className="pt-1">
-                    Extraction metadata is support context only and is not
-                    verification authority.
-                  </p>
-                </div>
-              </details>
-
-              {/* F. Review Actions */}
-              <div className="flex flex-col gap-3 sm:flex-row">
-                <Button
-                  variant="outline"
-                  onClick={openReject}
-                  className="text-destructive hover:bg-destructive/10 sm:w-44"
-                >
-                  <XCircle className="mr-2 h-4 w-4" aria-hidden="true" />
-                  Reject COR
-                </Button>
-                <Button
-                  onClick={openVerify}
-                  className="flex-1 bg-(--earist-primary) text-white hover:bg-(--earist-primary)/90"
-                >
-                  <GraduationCap className="mr-2 h-4 w-4" aria-hidden="true" />
-                  Verify COR &amp; Create Student Record
-                </Button>
+                    {/* Actions */}
+                    <div className="flex flex-col gap-2.5 pt-1 sm:flex-row">
+                      <Button
+                        variant="outline"
+                        onClick={openReject}
+                        className="text-destructive hover:bg-destructive/10 sm:w-36"
+                      >
+                        <XCircle className="mr-2 h-4 w-4" aria-hidden="true" />
+                        Reject COR
+                      </Button>
+                      <Button
+                        onClick={openVerify}
+                        className="flex-1 bg-(--earist-primary) text-white hover:bg-(--earist-primary)/90"
+                      >
+                        <GraduationCap
+                          className="mr-2 h-4 w-4"
+                          aria-hidden="true"
+                        />
+                        Verify COR &amp; Create Student Record
+                      </Button>
+                    </div>
+                    {fieldError && (
+                      <p className="text-sm text-destructive" role="alert">
+                        {fieldError}
+                      </p>
+                    )}
+                  </CardContent>
+                </Card>
               </div>
-              {fieldError && (
-                <p className="text-sm text-destructive" role="alert">
-                  {fieldError}
-                </p>
-              )}
             </div>
           ) : (
             <Card>
-              <CardContent className="py-12">
+              <CardContent className="py-16">
                 <div className="flex flex-col items-center text-center">
                   <GraduationCap
                     className="mb-3 h-8 w-8 text-(--earist-body-text)/40"
@@ -1377,9 +1422,8 @@ export default function AdminCorVerificationPage() {
                     Select a COR to review
                   </p>
                   <p className="mt-1 max-w-sm text-sm text-(--earist-body-text)">
-                    Choose an applicant from Pending COR Reviews to inspect the
-                    uploaded COR and confirm the information for their Student
-                    record.
+                    Choose an applicant from Pending COR Reviews to view their
+                    uploaded COR side-by-side and confirm their Student record.
                   </p>
                 </div>
               </CardContent>
@@ -1409,25 +1453,18 @@ export default function AdminCorVerificationPage() {
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2 rounded-lg border border-(--earist-border-gray) bg-(--earist-surface-gray) p-3 text-sm">
-            <SummaryRow label="Name" value={confirmedName} />
-            <SummaryRow label="Email" value={form.email.trim()} />
-            <SummaryRow label="Program" value={selectedProgramName} />
-            <SummaryRow label="Curriculum" value={selectedCurriculumLabel} />
             <SummaryRow
               label="Student Number"
               value={form.studentNumber.trim()}
             />
-            {form.registrationNumber.trim() && (
-              <SummaryRow
-                label="Registration Number"
-                value={form.registrationNumber.trim()}
-              />
-            )}
+            <SummaryRow label="Name" value={confirmedName} />
+            <SummaryRow label="Email" value={form.email.trim()} />
+            <SummaryRow label="Program" value={selectedProgramName} />
+            <SummaryRow label="Curriculum" value={selectedCurriculumLabel} />
           </div>
           <p className="text-xs text-(--earist-body-text)">
             The existing account and password are retained. No new password is
-            generated or displayed. Differences from the provisional Applicant
-            information do not automatically mean the COR is invalid.
+            generated or displayed.
           </p>
           {verifyError && (
             <p className="text-sm text-destructive" role="alert">

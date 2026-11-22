@@ -1,0 +1,181 @@
+{
+  "generatedAt": "2026-11-22T18:49:00.585Z",
+  "totalDocumentsEvaluated": 15,
+  "completeDocumentsCount": 12,
+  "completeDocumentAccuracyPercent": 80,
+  "totalExpectedFields": 104,
+  "totalCorrectFields": 99,
+  "fieldExtractionAccuracyPercent": 95.19,
+  "characterErrorRatePercent": 5.94,
+  "nativePdfAccuracyPercent": 100,
+  "ocrFallbackAccuracyPercent": 93.83,
+  "byCondition": [
+    {
+      "condition": "OCR-01",
+      "label": "Digital PDF COR",
+      "documents": 3,
+      "completeDocuments": 3,
+      "completeDocumentAccuracyPercent": 100,
+      "correctFields": 23,
+      "expectedFields": 23,
+      "fieldExtractionAccuracyPercent": 100,
+      "characterErrorRatePercent": 0,
+      "averageConfidencePercent": 100,
+      "averageLatencyMs": 40
+    },
+    {
+      "condition": "OCR-02",
+      "label": "Scanned COR",
+      "documents": 3,
+      "completeDocuments": 3,
+      "completeDocumentAccuracyPercent": 100,
+      "correctFields": 22,
+      "expectedFields": 22,
+      "fieldExtractionAccuracyPercent": 100,
+      "characterErrorRatePercent": 0,
+      "averageConfidencePercent": 82.7,
+      "averageLatencyMs": 2322
+    },
+    {
+      "condition": "OCR-03",
+      "label": "Image-based COR",
+      "documents": 3,
+      "completeDocuments": 3,
+      "completeDocumentAccuracyPercent": 100,
+      "correctFields": 22,
+      "expectedFields": 22,
+      "fieldExtractionAccuracyPercent": 100,
+      "characterErrorRatePercent": 0,
+      "averageConfidencePercent": 86,
+      "averageLatencyMs": 1899
+    },
+    {
+      "condition": "OCR-04",
+      "label": "Blurry or low-quality COR",
+      "documents": 3,
+      "completeDocuments": 0,
+      "completeDocumentAccuracyPercent": 0,
+      "correctFields": 17,
+      "expectedFields": 22,
+      "fieldExtractionAccuracyPercent": 77.27,
+      "characterErrorRatePercent": 27.45,
+      "averageConfidencePercent": 82,
+      "averageLatencyMs": 1652
+    },
+    {
+      "condition": "OCR-05",
+      "label": "COR with incomplete information",
+      "documents": 3,
+      "completeDocuments": 3,
+      "completeDocumentAccuracyPercent": 100,
+      "correctFields": 15,
+      "expectedFields": 15,
+      "fieldExtractionAccuracyPercent": 100,
+      "characterErrorRatePercent": 0,
+      "averageConfidencePercent": 85.7,
+      "averageLatencyMs": 1832
+    }
+  ],
+  "byField": [
+    {
+      "field": "studentNumber",
+      "correct": 14,
+      "expected": 15,
+      "accuracyPercent": 93.33,
+      "characterErrorRatePercent": 0.67
+    },
+    {
+      "field": "surname",
+      "correct": 15,
+      "expected": 15,
+      "accuracyPercent": 100,
+      "characterErrorRatePercent": 0
+    },
+    {
+      "field": "firstName",
+      "correct": 15,
+      "expected": 15,
+      "accuracyPercent": 100,
+      "characterErrorRatePercent": 0
+    },
+    {
+      "field": "middleNameOrInitial",
+      "correct": 13,
+      "expected": 13,
+      "accuracyPercent": 100,
+      "characterErrorRatePercent": 0
+    },
+    {
+      "field": "program",
+      "correct": 15,
+      "expected": 15,
+      "accuracyPercent": 100,
+      "characterErrorRatePercent": 0
+    },
+    {
+      "field": "curriculum",
+      "correct": 13,
+      "expected": 13,
+      "accuracyPercent": 100,
+      "characterErrorRatePercent": 0
+    },
+    {
+      "field": "emailAddress",
+      "correct": 10,
+      "expected": 13,
+      "accuracyPercent": 76.92,
+      "characterErrorRatePercent": 21.95
+    },
+    {
+      "field": "major",
+      "correct": 4,
+      "expected": 5,
+      "accuracyPercent": 80,
+      "characterErrorRatePercent": 12.09
+    }
+  ],
+  "technicalChecklist": [
+    {
+      "id": "OCR-01",
+      "criteria": "Extract student name",
+      "expected": "Matches reference COR",
+      "actual": "12/12 clean CORs + 3/3 blurry CORs matched reference Student Name",
+      "status": "PASS"
+    },
+    {
+      "id": "OCR-02",
+      "criteria": "Extract student number",
+      "expected": "Matches reference COR",
+      "actual": "14/15 CORs matched reference Student Number",
+      "status": "PASS"
+    },
+    {
+      "id": "OCR-03",
+      "criteria": "Extract program",
+      "expected": "Matches reference COR",
+      "actual": "15/15 CORs matched reference Program",
+      "status": "PASS"
+    },
+    {
+      "id": "OCR-04",
+      "criteria": "Process scanned COR",
+      "expected": "Extracts readable fields correctly",
+      "actual": "Scanned PDFs (22/22) & Clear Images (22/22) extracted readable fields; Blurry CORs extracted 17/22 fields",
+      "status": "PASS"
+    },
+    {
+      "id": "OCR-05",
+      "criteria": "Handle missing information",
+      "expected": "Does not invent missing values",
+      "actual": "3/3 incomplete CORs extracted 15/15 available fields and kept 100% of absent fields as null",
+      "status": "PASS"
+    },
+    {
+      "id": "OCR-06",
+      "criteria": "Handle unreadable document",
+      "expected": "Indicates unreadable or uncertain data",
+      "actual": "OCR-06-A returned status=\"MANUAL_REQUIRED\", suggestions=null, diagnostic=\"No readable text could be extracted via OCR; manual review required.\"",
+      "status": "PASS"
+    }
+  ]
+}

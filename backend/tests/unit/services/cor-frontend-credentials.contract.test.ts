@@ -56,6 +56,15 @@ describe("COR frontend credential contracts", () => {
     expect(page).not.toMatch(/dateOfBirth|birthdate|date of birth/i);
     expect(page).not.toMatch(/verificationMethod/);
     expect(page).not.toMatch(/college/i);
+
+    // K. UIUX redesign: inline side-by-side COR preview + Digital PDF vs OCR confidence badge,
+    // no manual Registration Number input field, and no raw internal version strings.
+    expect(page).toContain("InlineCorPreview");
+    expect(page).toContain("Digital PDF");
+    expect(page).toContain("OCR Extracted");
+    expect(page).not.toContain('id="registrationNumber"');
+    expect(page).not.toContain("Parser version:");
+    expect(page).not.toContain("Extractor version:");
   });
 
   it("review statuses are presentation-only and never auto-authorize", () => {

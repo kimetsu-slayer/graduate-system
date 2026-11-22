@@ -31,14 +31,18 @@ export interface ExtractedPage {
   page: number;
   text: string;
   items: ExtractedPositionalItem[];
+  /** Optional OCR confidence score (0-100) for rasterized/image pages. */
+  confidence?: number | null;
 }
 
-/** Raw output of a native PDF text extraction pass. */
+/** Raw output of a native PDF or OCR text extraction pass. */
 export interface NativePdfExtraction {
   pageCount: number;
   /** Normalized text across all pages. */
   text: string;
   pages: ExtractedPage[];
+  /** Overall OCR confidence score (0-100) when extracted via OCR. */
+  confidence?: number | null;
 }
 
 /**
@@ -90,6 +94,8 @@ export interface CorExtractionResult {
    * only.
    */
   suggestions: CorExtractionSuggestions | null;
+  /** Optional OCR confidence score (0-100) for OCR extractions. */
+  confidence?: number | null;
   diagnostic: string | null;
   processedAt: Date | null;
 }
