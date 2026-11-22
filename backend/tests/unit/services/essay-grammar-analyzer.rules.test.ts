@@ -164,4 +164,28 @@ describe("essay-grammar-analyzer.rules (Phase 1 deterministic linguistic engine)
     expect(metrics.sentenceCount).toBe(2);
     expect(metrics.mechanicsScore).toBe(100);
   });
+
+  it("handles numbered multi-part responses to the official 4-item EARIST essay prompt without false positives", () => {
+    const officialPrompt = [
+      "Discuss the following comprehensively:",
+      "",
+      "1. Reasons in pursuing graduate studies?",
+      "2. Reasons in choosing your field of specialization?",
+      '3. Explain the phrase: “Your philosophy of education is your window to the world and the compass in life.”',
+      "4. Why is teaching a vocation, mission, and profession?",
+    ].join("\n");
+
+    const numberedEssay = [
+      "1. I am pursuing graduate studies to strengthen my research competencies and expand my capacity for institutional leadership.",
+      "2. I chose educational management because public schools require evidence-based planning and ethical supervision.",
+      "3. A personal philosophy of education shapes how educators interpret society and guides every decision they make with learners.",
+      "4. Teaching is a vocation rooted in service, a mission focused on human transformation, and a profession grounded in specialized expertise.",
+    ].join("\n\n");
+
+    const result = analyzeEssayDeterministically(officialPrompt, numberedEssay);
+    expect(result.issues).toEqual([]);
+    expect(result.metrics.sentenceCount).toBe(4);
+    expect(result.metrics.paragraphCount).toBe(4);
+    expect(result.metrics.mechanicsScore).toBe(100);
+  });
 });

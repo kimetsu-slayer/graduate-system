@@ -702,6 +702,14 @@ export function extractSentenceSpans(text: string): SentenceSpan[] {
     }
 
     if (ch === "." || ch === "!" || ch === "?") {
+      // Skip numbered list markers at start of line/paragraph (e.g., "1. ", "2. ", "10. ")
+      if (ch === "." && i > 0 && /\d/.test(text[i - 1])) {
+        const lineStart = text.lastIndexOf("\n", i - 1) + 1;
+        const prefixOnLine = text.slice(lineStart, i);
+        if (/^\s*\d{1,2}$/.test(prefixOnLine)) {
+          continue;
+        }
+      }
       // Skip decimal numbers (e.g., 3.14) and URLs/emails
       if (
         ch === "." &&
@@ -1722,9 +1730,15 @@ export function detectDeterministicIssues(text: string): EssayGrammarIssue[] {
   // 3b. Lowercase sentence start (beginning of essay/paragraph or after sentence-ending punctuation)
   const sentences = extractSentenceSpans(text);
   for (const s of sentences) {
-    const firstChar = text[s.start];
+    // Advance past leading numbered list prefix such as "1. " or "2) "
+    let checkStart = s.start;
+    const listPrefix = text.slice(s.start, s.end).match(/^\d{1,2}[.)]\s+/);
+    if (listPrefix) {
+      checkStart += listPrefix[0].length;
+    }
+    const firstChar = text[checkStart];
     if (firstChar && /^[a-z]$/.test(firstChar)) {
-      const wordMatch = text.slice(s.start).match(/^[a-z]+/);
+      const wordMatch = text.slice(checkStart).match(/^[a-z]+/);
       const word = wordMatch ? wordMatch[0] : firstChar;
       // Skip if already caught as standalone lowercase "i"
       if (word === "i") continue;
@@ -1737,7 +1751,7 @@ export function detectDeterministicIssues(text: string): EssayGrammarIssue[] {
         originalText: word,
         suggestion: word[0].toUpperCase() + word.slice(1),
         explanation: `Capitalize the first word of the sentence: "${word[0].toUpperCase() + word.slice(1)}".`,
-        offset: s.start,
+        offset: checkStart,
         length: word.length,
         source: "rule",
       });

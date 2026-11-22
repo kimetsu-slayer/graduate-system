@@ -184,7 +184,7 @@ STRICT RULES:
 2. Output strictly valid raw JSON with this exact shape and NO markdown code fences:
    {
      "grammarSummary": "2 to 3 concise plain-text sentences objectively summarizing grammar accuracy, sentence structure, mechanics, and academic tone.",
-     "coherenceAndRelevance": "1 to 2 concise plain-text sentences objectively noting idea organization and how clearly the response addresses the prompt.",
+     "coherenceAndRelevance": "1 to 2 concise plain-text sentences objectively noting idea organization and how completely the response addresses the prompt (including whether all numbered prompt items were addressed if the prompt contains multiple questions).",
      "issues": [
        {
          "category": "GRAMMAR | SPELLING | PUNCTUATION | STYLE",

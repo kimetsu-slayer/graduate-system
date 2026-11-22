@@ -1,21 +1,21 @@
 {
-  "evaluatedAt": "2026-11-22T20:16:41.076Z",
+  "evaluatedAt": "2026-11-22T20:37:26.532Z",
   "requestedMode": "local",
   "llmActiveEssays": 0,
-  "totalEssays": 20,
-  "totalExpectedIssues": 74,
-  "truePositives": 74,
+  "totalEssays": 25,
+  "totalExpectedIssues": 91,
+  "truePositives": 75,
   "falsePositives": 0,
-  "falseNegatives": 0,
+  "falseNegatives": 16,
   "precisionPct": 100,
-  "recallPct": 100,
-  "f1ScorePct": 100,
+  "recallPct": 82.42,
+  "f1ScorePct": 90.36,
   "categoryClassificationAccuracyPct": 100,
   "suggestionMatchAccuracyPct": 100,
   "cleanEssaySpecificityPct": 100,
   "cleanEssayFalsePositiveRatePct": 0,
-  "essayClassificationAccuracyPct": 100,
-  "avgLatencyMs": 0.73,
+  "essayClassificationAccuracyPct": 84,
+  "avgLatencyMs": 0.6,
   "technicalChecklistPassed": 6,
   "technicalChecklistTotal": 6,
   "technicalChecklist": [
@@ -63,7 +63,7 @@
       "recallPct": 100,
       "f1Pct": 100,
       "essayClassificationAccuracyPct": 100,
-      "avgLatencyMs": 2.49
+      "avgLatencyMs": 2.48
     },
     {
       "condition": "EG-02",
@@ -77,7 +77,7 @@
       "recallPct": 100,
       "f1Pct": 100,
       "essayClassificationAccuracyPct": 100,
-      "avgLatencyMs": 0.69
+      "avgLatencyMs": 0.59
     },
     {
       "condition": "EG-03",
@@ -91,7 +91,7 @@
       "recallPct": 100,
       "f1Pct": 100,
       "essayClassificationAccuracyPct": 100,
-      "avgLatencyMs": 0.1
+      "avgLatencyMs": 0.13
     },
     {
       "condition": "EG-04",
@@ -105,7 +105,7 @@
       "recallPct": 100,
       "f1Pct": 100,
       "essayClassificationAccuracyPct": 100,
-      "avgLatencyMs": 0.21
+      "avgLatencyMs": 0.25
     },
     {
       "condition": "EG-05",
@@ -119,39 +119,53 @@
       "recallPct": 100,
       "f1Pct": 100,
       "essayClassificationAccuracyPct": 100,
-      "avgLatencyMs": 0.15
+      "avgLatencyMs": 0.16
+    },
+    {
+      "condition": "EG-06",
+      "conditionLabel": "Contextual Syntax, Tense & Unseen Errors",
+      "essays": 5,
+      "expectedIssues": 17,
+      "tp": 1,
+      "fp": 0,
+      "fn": 16,
+      "precisionPct": 100,
+      "recallPct": 5.88,
+      "f1Pct": 11.11,
+      "essayClassificationAccuracyPct": 20,
+      "avgLatencyMs": 0.1
     }
   ],
   "perCategory": [
     {
       "category": "GRAMMAR",
-      "expectedIssues": 25,
-      "tp": 25,
+      "expectedIssues": 35,
+      "tp": 26,
       "fp": 0,
-      "fn": 0,
+      "fn": 9,
       "precisionPct": 100,
-      "recallPct": 100,
-      "f1Pct": 100
+      "recallPct": 74.29,
+      "f1Pct": 85.25
     },
     {
       "category": "SPELLING",
-      "expectedIssues": 23,
+      "expectedIssues": 28,
       "tp": 23,
       "fp": 0,
-      "fn": 0,
+      "fn": 5,
       "precisionPct": 100,
-      "recallPct": 100,
-      "f1Pct": 100
+      "recallPct": 82.14,
+      "f1Pct": 90.19
     },
     {
       "category": "PUNCTUATION",
-      "expectedIssues": 22,
+      "expectedIssues": 24,
       "tp": 22,
       "fp": 0,
-      "fn": 0,
+      "fn": 2,
       "precisionPct": 100,
-      "recallPct": 100,
-      "f1Pct": 100
+      "recallPct": 91.67,
+      "f1Pct": 95.65
     },
     {
       "category": "STYLE",

@@ -1,14 +1,14 @@
 {
-  "datasetVersion": "1.0.0",
+  "datasetVersion": "1.1.0",
   "title": "EARIST GS-IS Stratified Entrance Examination Essay Grammar Evaluation Dataset",
   "objective": "Objective 1 — Entrance Evaluation Module (Essay Grammar Analysis)",
   "createdDate": "2026-11-23",
-  "totalEssays": 20,
+  "totalEssays": 25,
   "conditions": [
     {
       "code": "EG-01",
       "label": "Clean Academic Essays (Zero-Error Control)",
-      "purpose": "Measures specificity and false positive rate on grammatically sound graduate essays."
+      "purpose": "Measures specificity and false positive rate on grammatically sound graduate essays, including numbered 4-part responses to the official EARIST prompt."
     },
     {
       "code": "EG-02",
@@ -29,6 +29,11 @@
       "code": "EG-05",
       "label": "Mixed Multi-Error & Academic Style Essays",
       "purpose": "Evaluates combined grammar, spelling, punctuation, informal register, and run-on sentence detection."
+    },
+    {
+      "code": "EG-06",
+      "label": "Contextual Syntax, Tense Shifting, Prepositions & Unseen Typos",
+      "purpose": "Out-of-rule stress test (long-distance SVA, contextual tense shifts, wrong prepositions, comma splices, sentence fragments, and out-of-lexicon typos) empirically comparing deterministic baseline vs. Hybrid LLM."
     }
   ],
   "essays": [
@@ -36,9 +41,9 @@
       "id": "EG-01-A",
       "condition": "EG-01",
       "conditionLabel": "Clean Academic Essays",
-      "program": "Master in Business Administration (MBA)",
-      "prompt": "Discuss how graduate research and advanced academic training will strengthen your professional leadership and contribution to your organization.",
-      "responseText": "Graduate research has reshaped how I approach organizational problems. Rather than relying solely on routine experience, I frame operational bottlenecks as measurable questions, gather empirical data, and evaluate potential interventions before proposing structural reforms.\n\nPursuing an MBA at a university with a strong applied curriculum will sharpen my strategic decision-making. Engaging with peer-reviewed literature (e.g., studies by Dr. Santos and Prof. Reyes) trains managers to distinguish robust evidence from anecdotal claims while maintaining ethical accountability across teams.",
+      "program": "Master of Arts in Education major in Administration and Supervision (MAEd)",
+      "prompt": "Discuss the following comprehensively:\n\n1. Reasons in pursuing graduate studies?\n2. Reasons in choosing your field of specialization?\n3. Explain the phrase: “Your philosophy of education is your window to the world and the compass in life.”\n4. Why is teaching a vocation, mission, and profession?",
+      "responseText": "1. I am pursuing graduate studies to deepen my research competencies, broaden my theoretical foundation, and strengthen my capacity for evidence-based institutional leadership.\n\n2. I chose educational administration and supervision because public schools require ethical leaders who can translate empirical findings (e.g., studies by Dr. Santos and Prof. Reyes) into practical curriculum reforms.\n\n3. A personal philosophy of education acts as a window to the world by shaping how educators interpret social realities, and as a compass by guiding every ethical decision made inside and outside the classroom.\n\n4. Teaching is a vocation rooted in selfless service, a mission dedicated to lifelong human formation, and a profession sustained by rigorous academic preparation and accountability.",
       "expectedClean": true,
       "expectedIssues": []
     },
@@ -689,6 +694,163 @@
           "originalText": "there is many",
           "expectedSuggestion": "there are many",
           "ruleType": "EXISTENTIAL_AGREEMENT"
+        }
+      ]
+    },
+    {
+      "id": "EG-06-A",
+      "condition": "EG-06",
+      "conditionLabel": "Contextual Syntax, Tense & Unseen Errors",
+      "program": "Doctor of Education major in Educational Management (Ed.D.-EM)",
+      "prompt": "Discuss the following comprehensively:\n\n1. Reasons in pursuing graduate studies?\n2. Reasons in choosing your field of specialization?\n3. Explain the phrase: “Your philosophy of education is your window to the world and the compass in life.”\n4. Why is teaching a vocation, mission, and profession?",
+      "responseText": "1. I am pursuing graduate studies because the quality of research outputs across regional schools have declined in recent years. Last semester, I conduct an internal evaluation and present the findings to our school head.\n\n2. My specialization aligns with my passion for curriculum design and academic leadership.",
+      "expectedClean": false,
+      "expectedIssues": [
+        {
+          "category": "GRAMMAR",
+          "originalText": "have declined",
+          "expectedSuggestion": "has declined",
+          "ruleType": "LONG_DISTANCE_SVA"
+        },
+        {
+          "category": "GRAMMAR",
+          "originalText": "conduct",
+          "expectedSuggestion": "conducted",
+          "ruleType": "CONTEXTUAL_TENSE_SHIFT"
+        },
+        {
+          "category": "GRAMMAR",
+          "originalText": "present",
+          "expectedSuggestion": "presented",
+          "ruleType": "CONTEXTUAL_TENSE_SHIFT"
+        }
+      ]
+    },
+    {
+      "id": "EG-06-B",
+      "condition": "EG-06",
+      "conditionLabel": "Contextual Syntax, Tense & Unseen Errors",
+      "program": "Master of Arts in Education major in Special Education (MAEd)",
+      "prompt": "Discuss the following comprehensively:\n\n1. Reasons in pursuing graduate studies?\n2. Reasons in choosing your field of specialization?\n3. Explain the phrase: “Your philosophy of education is your window to the world and the compass in life.”\n4. Why is teaching a vocation, mission, and profession?",
+      "responseText": "1. I am passionate on advancing inclusive education because student success depends in equitable instructional policy.\n\n2. My specialization is focused to improving literacy outcomes and preparing learners for lifelong growth.",
+      "expectedClean": false,
+      "expectedIssues": [
+        {
+          "category": "GRAMMAR",
+          "originalText": "passionate on",
+          "expectedSuggestion": "passionate about",
+          "ruleType": "PREPOSITION_USAGE"
+        },
+        {
+          "category": "GRAMMAR",
+          "originalText": "depends in",
+          "expectedSuggestion": "depends on",
+          "ruleType": "PREPOSITION_USAGE"
+        },
+        {
+          "category": "GRAMMAR",
+          "originalText": "focused to",
+          "expectedSuggestion": "focused on",
+          "ruleType": "PREPOSITION_USAGE"
+        }
+      ]
+    },
+    {
+      "id": "EG-06-C",
+      "condition": "EG-06",
+      "conditionLabel": "Contextual Syntax, Tense & Unseen Errors",
+      "program": "Master of Arts in Education major in Guidance and Counseling (MAEd)",
+      "prompt": "Discuss the following comprehensively:\n\n1. Reasons in pursuing graduate studies?\n2. Reasons in choosing your field of specialization?\n3. Explain the phrase: “Your philosophy of education is your window to the world and the compass in life.”\n4. Why is teaching a vocation, mission, and profession?",
+      "responseText": "3. A philosophy of education shapes our worldview, it also serves as a moral compass during difficult classroom decisions.\n\n4. Teaching is a noble vocation that inspires lifelong learners. Because dedicated educators shape future generations with integrity.",
+      "expectedClean": false,
+      "expectedIssues": [
+        {
+          "category": "PUNCTUATION",
+          "originalText": "worldview, it",
+          "expectedSuggestion": "worldview; it",
+          "ruleType": "COMMA_SPLICE"
+        },
+        {
+          "category": "GRAMMAR",
+          "originalText": "Because dedicated educators shape future generations with integrity.",
+          "expectedSuggestion": "Dedicated educators shape future generations with integrity.",
+          "ruleType": "SENTENCE_FRAGMENT"
+        }
+      ]
+    },
+    {
+      "id": "EG-06-D",
+      "condition": "EG-06",
+      "conditionLabel": "Contextual Syntax, Tense & Unseen Errors",
+      "program": "Master in Business Administration (MBA)",
+      "prompt": "Discuss the following comprehensively:\n\n1. Reasons in pursuing graduate studies?\n2. Reasons in choosing your field of specialization?\n3. Explain the phrase: “Your philosophy of education is your window to the world and the compass in life.”\n4. Why is teaching a vocation, mission, and profession?",
+      "responseText": "1. Pursuing graduate education strengthens my pedagocial leadership and stratgic planning capacity.\n\n4. Teaching is a vocation and a mission that requires continuous self-refelction and ethical comitment to students.",
+      "expectedClean": false,
+      "expectedIssues": [
+        {
+          "category": "SPELLING",
+          "originalText": "pedagocial",
+          "expectedSuggestion": "pedagogical",
+          "ruleType": "OOV_SPELLING"
+        },
+        {
+          "category": "SPELLING",
+          "originalText": "stratgic",
+          "expectedSuggestion": "strategic",
+          "ruleType": "OOV_SPELLING"
+        },
+        {
+          "category": "SPELLING",
+          "originalText": "self-refelction",
+          "expectedSuggestion": "self-reflection",
+          "ruleType": "OOV_SPELLING"
+        },
+        {
+          "category": "SPELLING",
+          "originalText": "comitment",
+          "expectedSuggestion": "commitment",
+          "ruleType": "OOV_SPELLING"
+        }
+      ]
+    },
+    {
+      "id": "EG-06-E",
+      "condition": "EG-06",
+      "conditionLabel": "Contextual Syntax, Tense & Unseen Errors",
+      "program": "Master of Arts in Teaching major in Mathematics (MAT)",
+      "prompt": "Discuss the following comprehensively:\n\n1. Reasons in pursuing graduate studies?\n2. Reasons in choosing your field of specialization?\n3. Explain the phrase: “Your philosophy of education is your window to the world and the compass in life.”\n4. Why is teaching a vocation, mission, and profession?",
+      "responseText": "1. I am pursuing graduate studies because many educators is seeking deeper research training. Last year, I attend a national symposium that inspired this decision.\n\n2. I chose mathematics education since I am interested on institutional planning and sustainable leadership.\n\n3. My philosophy of education is my window to the world, it guides how I mentor learners equitably.\n\n4. Teaching is a vocation, mission, and profession that demands liflong dedication.",
+      "expectedClean": false,
+      "expectedIssues": [
+        {
+          "category": "GRAMMAR",
+          "originalText": "educators is",
+          "expectedSuggestion": "educators are",
+          "ruleType": "SUBJECT_VERB_AGREEMENT"
+        },
+        {
+          "category": "GRAMMAR",
+          "originalText": "attend",
+          "expectedSuggestion": "attended",
+          "ruleType": "CONTEXTUAL_TENSE_SHIFT"
+        },
+        {
+          "category": "GRAMMAR",
+          "originalText": "interested on",
+          "expectedSuggestion": "interested in",
+          "ruleType": "PREPOSITION_USAGE"
+        },
+        {
+          "category": "PUNCTUATION",
+          "originalText": "world, it",
+          "expectedSuggestion": "world; it",
+          "ruleType": "COMMA_SPLICE"
+        },
+        {
+          "category": "SPELLING",
+          "originalText": "liflong",
+          "expectedSuggestion": "lifelong",
+          "ruleType": "OOV_SPELLING"
         }
       ]
     }
