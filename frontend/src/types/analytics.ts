@@ -250,62 +250,74 @@ export type AnalyticsAiResponse =
 
 export const ANALYTICS_REPORT_CATALOG: ReadonlyArray<{
   key: AnalyticsReportKey;
-  group: string;
+  group: "Entrance Evaluation" | "Comprehensive Examination" | "Thesis & Dissertation";
   label: string;
+  description: string;
 }> = [
   {
     key: "entrance-passers",
     group: "Entrance Evaluation",
     label: "Entrance Examination Passers",
+    description: "Applicants who passed (including reconsidered passes) and their enrollment status.",
   },
   {
     key: "entrance-non-passers",
     group: "Entrance Evaluation",
     label: "Entrance Examination Non-Passers, Pending & Missed",
+    description: "Applicants who did not pass, await essay grading, or missed their schedule.",
   },
   {
     key: "entrance-program-summary",
     group: "Entrance Evaluation",
     label: "Entrance Evaluation Program Summary",
+    description: "Applicant counts, pass rates, and score averages aggregated by program.",
   },
   {
     key: "comp-exam-passers",
     group: "Comprehensive Examination",
     label: "Comprehensive Examination Passers",
+    description: "Students who passed the Written Comprehensive Examination.",
   },
   {
     key: "comp-exam-non-passers",
     group: "Comprehensive Examination",
     label: "Comprehensive Examination Non-Passers & Dismissals",
+    description: "Students eligible for retake or dismissed after their 3rd failed attempt.",
   },
   {
     key: "comp-exam-program-summary",
     group: "Comprehensive Examination",
     label: "Comprehensive Examination Program Summary",
+    description: "Written Comprehensive Examination pass rates and outcomes per program.",
   },
   {
     key: "thesis-masterlist",
     group: "Thesis & Dissertation",
     label: "Thesis & Dissertation Progress Masterlist",
+    description: "Current research stage, active adviser, and latest defense verdict per student.",
   },
   {
     key: "thesis-completed",
     group: "Thesis & Dissertation",
     label: "Completed Theses & Dissertations",
+    description: "Students who passed Final Defense with completion duration.",
   },
   {
     key: "thesis-delayed",
     group: "Thesis & Dissertation",
     label: "Delayed / Residency Risk Students",
+    description: "Enrolled students approaching or exceeding 4-year Master's / 6-year Doctoral residency.",
   },
   {
     key: "thesis-pending-requirements",
     group: "Thesis & Dissertation",
     label: "Students with Pending Thesis Requirements",
+    description: "Active students waiting on adviser assignment, review, resubmission, or scheduling.",
   },
   {
     key: "faculty-adviser-load",
     group: "Thesis & Dissertation",
     label: "Faculty Adviser Load Summary",
+    description: "Internal faculty availability status and active advisee count by program.",
   },
 ];

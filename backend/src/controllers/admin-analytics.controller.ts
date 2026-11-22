@@ -8,6 +8,7 @@ import {
   AdminAnalyticsAiService,
   type AnalyticsFocusTab,
 } from "../services/admin-analytics-ai.service";
+import { renderAnalyticsReportPdf } from "../services/admin-analytics-pdf.service";
 import { AppError } from "../utils/AppError";
 
 const analyticsService = new AdminAnalyticsService();
@@ -64,6 +65,44 @@ export class AdminAnalyticsController {
         res.status(400).json({ error: error.message });
       } else {
         res.status(500).json({ error: "Failed to generate analytics report." });
+      }
+    }
+  }
+
+  async downloadReportPdf(req: AuthenticatedRequest, res: Response): Promise<void> {
+    try {
+      const reportKey = String(req.params.reportKey ?? "");
+      const filters = extractFiltersFromQuery(
+        req.query as Record<string, unknown>,
+      );
+      const search =
+        typeof req.query.search === "string" ? req.query.search : undefined;
+      const report = await analyticsService.getReport(
+        reportKey,
+        filters,
+        search,
+      );
+      const pdfBytes = await renderAnalyticsReportPdf(report);
+      const safePeriod = report.appliedFilters.period.replace(
+        /[^A-Za-z0-9_-]/g,
+        "_",
+      );
+      const filename = `EARIST_${report.reportKey}_${safePeriod}.pdf`;
+
+      res.setHeader("Content-Type", "application/pdf");
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      res.setHeader(
+        "Content-Disposition",
+        `attachment; filename="${filename}"`,
+      );
+      res.send(Buffer.from(pdfBytes));
+    } catch (error: unknown) {
+      if (error instanceof AppError) {
+        res.status(error.statusCode).json({ error: error.message });
+      } else if (error instanceof Error) {
+        res.status(400).json({ error: error.message });
+      } else {
+        res.status(500).json({ error: "Failed to generate report PDF." });
       }
     }
   }

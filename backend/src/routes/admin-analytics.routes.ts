@@ -42,6 +42,7 @@ router.use(requireRole(["ADMIN"]));
 router.use(requireAdminCapability("analytics.view"));
 
 router.get("/", controller.getAnalytics.bind(controller));
+router.get("/reports/:reportKey/pdf", controller.downloadReportPdf.bind(controller));
 router.get("/reports/:reportKey", controller.getReport.bind(controller));
 router.post(
   "/ai-assistant",

@@ -3,10 +3,11 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { BookOpen, FileCheck2, FileText, GraduationCap } from "lucide-react";
+import { toast } from "sonner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { apiClientRequest } from "@/lib/api.client";
+import { apiClientBlob, apiClientRequest } from "@/lib/api.client";
 import { AnalyticsHeader } from "@/components/admin/analytics/analytics-header";
 import { AnalyticsKpiRow } from "@/components/admin/analytics/analytics-kpi-row";
 import { AiAnalyticsAssistant } from "@/components/admin/analytics/ai-analytics-assistant";
@@ -22,6 +23,18 @@ import type {
   AnalyticsReportPayload,
 } from "@/types/analytics";
 
+function triggerBlobDownload(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  link.style.visibility = "hidden";
+  document.body.appendChild(link);
+  link.click();
+  document.body.removeChild(link);
+  URL.revokeObjectURL(url);
+}
+
 function downloadUtf8Csv(
   filename: string,
   headers: string[],
@@ -36,15 +49,7 @@ function downloadUtf8Csv(
   const blob = new Blob(["\uFEFF" + lines.join("\r\n")], {
     type: "text/csv;charset=utf-8;",
   });
-  const url = URL.createObjectURL(blob);
-  const link = document.createElement("a");
-  link.href = url;
-  link.download = filename;
-  link.style.visibility = "hidden";
-  document.body.appendChild(link);
-  link.click();
-  document.body.removeChild(link);
-  URL.revokeObjectURL(url);
+  triggerBlobDownload(blob, filename);
 }
 
 export default function AdminAnalyticsPage() {
@@ -64,6 +69,7 @@ export default function AdminAnalyticsPage() {
   const [selectedReportKey, setSelectedReportKey] =
     useState<AnalyticsReportKey>("entrance-passers");
   const [reportSearch, setReportSearch] = useState("");
+  const [downloadingKey, setDownloadingKey] = useState<string | null>(null);
 
   const buildFilterQueryString = () => {
     const params = new URLSearchParams();
@@ -155,16 +161,68 @@ export default function AdminAnalyticsPage() {
     }
   };
 
-  const handleExportCsv = () => {
-    const safePeriod = selectedPeriod.replace(/[^A-Za-z0-9_-]/g, "_");
-    if (activeTab === "reports" && activeReport) {
+  const handleDownloadSpecificReportCsv = async (key: AnalyticsReportKey) => {
+    setDownloadingKey(`csv:${key}`);
+    try {
+      const useLoaded = key === selectedReportKey && activeReport;
+      let payload: AnalyticsReportPayload;
+      if (useLoaded) {
+        payload = activeReport;
+      } else {
+        const qs = new URLSearchParams(filterQs);
+        if (key === selectedReportKey && reportSearch.trim()) {
+          qs.set("search", reportSearch.trim());
+        }
+        payload = (await apiClientRequest(
+          `/admin/analytics/reports/${key}?${qs.toString()}`,
+        )) as AnalyticsReportPayload;
+      }
+
+      const safePeriod = selectedPeriod.replace(/[^A-Za-z0-9_-]/g, "_");
       downloadUtf8Csv(
-        `EARIST_${activeReport.reportKey}_${safePeriod}.csv`,
-        activeReport.columns.map((c) => c.label),
-        activeReport.rows.map((row) =>
-          activeReport.columns.map((col) => row[col.key]),
-        ),
+        `EARIST_${payload.reportKey}_${safePeriod}.csv`,
+        payload.columns.map((c) => c.label),
+        payload.rows.map((row) => payload.columns.map((col) => row[col.key])),
       );
+      toast.success(`Downloaded ${payload.title} (CSV).`);
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Failed to export CSV report.",
+      );
+    } finally {
+      setDownloadingKey(null);
+    }
+  };
+
+  const handleDownloadSpecificReportPdf = async (key: AnalyticsReportKey) => {
+    setDownloadingKey(`pdf:${key}`);
+    try {
+      const qs = new URLSearchParams(filterQs);
+      if (key === selectedReportKey && reportSearch.trim()) {
+        qs.set("search", reportSearch.trim());
+      }
+      const { blob, filename } = await apiClientBlob(
+        `/admin/analytics/reports/${key}/pdf?${qs.toString()}`,
+      );
+      const safePeriod = selectedPeriod.replace(/[^A-Za-z0-9_-]/g, "_");
+      triggerBlobDownload(
+        blob,
+        filename || `EARIST_${key}_${safePeriod}.pdf`,
+      );
+      toast.success("Official PDF report downloaded.");
+    } catch (err) {
+      toast.error(
+        err instanceof Error ? err.message : "Failed to download PDF report.",
+      );
+    } finally {
+      setDownloadingKey(null);
+    }
+  };
+
+  const handleExportActiveTabCsv = () => {
+    const safePeriod = selectedPeriod.replace(/[^A-Za-z0-9_-]/g, "_");
+    if (activeTab === "reports") {
+      void handleDownloadSpecificReportCsv(selectedReportKey);
       return;
     }
 
@@ -204,6 +262,7 @@ export default function AdminAnalyticsPage() {
           p.avgTotalPercent !== null ? p.avgTotalPercent.toFixed(1) : "",
         ]),
       );
+      toast.success("Downloaded Entrance Evaluation summary (CSV).");
       return;
     }
 
@@ -231,12 +290,20 @@ export default function AdminAnalyticsPage() {
           p.passRate.toFixed(1),
         ]),
       );
+      toast.success("Downloaded Comprehensive Examination summary (CSV).");
       return;
     }
 
     downloadUtf8Csv(
       `EARIST_Thesis_Progress_${safePeriod}.csv`,
-      ["Defense Stage", "Concluded", "Passed", "Re-defense", "Revision/Failed", "Pass Rate (%)"],
+      [
+        "Defense Stage",
+        "Concluded",
+        "Passed",
+        "Re-defense",
+        "Revision/Failed",
+        "Pass Rate (%)",
+      ],
       analytics.thesisProgress.defenseSuccessRates.map((r) => [
         r.stageLabel,
         r.totalConcluded,
@@ -246,6 +313,7 @@ export default function AdminAnalyticsPage() {
         r.passRate.toFixed(1),
       ]),
     );
+    toast.success("Downloaded Thesis & Dissertation progress summary (CSV).");
   };
 
   const focusTab: AnalyticsFocusTab =
@@ -256,10 +324,10 @@ export default function AdminAnalyticsPage() {
     : "Current filters";
 
   return (
-    <div className="space-y-6 pb-12">
+    <div className="space-y-6 pb-12 print:pb-0">
       {/* Institutional Print Header (visible only when printing) */}
-      <div className="hidden border-b border-gray-300 pb-3 print:block">
-        <p className="text-xs font-semibold uppercase tracking-wide text-gray-600">
+      <div className="hidden border-b-2 border-[#8B1A1A] pb-3 print:block">
+        <p className="text-[11px] font-semibold tracking-wide text-gray-600 uppercase">
           Eulogio &ldquo;Amang&rdquo; Rodriguez Institute of Science and Technology — Graduate School
         </p>
         <h1 className="text-lg font-bold text-black">
@@ -294,11 +362,11 @@ export default function AdminAnalyticsPage() {
         activeAcademicYearLabel={analytics?.meta.activeAcademicYearLabel}
         hasActiveFilters={hasActiveFilters}
         onResetFilters={handleResetFilters}
-        onExportCsv={handleExportCsv}
-        exportLabel={activeTab === "reports" ? "Export Report (CSV)" : "Export CSV"}
-        exportDisabled={
-          !analytics || (activeTab === "reports" && (!activeReport || activeReport.rows.length === 0))
+        onExportCsv={handleExportActiveTabCsv}
+        exportLabel={
+          activeTab === "reports" ? "Export Report (CSV)" : "Export CSV"
         }
+        exportDisabled={!analytics || downloadingKey !== null}
         onPrint={handlePrint}
         isAiAssistantOpen={isAiAssistantOpen}
         onToggleAiAssistant={() => setIsAiAssistantOpen((prev) => !prev)}
@@ -346,8 +414,10 @@ export default function AdminAnalyticsPage() {
         </Card>
       ) : (
         <>
-          {/* 4 Truthful Top KPI Cards */}
-          <AnalyticsKpiRow kpis={analytics.kpis} />
+          {/* 4 Truthful Top KPI Cards (hidden when printing a dedicated roster in Reports tab) */}
+          <div className={activeTab === "reports" ? "print:hidden" : ""}>
+            <AnalyticsKpiRow kpis={analytics.kpis} />
+          </div>
 
           {/* 4 Clean Tabs */}
           <Tabs
@@ -419,6 +489,10 @@ export default function AdminAnalyticsPage() {
                 report={activeReport}
                 isLoading={reportLoading}
                 isError={reportError}
+                downloadingKey={downloadingKey}
+                onDownloadCsv={handleDownloadSpecificReportCsv}
+                onDownloadPdf={handleDownloadSpecificReportPdf}
+                onPrint={handlePrint}
               />
             </TabsContent>
           </Tabs>
