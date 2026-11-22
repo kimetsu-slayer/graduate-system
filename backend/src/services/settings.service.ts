@@ -8,6 +8,10 @@ import {
     type InstitutionalOfficialTransitionInput,
     type InstitutionalOfficialUpdatePayload,
 } from "./institutional-officials.service";
+import {
+    getAcademicYearCycleState,
+    updateAcademicYearCycleConfig,
+} from "./academic-year-cycle.service";
 
 export class SettingsService {
     private repository = new SettingsRepository();
@@ -40,6 +44,17 @@ export class SettingsService {
         userId: string,
     ) {
         return recordInstitutionalOfficialTransition(payload, userId);
+    }
+
+    async getAcademicYearCycle() {
+        return getAcademicYearCycleState();
+    }
+
+    async updateAcademicYearCycle(
+        payload: { startMonth?: number | string | null; startDay?: number | string | null },
+        userId: string,
+    ) {
+        return updateAcademicYearCycleConfig(payload, userId);
     }
 
     async getAllEmailTemplates() {

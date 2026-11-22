@@ -157,6 +157,25 @@ async function main() {
   });
   console.log("Seeded Institutional Officials setting.");
 
+  // ── 0b. Recurring Academic Year Cycle (editable development default) ────
+  await prisma.systemSetting.upsert({
+    where: { settingKey: "academic_year_cycle" },
+    update: {},
+    create: {
+      settingKey: "academic_year_cycle",
+      settingValue: JSON.stringify({
+        startMonth: 8,
+        startDay: 1,
+      }),
+      settingType: "JSON",
+      label: "Recurring Academic Year Cycle",
+      description:
+        "Recurring start month and day used to automatically compute Academic Year periods in Analytics & Reports.",
+      isEditableByAdmin: true,
+    },
+  });
+  console.log("Seeded Recurring Academic Year Cycle setting (editable dev default).");
+
   // ── 1. Administrators ────────────────────────────────────────────────────
   console.log("Seeding test users...");
 

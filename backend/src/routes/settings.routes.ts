@@ -16,6 +16,8 @@ router.get("/institutional-officials", controller.getInstitutionalOfficials.bind
 router.get("/institutional-officials/history", controller.getInstitutionalOfficialHistory.bind(controller));
 router.put("/institutional-officials", controller.updateInstitutionalOfficials.bind(controller));
 router.post("/institutional-officials/transitions", controller.recordInstitutionalOfficialTransition.bind(controller));
+router.get("/academic-year-cycle", controller.getAcademicYearCycle.bind(controller));
+router.put("/academic-year-cycle", controller.updateAcademicYearCycle.bind(controller));
 router.put("/:key", controller.updateSetting.bind(controller));
 
 // Email Templates Routes

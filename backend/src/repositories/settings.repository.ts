@@ -2,6 +2,7 @@ import prisma from '../config/database';
 import { Prisma } from '@prisma/client';
 import { EXAM_CONFIGURATION_KEY } from '../services/exam-configuration.rules';
 import { INSTITUTIONAL_OFFICIALS_SETTING_KEY } from '../services/institutional-officials.service';
+import { ACADEMIC_YEAR_CYCLE_SETTING_KEY } from '../services/academic-year-cycle.rules';
 import { AppError } from '../utils/AppError';
 
 export interface AuditLogQuery {
@@ -19,7 +20,11 @@ export class SettingsRepository {
         return prisma.systemSetting.findMany({
             where: {
                 settingKey: {
-                    notIn: [EXAM_CONFIGURATION_KEY, INSTITUTIONAL_OFFICIALS_SETTING_KEY],
+                    notIn: [
+                        EXAM_CONFIGURATION_KEY,
+                        INSTITUTIONAL_OFFICIALS_SETTING_KEY,
+                        ACADEMIC_YEAR_CYCLE_SETTING_KEY,
+                    ],
                 },
             },
             orderBy: { settingKey: 'asc' }
@@ -28,7 +33,7 @@ export class SettingsRepository {
 
     async updateSetting(settingKey: string, settingValue: string, userId: string) {
         // Resolve through the DB's key collation so case/accent aliases cannot
-        // bypass the exam-specific or institutional-officials validator via the generic string endpoint.
+        // bypass the exam-specific, institutional-officials, or academic-year-cycle validator via the generic string endpoint.
         const current = await prisma.systemSetting.findUnique({ where: { settingKey }, select: { settingKey: true } });
         const normalizedCurrent = current?.settingKey.toLowerCase();
         const normalizedRequested = settingKey.toLowerCase();
@@ -41,12 +46,22 @@ export class SettingsRepository {
         ) {
             throw new AppError("Manage institutional officials from the Institutional Officials settings endpoint.", 409);
         }
+        if (
+            normalizedCurrent === ACADEMIC_YEAR_CYCLE_SETTING_KEY ||
+            normalizedRequested === ACADEMIC_YEAR_CYCLE_SETTING_KEY
+        ) {
+            throw new AppError("Manage academic year cycle from the Academic Year Cycle settings endpoint.", 409);
+        }
         return prisma.systemSetting.update({
             where: {
                 settingKey,
                 NOT: {
                     settingKey: {
-                        in: [EXAM_CONFIGURATION_KEY, INSTITUTIONAL_OFFICIALS_SETTING_KEY],
+                        in: [
+                            EXAM_CONFIGURATION_KEY,
+                            INSTITUTIONAL_OFFICIALS_SETTING_KEY,
+                            ACADEMIC_YEAR_CYCLE_SETTING_KEY,
+                        ],
                     },
                 },
             },
