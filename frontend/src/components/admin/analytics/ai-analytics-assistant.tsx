@@ -3,10 +3,9 @@
 import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import {
-  AlertTriangle,
-  CheckCircle2,
+  Check,
   ChevronUp,
-  Lightbulb,
+  Copy,
   Loader2,
   Send,
   Sparkles,
@@ -38,11 +37,28 @@ interface AiAnalyticsAssistantProps {
   scopeSummary: string;
 }
 
-const QUICK_PROMPTS = [
-  "Which program has the highest pass rate?",
-  "Summarize current thesis delays and pending requirements.",
-  "How are students performing in the Comprehensive Examination?",
-] as const;
+const QUICK_PROMPTS_BY_TAB: Record<AnalyticsFocusTab, readonly string[]> = {
+  entrance: [
+    "Which program has the highest entrance pass rate?",
+    "How many applicants are still pending evaluation or missed?",
+    "Summarize applicant distribution across programs.",
+  ],
+  comprehensive: [
+    "Which program leads Comprehensive Examination pass rates?",
+    "How many examinees failed or reached the 3rd-attempt dismissal limit?",
+    "Summarize outcomes across Attempt 1, 2, and 3.",
+  ],
+  thesis: [
+    "Where are most active thesis students currently concentrated?",
+    "Summarize concluded defense success rates by stage.",
+    "How many students have pending requirements or residency risk?",
+  ],
+  overview: [
+    "Which program has the highest pass rate?",
+    "How are students performing in the Comprehensive Examination?",
+    "Summarize current thesis stage distribution and pending requirements.",
+  ],
+};
 
 export function AiAnalyticsAssistant({
   isOpen,
@@ -57,6 +73,7 @@ export function AiAnalyticsAssistant({
   const [qaHistory, setQaHistory] = useState<AnalyticsAiAnswerResponse[]>([]);
   const [questionInput, setQuestionInput] = useState("");
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
 
   const interpretMutation = useMutation({
     mutationFn: async (question?: string) => {
@@ -99,14 +116,33 @@ export function AiAnalyticsAssistant({
 
   if (!isOpen) return null;
 
+  const quickPrompts = QUICK_PROMPTS_BY_TAB[focusTab];
+  const isSummaryStale =
+    Boolean(summary) &&
+    (summary!.scopeLabel !== scopeSummary || summary!.focusTab !== focusTab);
+
   const handleAsk = (text: string) => {
     const trimmed = text.trim();
     if (!trimmed || interpretMutation.isPending) return;
     interpretMutation.mutate(trimmed);
   };
 
+  const handleCopySummary = async () => {
+    if (!summary || typeof navigator === "undefined" || !navigator.clipboard) {
+      return;
+    }
+    const text = `Report Summary (${summary.scopeLabel})\n\nSummary:\n${summary.summary}\n\nInterpretation:\n${summary.interpretation}`;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+      setTimeout(() => setCopied(false), 2000);
+    } catch {
+      // ignore clipboard denial
+    }
+  };
+
   return (
-    <Card className="border-(--earist-border-gray) bg-white shadow-2xs print:break-inside-avoid">
+    <Card className="border-(--earist-border-gray) bg-white shadow-2xs">
       <CardHeader className="border-b border-(--earist-border-gray) bg-(--earist-surface-gray) px-4 py-3">
         <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-center gap-2.5">
@@ -118,12 +154,12 @@ export function AiAnalyticsAssistant({
                 AI Analytics Assistant
               </CardTitle>
               <p className="text-xs text-(--earist-body-text)">
-                Interprets and summarizes the live filtered academic report ({scopeSummary}).
+                Summarizes and interprets the live filtered academic report ({scopeSummary}).
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2 print:hidden">
+          <div className="flex items-center gap-2">
             <Button
               type="button"
               size="sm"
@@ -168,92 +204,82 @@ export function AiAnalyticsAssistant({
         {!summary ? (
           <div className="rounded-lg border border-dashed border-(--earist-border-gray) bg-(--earist-surface-gray)/50 p-4 text-center">
             <p className="text-xs font-medium text-foreground">
-              Click &ldquo;Generate Summary&rdquo; to synthesize the current filtered analytics report, or ask a question below.
+              Click &ldquo;Generate Summary&rdquo; for a concise summary and interpretation of the current filtered report, or ask a question below.
             </p>
           </div>
         ) : (
-          <div className="space-y-4">
-            <div className="rounded-lg border border-(--earist-border-gray) bg-(--earist-surface-gray) p-3.5">
-              <div className="mb-1.5 flex flex-wrap items-center justify-between gap-2">
+          <div className="space-y-3 rounded-lg border border-(--earist-border-gray) bg-(--earist-surface-gray) p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <p className="text-xs font-semibold tracking-wider text-(--earist-primary) uppercase">
-                  Report Summary
+                  Report Summary &amp; Interpretation
                 </p>
-                <div className="flex items-center gap-2">
-                  <Badge
-                    variant="outline"
-                    className="border-(--earist-border-gray) bg-white text-[11px] font-medium text-(--earist-body-text)"
-                  >
-                    {summary.mode === "llm" ? "AI Summary" : "Standard Summary"}
-                  </Badge>
-                  <span className="text-[11px] text-(--earist-body-text)">
-                    {summary.scopeLabel}
-                  </span>
-                </div>
+                <Badge
+                  variant="outline"
+                  className="border-(--earist-border-gray) bg-white text-[11px] font-medium text-(--earist-body-text)"
+                >
+                  {summary.mode === "llm" ? "AI Summary" : "Standard Summary"}
+                </Badge>
               </div>
-              <p className="text-sm leading-relaxed text-foreground">
-                {summary.executiveSummary}
-              </p>
+
+              <div className="flex items-center gap-2">
+                <span className="text-[11px] text-(--earist-body-text)">
+                  {summary.scopeLabel}
+                </span>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => void handleCopySummary()}
+                  className="h-7 border-(--earist-border-gray) bg-white px-2 text-[11px] text-(--earist-body-text)"
+                >
+                  {copied ? (
+                    <>
+                      <Check className="mr-1 h-3 w-3 text-(--earist-success)" />
+                      Copied
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="mr-1 h-3 w-3" />
+                      Copy
+                    </>
+                  )}
+                </Button>
+              </div>
             </div>
 
-            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-              <div className="space-y-2 rounded-lg border border-(--earist-border-gray) border-l-4 border-l-(--earist-success) bg-white p-3">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
-                  <CheckCircle2 className="h-4 w-4 shrink-0 text-(--earist-success)" />
-                  <span>Key Findings</span>
-                </div>
-                <ul className="space-y-1.5 text-xs text-(--earist-body-text)">
-                  {summary.keyFindings.map((item, idx) => (
-                    <li key={idx} className="flex items-start gap-1.5">
-                      <span className="font-bold text-(--earist-success)">
-                        &bull;
-                      </span>
-                      <span>{item}</span>
-                    </li>
-                  ))}
-                </ul>
+            {isSummaryStale && (
+              <p className="rounded border border-amber-200 bg-amber-50 px-2.5 py-1.5 text-[11px] text-amber-800">
+                Active filters or tab changed since this summary was generated. Click &ldquo;Refresh Summary&rdquo; to update.
+              </p>
+            )}
+
+            <div className="space-y-2.5">
+              <div>
+                <p className="text-[11px] font-semibold tracking-wide text-(--earist-secondary) uppercase">
+                  Summary
+                </p>
+                <p className="mt-1 text-sm leading-relaxed text-foreground">
+                  {summary.summary}
+                </p>
               </div>
 
-              <div className="space-y-2 rounded-lg border border-(--earist-border-gray) border-l-4 border-l-(--earist-warning) bg-white p-3">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
-                  <AlertTriangle className="h-4 w-4 shrink-0 text-(--earist-warning)" />
-                  <span>Areas Needing Attention</span>
-                </div>
-                <ul className="space-y-1.5 text-xs text-(--earist-body-text)">
-                  {summary.areasForAttention.map((item, idx) => (
-                    <li key={idx} className="flex items-start gap-1.5">
-                      <span className="font-bold text-(--earist-warning)">
-                        &bull;
-                      </span>
-                      <span>{item}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              <div className="space-y-2 rounded-lg border border-(--earist-border-gray) border-l-4 border-l-(--earist-primary) bg-white p-3">
-                <div className="flex items-center gap-1.5 text-xs font-bold text-foreground">
-                  <Lightbulb className="h-4 w-4 shrink-0 text-(--earist-primary)" />
-                  <span>Suggested Actions</span>
-                </div>
-                <ul className="space-y-1.5 text-xs text-(--earist-body-text)">
-                  {summary.suggestedActions.map((item, idx) => (
-                    <li key={idx} className="flex items-start gap-1.5">
-                      <span className="font-bold text-(--earist-primary)">
-                        &bull;
-                      </span>
-                      <span>{item}</span>
-                    </li>
-                  ))}
-                </ul>
+              <div className="border-t border-(--earist-border-gray) pt-2.5">
+                <p className="text-[11px] font-semibold tracking-wide text-(--earist-secondary) uppercase">
+                  Interpretation
+                </p>
+                <p className="mt-1 text-sm leading-relaxed text-foreground">
+                  {summary.interpretation}
+                </p>
               </div>
             </div>
           </div>
         )}
 
         {/* Interactive Follow-Up Q&A */}
-        <div className="space-y-2.5 border-t border-(--earist-border-gray) pt-3 print:hidden">
+        <div className="space-y-2.5 border-t border-(--earist-border-gray) pt-3">
           <div className="flex flex-wrap items-center gap-1.5">
-            {QUICK_PROMPTS.map((prompt) => (
+            {quickPrompts.map((prompt) => (
               <button
                 key={prompt}
                 type="button"
@@ -312,7 +338,7 @@ export function AiAnalyticsAssistant({
         </div>
 
         <p className="text-[11px] text-(--earist-body-text)">
-          Summaries are generated strictly from recorded system figures for decision support. Official academic and policy decisions remain under Graduate School administration.
+          Summaries and interpretations are generated strictly from recorded system figures for administrative reference.
         </p>
       </CardContent>
     </Card>

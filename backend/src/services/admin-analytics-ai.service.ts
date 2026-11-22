@@ -7,7 +7,7 @@ import { getChatbotLlmConfig } from "./chatbot-llm.service";
 import { cleanAssistantReply } from "./chatbot-rag.service";
 
 const AI_ANALYTICS_TIMEOUT_MS = 25_000;
-const AI_ANALYTICS_MAX_TOKENS = 2400;
+const AI_ANALYTICS_MAX_TOKENS = 2000;
 
 export type AnalyticsFocusTab =
   | "overview"
@@ -27,10 +27,8 @@ export interface AnalyticsAiSummaryResponse {
   generatedAt: string;
   scopeLabel: string;
   focusTab: AnalyticsFocusTab;
-  executiveSummary: string;
-  keyFindings: string[];
-  areasForAttention: string[];
-  suggestedActions: string[];
+  summary: string;
+  interpretation: string;
 }
 
 export interface AnalyticsAiAnswerResponse {
@@ -47,10 +45,10 @@ export type AnalyticsAiResponse =
   | AnalyticsAiSummaryResponse
   | AnalyticsAiAnswerResponse;
 
-function sanitizeLine(text: string): string {
+function sanitizeProse(text: string): string {
   return cleanAssistantReply(text)
     .replace(/\*\*|__|`/g, "")
-    .replace(/^[-*•]\s+/, "")
+    .replace(/^[-*•]\s+/gm, "")
     .replace(/\s+/g, " ")
     .trim();
 }
@@ -63,7 +61,14 @@ function buildCompactMetricsContext(
     scope: {
       period: data.meta.appliedFilters.periodLabel,
       programScope: data.meta.appliedFilters.programLabel,
-      focusTab,
+      activeSection:
+        focusTab === "entrance"
+          ? "Entrance Evaluation"
+          : focusTab === "comprehensive"
+            ? "Comprehensive Examination"
+            : focusTab === "thesis"
+              ? "Thesis and Dissertation Progress"
+              : "Overall Institutional Overview",
     },
     entranceEvaluation: {
       totalApplicants: data.entranceEvaluation.summary.totalApplicants,
@@ -81,18 +86,19 @@ function buildCompactMetricsContext(
       averageEssayPercent: data.entranceEvaluation.summary.averageEssayPercent,
       highestPassingProgram:
         data.entranceEvaluation.summary.highestPassingProgram,
-      programs: data.entranceEvaluation.programPerformance.map((p) => ({
-        program: p.programName,
-        code: p.programCode,
-        level: p.degreeLevel === "DOCTORAL" ? "Doctoral" : "Master's",
-        applicants: p.applicants,
-        examinees: p.examinees,
-        passed: p.passed + p.passedReconsidered,
-        failed: p.failed,
-        enrolled: p.enrolled,
-        passRatePercent: p.passRate,
-        avgTotalPercent: p.avgTotalPercent,
-      })),
+      programsWithActivity: data.entranceEvaluation.programPerformance
+        .filter((p) => p.applicants > 0 || p.examinees > 0)
+        .map((p) => ({
+          program: p.programName,
+          level: p.degreeLevel === "DOCTORAL" ? "Doctoral" : "Master's",
+          applicants: p.applicants,
+          examinees: p.examinees,
+          passed: p.passed + p.passedReconsidered,
+          failed: p.failed,
+          enrolled: p.enrolled,
+          passRatePercent: p.passRate,
+          avgTotalPercent: p.avgTotalPercent,
+        })),
     },
     comprehensiveExamination: {
       totalExaminees: data.comprehensiveExam.summary.totalExaminees,
@@ -104,15 +110,16 @@ function buildCompactMetricsContext(
       pending: data.comprehensiveExam.summary.pending,
       passRatePercent: data.comprehensiveExam.summary.passRate,
       attemptBreakdown: data.comprehensiveExam.attemptBreakdown,
-      programs: data.comprehensiveExam.byProgram.map((p) => ({
-        program: p.programName,
-        code: p.programCode,
-        examinees: p.examinees,
-        passed: p.passed,
-        failed: p.failed,
-        dismissed: p.dismissed,
-        passRatePercent: p.passRate,
-      })),
+      programsWithActivity: data.comprehensiveExam.byProgram
+        .filter((p) => p.examinees > 0)
+        .map((p) => ({
+          program: p.programName,
+          examinees: p.examinees,
+          passed: p.passed,
+          failed: p.failed,
+          dismissed: p.dismissed,
+          passRatePercent: p.passRate,
+        })),
     },
     thesisAndDissertationProgress: {
       stageCounts: data.thesisProgress.stageCounts,
@@ -129,7 +136,7 @@ function buildCompactMetricsContext(
   };
 }
 
-/** Deterministic, zero-hallucination fallback summary computed purely from live metrics. */
+/** Deterministic, zero-hallucination fallback summary + interpretation computed purely from live metrics. */
 export function buildDeterministicSummary(
   data: AnalyticsDashboardPayload,
   focusTab: AnalyticsFocusTab,
@@ -140,130 +147,112 @@ export function buildDeterministicSummary(
   const ops = th.operationalMetrics;
   const scopeLabel = `${data.meta.appliedFilters.periodLabel} · ${data.meta.appliedFilters.programLabel}`;
 
-  const summaryParts: string[] = [];
-  if (ent.totalApplicants > 0) {
+  let summary = "";
+  let interpretation = "";
+
+  if (focusTab === "entrance") {
     const passText =
       ent.scoredExaminees > 0
-        ? `with an entrance examination pass rate of ${ent.passRate.toFixed(1)}% (${ent.passed + ent.passedReconsidered} of ${ent.scoredExaminees} scored)`
-        : "with no scored entrance examinations recorded yet";
-    summaryParts.push(
-      `Across ${scopeLabel}, ${ent.totalApplicants} applicant${ent.totalApplicants === 1 ? "" : "s"} were recorded (${ent.totalExaminees} examinees, ${ent.promotedToEnrolled} promoted to enrolled), ${passText}.`,
-    );
-  } else {
-    summaryParts.push(
-      `No entrance examination applicants were recorded for ${scopeLabel}.`,
-    );
-  }
+        ? `an entrance examination pass rate of ${ent.passRate.toFixed(1)}% (${ent.passed + ent.passedReconsidered} passed of ${ent.scoredExaminees} scored)`
+        : "no scored examinations recorded yet";
+    summary = `For ${scopeLabel}, ${ent.totalApplicants} applicant${ent.totalApplicants === 1 ? "" : "s"} and ${ent.totalExaminees} examinee${ent.totalExaminees === 1 ? "" : "s"} were recorded, with ${passText} and ${ent.promotedToEnrolled} promoted to enrolled.`;
 
-  if (comp.totalExaminees > 0) {
-    summaryParts.push(
-      `In the Written Comprehensive Examination, ${comp.passed} of ${comp.totalExaminees} examinees passed (${comp.passRate.toFixed(1)}% pass rate across decided examinees).`,
-    );
-  }
+    const interpParts: string[] = [];
+    if (ent.highestPassingProgram) {
+      interpParts.push(
+        `${ent.highestPassingProgram.programName} currently shows the highest pass rate at ${ent.highestPassingProgram.passRate.toFixed(1)}% (${ent.highestPassingProgram.scoredExaminees} scored).`,
+      );
+    }
+    if (ent.averageScorePercent !== null) {
+      interpParts.push(
+        `The average overall score stands at ${ent.averageScorePercent.toFixed(1)}%.`,
+      );
+    }
+    if (ent.pendingEvaluation > 0 || ent.missed > 0) {
+      interpParts.push(
+        `Completion of the intake pipeline is currently affected by ${ent.pendingEvaluation} examination${ent.pendingEvaluation === 1 ? "" : "s"} awaiting evaluation and ${ent.missed} missed schedule${ent.missed === 1 ? "" : "s"}.`,
+      );
+    }
+    if (interpParts.length === 0) {
+      interpParts.push(
+        "Additional scored entrance examination records are needed before deeper score-component trends can be observed.",
+      );
+    }
+    interpretation = interpParts.join(" ");
+  } else if (focusTab === "comprehensive") {
+    const decided =
+      comp.passed + comp.failedRetakeEligible + comp.dismissedThirdAttempt;
+    summary = `For ${scopeLabel}, ${comp.totalExaminees} student${comp.totalExaminees === 1 ? "" : "s"} took the Written Comprehensive Examination across ${comp.totalAttempts} recorded attempt${comp.totalAttempts === 1 ? "" : "s"}, yielding ${comp.passed} pass${comp.passed === 1 ? "" : "es"} (${decided > 0 ? `${comp.passRate.toFixed(1)}% pass rate` : "no decided results yet"}), ${comp.failedRetakeEligible} retake-eligible failure${comp.failedRetakeEligible === 1 ? "" : "s"}, and ${comp.dismissedThirdAttempt} third-attempt dismissal${comp.dismissedThirdAttempt === 1 ? "" : "s"}.`;
 
-  summaryParts.push(
-    `In thesis and dissertation monitoring, ${ops.activeStudents} student${ops.activeStudents === 1 ? "" : "s"} ${ops.activeStudents === 1 ? "is" : "are"} active across defense stages (${th.stageCounts.title} Title, ${th.stageCounts.proposal} Proposal, ${th.stageCounts.final} Final) and ${ops.completedCount} ${ops.completedCount === 1 ? "has" : "have"} completed Final Defense.`,
-  );
-
-  const keyFindings: string[] = [];
-  if (ent.highestPassingProgram) {
-    keyFindings.push(
-      `${ent.highestPassingProgram.programName} recorded the highest entrance examination pass rate at ${ent.highestPassingProgram.passRate.toFixed(1)}% (${ent.highestPassingProgram.scoredExaminees} scored).`,
+    const topProgram = data.comprehensiveExam.byProgram.find(
+      (p) => p.examinees > 0,
     );
-  }
-  if (ent.averageScorePercent !== null) {
-    const breakdown =
-      ent.averageMcqPercent !== null && ent.averageEssayPercent !== null
-        ? ` (Multiple-Choice avg: ${ent.averageMcqPercent.toFixed(1)}%, Essay avg: ${ent.averageEssayPercent.toFixed(1)}%)`
-        : "";
-    keyFindings.push(
-      `Overall entrance examination average score is ${ent.averageScorePercent.toFixed(1)}%${breakdown}.`,
+    const interpParts: string[] = [];
+    if (topProgram) {
+      interpParts.push(
+        `Among programs with recorded examinees, ${topProgram.programName} reflects a ${topProgram.passRate.toFixed(1)}% pass rate (${topProgram.passed} of ${topProgram.examinees}).`,
+      );
+    }
+    if (comp.dismissedThirdAttempt > 0) {
+      interpParts.push(
+        `${comp.dismissedThirdAttempt} examinee${comp.dismissedThirdAttempt === 1 ? "" : "s"} reached the maximum three-attempt limit.`,
+      );
+    } else if (comp.failedRetakeEligible > 0) {
+      interpParts.push(
+        `${comp.failedRetakeEligible} examinee${comp.failedRetakeEligible === 1 ? "" : "s"} remain${comp.failedRetakeEligible === 1 ? "s" : ""} eligible for a subsequent attempt, with zero third-attempt dismissals recorded.`,
+      );
+    } else if (comp.totalExaminees > 0) {
+      interpParts.push(
+        "All evaluated examinees in this filter scope have passed without third-attempt dismissals.",
+      );
+    } else {
+      interpParts.push(
+        "No comprehensive examination attempts are present in the selected filter window.",
+      );
+    }
+    interpretation = interpParts.join(" ");
+  } else if (focusTab === "thesis") {
+    const concludedTotal = th.defenseSuccessRates.reduce(
+      (acc, r) => acc + r.totalConcluded,
+      0,
     );
-  }
-  if (comp.totalExaminees > 0) {
-    const topComp = data.comprehensiveExam.byProgram[0];
-    keyFindings.push(
-      topComp
-        ? `Comprehensive Examination covers ${comp.totalExaminees} examinees across ${comp.totalAttempts} recorded attempts; ${topComp.programName} leads at ${topComp.passRate.toFixed(1)}% pass rate.`
-        : `Comprehensive Examination covers ${comp.totalExaminees} examinees across ${comp.totalAttempts} recorded attempts.`,
-    );
-  }
-  const concludedTotal = th.defenseSuccessRates.reduce(
-    (acc, r) => acc + r.totalConcluded,
-    0,
-  );
-  if (concludedTotal > 0) {
-    const passedDefenses = th.defenseSuccessRates.reduce(
+    const passedTotal = th.defenseSuccessRates.reduce(
       (acc, r) => acc + r.passed,
       0,
     );
-    keyFindings.push(
-      `${passedDefenses} of ${concludedTotal} concluded oral defenses resulted in a Passed verdict.`,
-    );
-  }
-  if (keyFindings.length === 0) {
-    keyFindings.push(
-      "Insufficient scored records in the selected filter window to highlight program-level trends.",
-    );
-  }
+    summary = `For ${scopeLabel}, ${ops.activeStudents} student${ops.activeStudents === 1 ? "" : "s"} ${ops.activeStudents === 1 ? "is" : "are"} actively progressing through research stages (${th.stageCounts.title} Title Defense, ${th.stageCounts.proposal} Proposal Defense, ${th.stageCounts.final} Final Defense) and ${ops.completedCount} ${ops.completedCount === 1 ? "has" : "have"} completed Final Defense. Across concluded defenses, ${passedTotal} of ${concludedTotal} resulted in a Passed verdict.`;
 
-  const areasForAttention: string[] = [];
-  if (ent.pendingEvaluation > 0) {
-    areasForAttention.push(
-      `${ent.pendingEvaluation} entrance examination${ent.pendingEvaluation === 1 ? "" : "s"} remain pending essay evaluation or final scoring.`,
+    const interpParts: string[] = [];
+    if (ops.activeStudents > 0) {
+      const earlyShare = Math.round(
+        ((th.stageCounts.title + th.stageCounts.proposal) / ops.activeStudents) *
+          100,
+      );
+      interpParts.push(
+        `Active research volume is concentrated in the earlier stages (${earlyShare}% in Title and Proposal Defense compared with ${th.stageCounts.final} in Final Defense).`,
+      );
+    }
+    interpParts.push(
+      `${ops.pendingRequirementsCount} active student${ops.pendingRequirementsCount === 1 ? "" : "s"} currently have pending defense or workflow requirements, while ${ops.delayedStudentsCount} enrolled student${ops.delayedStudentsCount === 1 ? "" : "s"} ${ops.delayedStudentsCount === 1 ? "is" : "are"} flagged for residency risk (${ops.overstayingCount} overstaying, ${ops.approachingLimitCount} approaching limit).`,
     );
-  }
-  if (ent.missed > 0) {
-    areasForAttention.push(
-      `${ent.missed} scheduled entrance examination appointment${ent.missed === 1 ? "" : "s"} were missed.`,
-    );
-  }
-  if (comp.dismissedThirdAttempt > 0) {
-    areasForAttention.push(
-      `${comp.dismissedThirdAttempt} student${comp.dismissedThirdAttempt === 1 ? "" : "s"} reached the 3rd-attempt dismissal threshold in the Comprehensive Examination.`,
-    );
-  }
-  if (ops.delayedStudentsCount > 0) {
-    areasForAttention.push(
-      `${ops.delayedStudentsCount} enrolled student${ops.delayedStudentsCount === 1 ? "" : "s"} are flagged for residency risk (${ops.overstayingCount} overstaying, ${ops.approachingLimitCount} approaching limit).`,
-    );
-  }
-  if (ops.pendingRequirementsCount > 0) {
-    areasForAttention.push(
-      `${ops.pendingRequirementsCount} active thesis student${ops.pendingRequirementsCount === 1 ? "" : "s"} currently have pending requirements or review blockers.`,
-    );
-  }
-  if (areasForAttention.length === 0) {
-    areasForAttention.push(
-      "No immediate operational bottlenecks or residency flags were detected in the selected scope.",
-    );
-  }
+    interpretation = interpParts.join(" ");
+  } else {
+    const passText =
+      ent.scoredExaminees > 0
+        ? `an entrance examination pass rate of ${ent.passRate.toFixed(1)}% (${ent.passed + ent.passedReconsidered} of ${ent.scoredExaminees} scored)`
+        : "no scored entrance examinations recorded yet";
+    summary = `Across ${scopeLabel}, ${ent.totalApplicants} applicant${ent.totalApplicants === 1 ? "" : "s"} were recorded (${ent.totalExaminees} examinees, ${ent.promotedToEnrolled} enrolled) with ${passText}. In the Written Comprehensive Examination, ${comp.passed} of ${comp.totalExaminees} examinees passed (${comp.passRate.toFixed(1)}%), and thesis monitoring tracks ${ops.activeStudents} active student${ops.activeStudents === 1 ? "" : "s"} (${th.stageCounts.title} Title, ${th.stageCounts.proposal} Proposal, ${th.stageCounts.final} Final) alongside ${ops.completedCount} completed.`;
 
-  const suggestedActions: string[] = [];
-  if (ent.pendingEvaluation > 0) {
-    suggestedActions.push(
-      "Prioritize grading pending entrance examination essays so applicant results and COR enrollment steps can proceed.",
+    const interpParts: string[] = [];
+    if (ent.highestPassingProgram) {
+      interpParts.push(
+        `${ent.highestPassingProgram.programName} leads entrance evaluation pass rates at ${ent.highestPassingProgram.passRate.toFixed(1)}% (${ent.highestPassingProgram.scoredExaminees} scored).`,
+      );
+    }
+    interpParts.push(
+      `Current administrative workload is concentrated around ${ent.pendingEvaluation} pending entrance evaluation${ent.pendingEvaluation === 1 ? "" : "s"}, ${ops.pendingRequirementsCount} active thesis student${ops.pendingRequirementsCount === 1 ? "" : "s"} with pending requirements, and ${ops.delayedStudentsCount} residency-risk student${ops.delayedStudentsCount === 1 ? "" : "s"}.`,
     );
-  }
-  if (ops.pendingRequirementsCount > 0) {
-    suggestedActions.push(
-      "Review the Thesis & Dissertation Progress Masterlist filtered to Pending Requirements in the Reports tab to clear adviser assignments and pending defense applications.",
-    );
-  }
-  if (ops.delayedStudentsCount > 0) {
-    suggestedActions.push(
-      "Follow up with students listed in the Delayed / Residency Risk Students report and coordinate progress reviews with their advisers.",
-    );
-  }
-  if (comp.failedRetakeEligible > 0) {
-    suggestedActions.push(
-      `Coordinate retake guidance for the ${comp.failedRetakeEligible} student${comp.failedRetakeEligible === 1 ? "" : "s"} eligible for a subsequent Comprehensive Examination attempt.`,
-    );
-  }
-  if (suggestedActions.length === 0) {
-    suggestedActions.push(
-      "Export the filtered rosters from the Reports tab for routine Graduate School Office documentation and monitoring.",
-    );
+    interpretation = interpParts.join(" ");
   }
 
   return {
@@ -272,10 +261,8 @@ export function buildDeterministicSummary(
     generatedAt: new Date().toISOString(),
     scopeLabel,
     focusTab,
-    executiveSummary: summaryParts.join(" "),
-    keyFindings,
-    areasForAttention,
-    suggestedActions,
+    summary,
+    interpretation,
   };
 }
 
@@ -295,7 +282,9 @@ export function buildDeterministicAnswer(
   let answer = "";
   if (/(highest|best|top|lowest).*(program|pass)/i.test(lower)) {
     const entTop = ent.highestPassingProgram;
-    const compTop = data.comprehensiveExam.byProgram[0];
+    const compTop = data.comprehensiveExam.byProgram.find(
+      (p) => p.examinees > 0,
+    );
     const parts: string[] = [];
     if (entTop) {
       parts.push(
@@ -310,13 +299,17 @@ export function buildDeterministicAnswer(
     answer =
       parts.join(" ") ||
       "There are currently no scored program examination records in this filter scope.";
-  } else if (/(thesis|dissertation|defense|delay|residency|pending|bottleneck)/i.test(lower)) {
+  } else if (
+    /(thesis|dissertation|defense|delay|residency|pending|stage|bottleneck)/i.test(
+      lower,
+    )
+  ) {
     answer = `Within ${scopeLabel}, there are ${ops.activeStudents} active thesis/dissertation students (${th.stageCounts.title} in Title Defense, ${th.stageCounts.proposal} in Proposal Defense, ${th.stageCounts.final} in Final Defense) and ${ops.completedCount} completed. Currently, ${ops.delayedStudentsCount} enrolled students are flagged for residency risk (${ops.overstayingCount} overstaying, ${ops.approachingLimitCount} approaching limit) and ${ops.pendingRequirementsCount} active thesis students have pending requirements.`;
-  } else if (/(comprehensive|comp exam|wce|dismiss)/i.test(lower)) {
-    answer = `Within ${scopeLabel}, ${comp.totalExaminees} students took the Comprehensive Examination across ${comp.totalAttempts} attempts: ${comp.passed} passed (${comp.passRate.toFixed(1)}% pass rate), ${comp.failedRetakeEligible} did not pass (retake eligible), ${comp.dismissedThirdAttempt} were dismissed on their 3rd attempt, and ${comp.pending} remain pending.`;
+  } else if (/(comprehensive|comp exam|wce|dismiss|attempt)/i.test(lower)) {
+    answer = `Within ${scopeLabel}, ${comp.totalExaminees} students took the Written Comprehensive Examination across ${comp.totalAttempts} attempts: ${comp.passed} passed (${comp.passRate.toFixed(1)}% pass rate), ${comp.failedRetakeEligible} did not pass (retake eligible), ${comp.dismissedThirdAttempt} were dismissed on their 3rd attempt, and ${comp.pending} remain pending.`;
   } else {
-    const summary = buildDeterministicSummary(data, focusTab);
-    answer = `${summary.executiveSummary} ${summary.areasForAttention[0] ?? ""}`.trim();
+    const fallback = buildDeterministicSummary(data, focusTab);
+    answer = `${fallback.summary} ${fallback.interpretation}`.trim();
   }
 
   return {
@@ -395,17 +388,17 @@ export class AdminAnalyticsAiService {
     scopeLabel: string;
     focusTab: AnalyticsFocusTab;
   }): Promise<AnalyticsAiSummaryResponse> {
-    const systemPrompt = `You are the EARIST Graduate School AI Analytics Assistant helping Graduate School administrators interpret and summarize official academic analytics reports.
+    const systemPrompt = `You are the EARIST Graduate School AI Analytics Assistant helping Graduate School administrators summarize and objectively interpret official academic analytical reports.
 
 STRICT RULES:
-1. Cite ONLY exact numbers, counts, percentages, and program names present in <LIVE_ANALYTICS_JSON>. Never invent, estimate, or extrapolate any figure or program not in the JSON.
-2. Output strictly valid JSON with this exact shape and no extra markdown code fences:
-   {"executiveSummary":"2-3 concise sentences","keyFindings":["..."],"areasForAttention":["..."],"suggestedActions":["..."]}
-3. Provide 2 to 4 concise, plain-text items in each array (no Markdown symbols like **, *, #, or backticks).
-4. Use formal, clear institutional English. Never echo JSON property names (such as highestPassingProgram or focusTab), internal database enums, vendor/AI model names (DeepSeek, OpenAI, Gemini, etc.), "Capstone", or handbook section numbers.
-5. Focus your interpretation primarily on the active report section while keeping institutional context accurate.`;
+1. Cite ONLY exact numbers, counts, percentages, and program names present in <LIVE_ANALYTICS_JSON>. Never invent, estimate, or extrapolate figures not in the JSON.
+2. Output strictly valid raw JSON with this exact 2-field shape and NO markdown code fences or bullet lists:
+   {"summary":"2 to 3 concise sentences summarizing the key figures for the active report section.","interpretation":"2 to 3 concise sentences objectively interpreting what the numbers indicate (concentrations, pass-rate comparisons, or pending items) without repeating the summary verbatim."}
+3. Stay strictly observational — summarize and interpret the data only. Do NOT give prescriptive policy advice, action plans, or workflow recommendations.
+4. Respect EARIST Graduate School workflow facts: Thesis Advisers are assigned only AFTER a student passes Title Defense (never mention advising for Title Defense students), and 3rd-attempt dismissal applies ONLY to the Written Comprehensive Examination (never mention dismissals for thesis defenses).
+5. Plain institutional English only (no Markdown **, *, #, or backticks). Never echo JSON property names, internal database enums, vendor/AI model names (DeepSeek, OpenAI, Gemini, etc.), "Capstone", or handbook section numbers.`;
 
-    const userPrompt = `<LIVE_ANALYTICS_JSON>\n${params.metricsJson}\n</LIVE_ANALYTICS_JSON>\n\nReturn ONLY the raw JSON object (no surrounding prose or code fences) summarizing this report.`;
+    const userPrompt = `<LIVE_ANALYTICS_JSON>\n${params.metricsJson}\n</LIVE_ANALYTICS_JSON>\n\nReturn ONLY the raw JSON object {"summary":"...","interpretation":"..."} for the active report section.`;
 
     const raw = await this.fetchCompletion(
       params.baseUrl,
@@ -431,44 +424,18 @@ STRICT RULES:
           ? stripped.slice(firstBrace, lastBrace + 1)
           : stripped;
       const parsed = JSON.parse(jsonText) as {
-        executiveSummary?: unknown;
-        keyFindings?: unknown;
-        areasForAttention?: unknown;
-        suggestedActions?: unknown;
+        summary?: unknown;
+        interpretation?: unknown;
       };
 
-      const executiveSummary =
-        typeof parsed.executiveSummary === "string"
-          ? sanitizeLine(parsed.executiveSummary)
+      const summary =
+        typeof parsed.summary === "string" ? sanitizeProse(parsed.summary) : "";
+      const interpretation =
+        typeof parsed.interpretation === "string"
+          ? sanitizeProse(parsed.interpretation)
           : "";
-      const keyFindings = Array.isArray(parsed.keyFindings)
-        ? parsed.keyFindings
-            .filter((v): v is string => typeof v === "string")
-            .map(sanitizeLine)
-            .filter(Boolean)
-            .slice(0, 5)
-        : [];
-      const areasForAttention = Array.isArray(parsed.areasForAttention)
-        ? parsed.areasForAttention
-            .filter((v): v is string => typeof v === "string")
-            .map(sanitizeLine)
-            .filter(Boolean)
-            .slice(0, 5)
-        : [];
-      const suggestedActions = Array.isArray(parsed.suggestedActions)
-        ? parsed.suggestedActions
-            .filter((v): v is string => typeof v === "string")
-            .map(sanitizeLine)
-            .filter(Boolean)
-            .slice(0, 5)
-        : [];
 
-      if (
-        !executiveSummary ||
-        keyFindings.length === 0 ||
-        areasForAttention.length === 0 ||
-        suggestedActions.length === 0
-      ) {
+      if (!summary || !interpretation) {
         return buildDeterministicSummary(params.analytics, params.focusTab);
       }
 
@@ -478,10 +445,8 @@ STRICT RULES:
         generatedAt: new Date().toISOString(),
         scopeLabel: params.scopeLabel,
         focusTab: params.focusTab,
-        executiveSummary,
-        keyFindings,
-        areasForAttention,
-        suggestedActions,
+        summary,
+        interpretation,
       };
     } catch {
       return buildDeterministicSummary(params.analytics, params.focusTab);
@@ -503,8 +468,9 @@ STRICT RULES:
 STRICT RULES:
 1. Answer ONLY using the exact numbers, counts, percentages, and program names in <LIVE_ANALYTICS_JSON>. Never invent or guess figures.
 2. If the administrator asks for a metric not present in <LIVE_ANALYTICS_JSON>, politely state that the metric is not available in the current filtered report.
-3. Plain text only (no Markdown **, *, #, or backticks). Keep the answer concise, formal, and directly actionable (3 to 6 sentences).
-4. Never echo JSON property names (such as highestPassingProgram or focusTab), vendor/AI model names (DeepSeek, OpenAI, Gemini, etc.), raw database enums, or "Capstone".`;
+3. Respect EARIST Graduate School workflow facts: Thesis Advisers are assigned only AFTER passing Title Defense, and 3rd-attempt dismissal applies ONLY to the Written Comprehensive Examination.
+4. Plain text only (no Markdown **, *, #, or backticks). Keep the answer concise, objective, and formal (2 to 5 sentences).
+5. Never echo JSON property names, vendor/AI model names (DeepSeek, OpenAI, Gemini, etc.), raw database enums, or "Capstone".`;
 
     const userPrompt = `<LIVE_ANALYTICS_JSON>\n${params.metricsJson}\n</LIVE_ANALYTICS_JSON>\n\nAdministrator Question: ${params.question}`;
 
@@ -524,7 +490,7 @@ STRICT RULES:
       );
     }
 
-    const cleaned = cleanAssistantReply(raw).replace(/\*\*|__|`/g, "").trim();
+    const cleaned = sanitizeProse(raw);
     if (!cleaned) {
       return buildDeterministicAnswer(
         params.analytics,
@@ -581,7 +547,9 @@ STRICT RULES:
         choices?: Array<{ message?: { content?: string } }>;
       };
       const content = payload.choices?.[0]?.message?.content;
-      return typeof content === "string" && content.trim() ? content.trim() : null;
+      return typeof content === "string" && content.trim()
+        ? content.trim()
+        : null;
     } catch {
       return null;
     } finally {

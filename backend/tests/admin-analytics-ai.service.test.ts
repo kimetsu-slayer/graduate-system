@@ -109,19 +109,22 @@ const SAMPLE_PAYLOAD: AnalyticsDashboardPayload = {
 };
 
 describe("admin-analytics-ai.service deterministic grounding", () => {
-  it("builds a grounded executive summary citing exact live numbers with zero vendor/capstone text", () => {
+  it("builds a concise summary and objective interpretation citing exact live numbers with zero vendor/capstone text", () => {
     const res = buildDeterministicSummary(SAMPLE_PAYLOAD, "overview");
     expect(res.kind).toBe("summary");
     expect(res.mode).toBe("local-summary");
-    expect(res.executiveSummary).toContain("20 applicants");
-    expect(res.executiveSummary).toContain("81.3%");
-    expect(res.executiveSummary).toContain("83.3%");
-    expect(res.keyFindings.join(" ")).toContain("Master in Business Administration");
-    expect(res.areasForAttention.join(" ")).toContain("2 entrance examinations");
-    expect(res.areasForAttention.join(" ")).toContain("2 enrolled students");
-    expect(res.suggestedActions.length).toBeGreaterThan(0);
+    expect(res.summary).toContain("20 applicants");
+    expect(res.summary).toContain("81.3%");
+    expect(res.summary).toContain("83.3%");
+    expect(res.interpretation).toContain("Master in Business Administration");
+    expect(res.interpretation).toContain("2 pending entrance evaluations");
+    expect(res.interpretation).toContain("3 active thesis students");
 
-    const combined = JSON.stringify(res).toLowerCase();
+    const thesisView = buildDeterministicSummary(SAMPLE_PAYLOAD, "thesis");
+    expect(thesisView.summary).toContain("9 students are actively progressing");
+    expect(thesisView.interpretation).toContain("Title and Proposal Defense");
+
+    const combined = JSON.stringify({ res, thesisView }).toLowerCase();
     expect(combined).not.toContain("deepseek");
     expect(combined).not.toContain("capstone");
     expect(combined).not.toContain("alignment");
@@ -143,6 +146,8 @@ describe("admin-analytics-ai.service deterministic grounding", () => {
       "Summarize current thesis delays and bottlenecks",
     );
     expect(thesisQ.answer).toContain("9 active thesis/dissertation students");
-    expect(thesisQ.answer).toContain("3 active thesis students have pending requirements");
+    expect(thesisQ.answer).toContain(
+      "3 active thesis students have pending requirements",
+    );
   });
 });

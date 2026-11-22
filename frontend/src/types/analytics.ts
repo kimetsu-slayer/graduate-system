@@ -232,10 +232,8 @@ export interface AnalyticsAiSummaryResponse {
   generatedAt: string;
   scopeLabel: string;
   focusTab: AnalyticsFocusTab;
-  executiveSummary: string;
-  keyFindings: string[];
-  areasForAttention: string[];
-  suggestedActions: string[];
+  summary: string;
+  interpretation: string;
 }
 
 export interface AnalyticsAiAnswerResponse {
