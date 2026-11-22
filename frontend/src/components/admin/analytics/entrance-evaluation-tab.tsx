@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import { Bar, Doughnut, Line } from "react-chartjs-2";
+import type { ChartOptions } from "chart.js";
 import {
   Card,
   CardContent,
@@ -195,6 +196,34 @@ export function EntranceEvaluationTab({ data }: EntranceEvaluationTabProps) {
     [],
   );
 
+  const programDistOptions = useMemo<ChartOptions<"bar">>(
+    () => ({
+      ...horizontalBarOptions,
+      scales: {
+        x: {
+          type: "linear",
+          beginAtZero: true,
+          grid: { color: EARIST_CHART_COLORS.gridBorder },
+          ticks: {
+            precision: 0,
+            color: "#4A4A5A",
+          },
+        },
+        y: {
+          type: "category",
+          grid: { display: false },
+          ticks: {
+            autoSkip: false,
+            color: "#4A4A5A",
+          },
+        },
+      },
+    }),
+    [],
+  );
+
+  const programDistHeight = Math.max(320, programPerformance.length * 32);
+
   return (
     <div className="space-y-6">
       {/* Score & Top-Program Summary Strip */}
@@ -340,15 +369,15 @@ export function EntranceEvaluationTab({ data }: EntranceEvaluationTabProps) {
         <Card className="border-(--earist-border-gray) bg-white shadow-2xs">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-bold text-(--earist-primary)">
-              Program-Wise Applicant Distribution
+              Program-Wise Applicant Distribution ({programPerformance.length} Active Programs)
             </CardTitle>
             <CardDescription className="text-xs">
-              Applicants, passed examinees, and enrolled students per graduate program
+              Applicants, passed examinees, and enrolled students per active graduate program
             </CardDescription>
           </CardHeader>
-          <CardContent className="h-80">
+          <CardContent style={{ height: programDistHeight }}>
             {programPerformance.length > 0 ? (
-              <Bar data={programDistData} options={horizontalBarOptions} />
+              <Bar data={programDistData} options={programDistOptions} />
             ) : (
               <div className="flex h-full items-center justify-center text-xs text-(--earist-body-text)">
                 No program applicant data in the selected period.

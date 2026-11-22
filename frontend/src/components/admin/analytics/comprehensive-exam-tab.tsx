@@ -102,10 +102,19 @@ export function ComprehensiveExamTab({ data }: ComprehensiveExamTabProps) {
             callback: (val: string | number) => `${val}%`,
           },
         },
+        y: {
+          ...horizontalBarOptions.scales?.y,
+          ticks: {
+            ...horizontalBarOptions.scales?.y?.ticks,
+            autoSkip: false,
+          },
+        },
       },
     }),
     [],
   );
+
+  const byProgramChartHeight = Math.max(300, byProgram.length * 30);
 
   const trendChartData = useMemo(
     () => ({
@@ -170,13 +179,13 @@ export function ComprehensiveExamTab({ data }: ComprehensiveExamTabProps) {
         <Card className="border-(--earist-border-gray) bg-white shadow-2xs lg:col-span-7">
           <CardHeader className="pb-2">
             <CardTitle className="text-sm font-bold text-(--earist-primary)">
-              Pass Rate by Program
+              Pass Rate by Program ({byProgram.length} Active Programs)
             </CardTitle>
             <CardDescription className="text-xs">
-              Percentage of evaluated examinees who passed per graduate program
+              Percentage of evaluated examinees who passed per active graduate program
             </CardDescription>
           </CardHeader>
-          <CardContent className="h-72">
+          <CardContent style={{ height: byProgramChartHeight }}>
             {byProgram.length > 0 ? (
               <Bar data={byProgramChartData} options={byProgramBarOptions} />
             ) : (

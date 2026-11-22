@@ -245,6 +245,7 @@ function normalizeDegreeLevelFilter(
 
 function shortProgramCode(program: {
   programCode: string | null;
+  majorName?: string | null;
   programName: string;
 }): string {
   const code = (program.programCode ?? "").trim();
@@ -252,6 +253,51 @@ function shortProgramCode(program: {
   return program.programName.length > 18
     ? `${program.programName.slice(0, 16)}…`
     : program.programName;
+}
+
+/**
+ * Build a distinct, readable short chart label for every active program.
+ * When multiple active programs share the same `programCode` (e.g. MAEd, MAT,
+ * or future multi-major programs), automatically appends the `majorName` from DB
+ * so every program renders distinctly without hardcoding any program list.
+ */
+function buildDistinctProgramLabels(
+  programs: Array<{
+    id: string;
+    programCode: string | null;
+    majorName: string | null;
+    programName: string;
+  }>,
+): Map<string, string> {
+  const codeCounts = new Map<string, number>();
+  for (const p of programs) {
+    const code = shortProgramCode(p).toLowerCase();
+    codeCounts.set(code, (codeCounts.get(code) ?? 0) + 1);
+  }
+
+  const labels = new Map<string, string>();
+  for (const p of programs) {
+    const baseCode = shortProgramCode(p);
+    const isShared = (codeCounts.get(baseCode.toLowerCase()) ?? 0) > 1;
+    const major = (p.majorName ?? "").trim();
+
+    if (isShared && major) {
+      const compactMajor = major
+        .replace(/\band\b/gi, "&")
+        .replace(/Technology/gi, "Tech")
+        .replace(/Administration/gi, "Admin")
+        .replace(/\s+/g, " ")
+        .trim();
+      const combined = `${baseCode} - ${compactMajor}`;
+      labels.set(
+        p.id,
+        combined.length > 32 ? `${combined.slice(0, 30)}…` : combined,
+      );
+    } else {
+      labels.set(p.id, baseCode);
+    }
+  }
+  return labels;
 }
 
 export class AdminAnalyticsService {
@@ -265,6 +311,7 @@ export class AdminAnalyticsService {
           select: {
             id: true,
             programCode: true,
+            majorName: true,
             programName: true,
             programType: true,
             maxResidencyYears: true,
@@ -523,9 +570,11 @@ export class AdminAnalyticsService {
     const availablePeriods = buildAvailablePeriodOptions(allRecordDates, cycleConfig, now);
     const currentPeriod = describeCurrentAcademicPeriod(cycleConfig, now);
 
+    const programLabelById = buildDistinctProgramLabels(allPrograms);
+
     const programs: AnalyticsProgramRef[] = allPrograms.map((p) => ({
       id: p.id,
-      programCode: shortProgramCode(p),
+      programCode: programLabelById.get(p.id) ?? shortProgramCode(p),
       programName: p.programName,
       degreeLevel: p.programType,
     }));
@@ -635,6 +684,7 @@ export class AdminAnalyticsService {
       currentPeriod,
       availablePeriods,
       programs,
+      programLabelById,
       scopedPrograms,
       appliedFilters,
       dateWindow,
@@ -699,7 +749,7 @@ export class AdminAnalyticsService {
     for (const p of snap.scopedPrograms) {
       programPerfMap.set(p.id, {
         programId: p.id,
-        programCode: shortProgramCode(p),
+        programCode: snap.programLabelById.get(p.id) ?? shortProgramCode(p),
         programName: p.programName,
         degreeLevel: p.programType,
         applicants: 0,
@@ -816,7 +866,6 @@ export class AdminAnalyticsService {
     const programPerformance: EntranceProgramPerformance[] = Array.from(
       programPerfMap.values(),
     )
-      .filter((r) => r.applicants > 0 || r.examinees > 0)
       .map((r) => {
         const scored = r.passed + r.passedReconsidered + r.failed;
         return {
@@ -911,6 +960,20 @@ export class AdminAnalyticsService {
     let compPending = 0;
 
     const compProgramMap = new Map<string, CompExamProgramSummary>();
+    for (const p of snap.scopedPrograms) {
+      compProgramMap.set(p.id, {
+        programId: p.id,
+        programCode: snap.programLabelById.get(p.id) ?? shortProgramCode(p),
+        programName: p.programName,
+        degreeLevel: p.programType,
+        examinees: 0,
+        passed: 0,
+        failed: 0,
+        dismissed: 0,
+        pending: 0,
+        passRate: 0,
+      });
+    }
 
     for (const [studentId, attempts] of compAttemptsByStudent.entries()) {
       const resolved = resolveStudentCompExamOutcome(attempts);
@@ -920,7 +983,7 @@ export class AdminAnalyticsService {
       if (!pRow) {
         pRow = {
           programId: program.id,
-          programCode: shortProgramCode(program),
+          programCode: snap.programLabelById.get(program.id) ?? shortProgramCode(program),
           programName: program.programName,
           degreeLevel: program.programType,
           examinees: 0,
