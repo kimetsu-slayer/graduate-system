@@ -962,27 +962,47 @@ async function main() {
     }
 
     if (state.status === "PASSED" || state.status === "FAILED") {
-      const totalScore = (state.mcq ?? 0) + (state.essay ?? 0);
+      const mcq = state.mcq ?? 0;
+      const essay = state.essay ?? 0;
+      const totalScore = mcq + essay;
+      const seededScoringBasis = {
+        version: 1,
+        applicationId: app.id,
+        mcqQuestionCount: 70,
+        mcqCorrectCount: mcq,
+        mcqPointsPerCorrectItem: "1",
+        mcqEarnedPoints: String(mcq),
+        mcqMaximumPoints: "70",
+        essayScore: String(essay),
+        essayMaximum: "30",
+        finalEarnedPoints: String(totalScore),
+        maximumPossiblePoints: "100",
+        passingThreshold: "70",
+        passingThresholdUnit: "PERCENT",
+        result: state.status,
+      };
       await prisma.entranceExamScore.upsert({
         where: { applicationId: app.id },
         update: {
-          multipleChoiceScore: state.mcq ?? 0,
-          essayScore: state.essay ?? 0,
+          multipleChoiceScore: mcq,
+          essayScore: essay,
           totalScore,
           status: state.status,
           gradedById: adminUser.id,
           essayEvaluatedAt: slot.examDate,
           scoredAt: slot.examDate,
+          scoringBasis: seededScoringBasis,
         },
         create: {
           applicationId: app.id,
-          multipleChoiceScore: state.mcq ?? 0,
-          essayScore: state.essay ?? 0,
+          multipleChoiceScore: mcq,
+          essayScore: essay,
           totalScore,
           status: state.status,
           gradedById: adminUser.id,
           essayEvaluatedAt: slot.examDate,
           scoredAt: slot.examDate,
+          scoringBasis: seededScoringBasis,
         },
       });
     } else if (state.status === "TAKEN") {
