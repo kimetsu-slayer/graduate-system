@@ -179,13 +179,13 @@ export default function FacultyEssayEvaluationDetailPage() {
             </p>
           </div>
 
-          <EssayGrammarAnalysisCard
+          <EssayEvaluationPanel
+            key={applicationId}
             applicationId={applicationId}
             evaluation={record.essayEvaluation}
           />
 
-          <EssayEvaluationPanel
-            key={applicationId}
+          <EssayGrammarAnalysisCard
             applicationId={applicationId}
             evaluation={record.essayEvaluation}
           />

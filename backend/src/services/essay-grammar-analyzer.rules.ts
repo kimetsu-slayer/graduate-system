@@ -683,8 +683,9 @@ export function extractSentenceSpans(text: string): SentenceSpan[] {
   for (let i = sentenceStart; i < text.length; i++) {
     const ch = text[i];
 
-    // Paragraph break (double newline) ends the current sentence
-    if (ch === "\n" && i + 1 < text.length && text[i + 1] === "\n") {
+    // Any line break ends the current sentence/paragraph so single-newline
+    // paragraphs and headings never merge into the following line.
+    if (ch === "\n" || ch === "\r") {
       const slice = text.slice(sentenceStart, i).trim();
       if (slice) {
         const words = slice.match(/[A-Za-z0-9]+(?:['’-][A-Za-z0-9]+)*/g) ?? [];
@@ -829,7 +830,9 @@ export function computeMechanicsScore(
   // Normalize against length so longer essays are not penalized unfairly relative to short ones
   const lengthScale = Math.max(1, wordCount / 80);
   const normalizedPenalty = weightedPenalty / lengthScale;
-  return Math.max(0, Math.min(100, Math.round(100 - normalizedPenalty)));
+  const score = Math.max(0, Math.min(100, Math.round(100 - normalizedPenalty)));
+  // Never display 100% when one or more issues were detected
+  return Math.min(99, score);
 }
 
 export function computeEssayMetrics(
@@ -842,7 +845,7 @@ export function computeEssayMetrics(
     : [];
   const wordCount = words.length;
   const paragraphs = trimmed
-    ? trimmed.split(/\n\s*\n+/).filter((p) => p.trim().length > 0)
+    ? trimmed.split(/\r?\n+/).filter((p) => p.trim().length > 0)
     : [];
   const paragraphCount = paragraphs.length;
   const sentences = extractSentenceSpans(responseText);

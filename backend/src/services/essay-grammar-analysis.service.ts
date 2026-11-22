@@ -12,8 +12,8 @@ import {
   type EssayGrammarSeverity,
 } from "./essay-grammar-analyzer.rules";
 
-const ESSAY_LLM_TIMEOUT_MS = 20_000;
-const ESSAY_LLM_MAX_TOKENS = 1800;
+const ESSAY_LLM_TIMEOUT_MS = 45_000;
+const ESSAY_LLM_MAX_TOKENS = 8192;
 const MAX_ESSAY_CHARS_FOR_LLM = 8000;
 const MAX_LLM_ISSUES = 25;
 
@@ -215,6 +215,7 @@ STRICT RULES:
         model: params.model,
         temperature: 0.0,
         max_tokens: ESSAY_LLM_MAX_TOKENS,
+        response_format: { type: "json_object" },
         messages: [
           { role: "system", content: systemPrompt },
           { role: "user", content: userPrompt },

@@ -125,7 +125,7 @@ export function EssayGrammarAnalysisCard({
   evaluation: EssayEvaluation | null | undefined;
 }) {
   const [categoryFilter, setCategoryFilter] = useState<CategoryFilter>("ALL");
-  const [showHighlights, setShowHighlights] = useState(true);
+  const [showHighlights, setShowHighlights] = useState(false);
   const [selectedIssueId, setSelectedIssueId] = useState<string | null>(null);
 
   const isEvaluatable =
@@ -454,6 +454,9 @@ export function EssayGrammarAnalysisCard({
                 {filteredIssues.map((issue) => {
                   const meta = CATEGORY_META[issue.category];
                   const isSelected = selectedIssueId === issue.id;
+                  const isAdvisory =
+                    issue.ruleId === "LONG_SENTENCE" ||
+                    issue.severity === "INFO";
                   return (
                     <li
                       key={issue.id}
@@ -476,25 +479,40 @@ export function EssayGrammarAnalysisCard({
                         >
                           {meta.label}
                         </Badge>
-                        <span className="rounded bg-red-50 px-1.5 py-0.5 font-mono text-xs text-red-800 line-through">
-                          {issue.originalText}
-                        </span>
-                        {issue.suggestion ? (
+                        {isAdvisory ? (
                           <>
-                            <span
-                              className="text-xs text-(--earist-body-text)"
-                              aria-hidden="true"
-                            >
-                              →
+                            <span className="rounded bg-sky-50 px-1.5 py-0.5 text-xs font-medium text-sky-900">
+                              &ldquo;{issue.originalText}&hellip;&rdquo;
                             </span>
-                            <span className="rounded bg-emerald-50 px-1.5 py-0.5 font-mono text-xs font-medium text-emerald-800">
-                              {issue.suggestion}
-                            </span>
+                            {issue.suggestion ? (
+                              <span className="text-xs text-(--earist-body-text)">
+                                {issue.suggestion}
+                              </span>
+                            ) : null}
                           </>
                         ) : (
-                          <span className="text-xs italic text-(--earist-body-text)">
-                            (remove extra space)
-                          </span>
+                          <>
+                            <span className="rounded bg-red-50 px-1.5 py-0.5 font-mono text-xs text-red-800 line-through">
+                              {issue.originalText}
+                            </span>
+                            {issue.suggestion ? (
+                              <>
+                                <span
+                                  className="text-xs text-(--earist-body-text)"
+                                  aria-hidden="true"
+                                >
+                                  →
+                                </span>
+                                <span className="rounded bg-emerald-50 px-1.5 py-0.5 font-mono text-xs font-medium text-emerald-800">
+                                  {issue.suggestion}
+                                </span>
+                              </>
+                            ) : (
+                              <span className="text-xs italic text-(--earist-body-text)">
+                                (remove extra space)
+                              </span>
+                            )}
+                          </>
                         )}
                       </div>
                       <p className="mt-1.5 text-xs leading-relaxed text-(--earist-body-text)">
