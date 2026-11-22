@@ -1,0 +1,21 @@
+id,condition,conditionLabel,program,executionMode,wordCount,sentenceCount,mechanicsScore,expectedIssues,detectedIssues,tp,fp,fn,precisionPct,recallPct,f1Pct,cleanDefectiveMatch,latencyMs
+EG-01-A,EG-01,Clean Academic Essays,Master in Business Administration (MBA),llm,78,4,100,0,0,0,0,0,100,100,100,PASS,2533.88
+EG-01-B,EG-01,Clean Academic Essays,Master of Arts in Education major in Administration and Supervision (MAEd),llm,74,4,100,0,0,0,0,0,100,100,100,PASS,1832.83
+EG-01-C,EG-01,Clean Academic Essays,Doctor of Education major in Educational Management (Ed.D.-EM),llm,75,4,100,0,0,0,0,0,100,100,100,PASS,2972.93
+EG-01-D,EG-01,Clean Academic Essays,Master of Science in Mathematics (MSM),llm,64,4,100,0,0,0,0,0,100,100,100,PASS,1850.08
+EG-02-A,EG-02,Grammar & Morphosyntactic Errors,Master in Public Administration (MPA),llm,33,2,82,4,4,4,0,0,100,100,100,PASS,3407.67
+EG-02-B,EG-02,Grammar & Morphosyntactic Errors,Master of Arts in Industrial Psychology (MAIP),llm,32,2,78,5,5,5,0,0,100,100,100,PASS,4460.02
+EG-02-C,EG-02,Grammar & Morphosyntactic Errors,Master of Arts in Teaching major in Science (MAT),llm,27,2,78,5,5,5,0,0,100,100,100,PASS,5860.05
+EG-02-D,EG-02,Grammar & Morphosyntactic Errors,Doctor of Business Administration (DBA),llm,30,2,78,5,5,5,0,0,100,100,100,PASS,4756.83
+EG-03-A,EG-03,Spelling & Typographical Errors,Master of Arts in Education major in Guidance and Counseling (MAEd),llm,24,2,84,4,4,4,0,0,100,100,100,PASS,4271.74
+EG-03-B,EG-03,Spelling & Typographical Errors,Master of Arts in Education major in Special Education (MAEd),llm,23,2,84,4,4,4,0,0,100,100,100,PASS,3562.91
+EG-03-C,EG-03,Spelling & Typographical Errors,Doctor of Public Administration (DPA),llm,23,2,80,5,5,5,0,0,100,100,100,PASS,4135.62
+EG-03-D,EG-03,Spelling & Typographical Errors,Master of Arts in Teaching major in Mathematics (MAT),llm,20,2,75,6,6,6,0,0,100,100,100,PASS,4256.02
+EG-04-A,EG-04,Punctuation & Mechanics Errors,Master in Business Administration (MBA),llm,17,2,88,4,4,4,0,0,100,100,100,PASS,6730.96
+EG-04-B,EG-04,Punctuation & Mechanics Errors,Doctor of Philosophy in Industrial Psychology (PhD-IP),llm,16,2,88,5,5,5,0,0,100,100,100,PASS,3106.2
+EG-04-C,EG-04,Punctuation & Mechanics Errors,Master of Arts in Industrial Education major in HRM (MAIE),llm,20,2,88,4,4,3,1,1,75,75,75,PASS,7834.46
+EG-04-D,EG-04,Punctuation & Mechanics Errors,Master of Arts in Teaching major in Electronics Technology (MAT),llm,22,2,93,3,3,3,0,0,100,100,100,PASS,6288.06
+EG-05-A,EG-05,Mixed Multi-Error & Academic Style Essays,Master in Business Administration (MBA),local-grammar,26,2,79,7,7,7,0,0,100,100,100,PASS,8921.16
+EG-05-B,EG-05,Mixed Multi-Error & Academic Style Essays,Master of Arts in Education major in Administration and Supervision (MAEd),local-grammar,24,2,79,7,7,7,0,0,100,100,100,PASS,8868.35
+EG-05-C,EG-05,Mixed Multi-Error & Academic Style Essays,Master of Arts in Teaching major in Electrical Technology (MAT),llm,54,1,97,1,2,1,1,0,50,100,66.67,PASS,7040.74
+EG-05-D,EG-05,Mixed Multi-Error & Academic Style Essays,Master in Public Administration (MPA),llm,29,2,80,5,5,5,0,0,100,100,100,PASS,7139.36

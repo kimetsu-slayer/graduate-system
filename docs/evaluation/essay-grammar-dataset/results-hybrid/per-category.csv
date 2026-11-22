@@ -1,0 +1,5 @@
+category,expectedIssues,tp,fp,fn,precisionPct,recallPct,f1Pct
+GRAMMAR,25,25,1,0,96.15,100,98.04
+SPELLING,23,23,0,0,100,100,100
+PUNCTUATION,22,21,0,1,100,95.45,97.67
+STYLE,4,4,1,0,80,100,88.89

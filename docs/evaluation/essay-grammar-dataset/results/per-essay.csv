@@ -1,0 +1,21 @@
+id,condition,conditionLabel,program,executionMode,wordCount,sentenceCount,mechanicsScore,expectedIssues,detectedIssues,tp,fp,fn,precisionPct,recallPct,f1Pct,cleanDefectiveMatch,latencyMs
+EG-01-A,EG-01,Clean Academic Essays,Master in Business Administration (MBA),local-grammar,78,4,100,0,0,0,0,0,100,100,100,PASS,8.06
+EG-01-B,EG-01,Clean Academic Essays,Master of Arts in Education major in Administration and Supervision (MAEd),local-grammar,74,4,100,0,0,0,0,0,100,100,100,PASS,1.37
+EG-01-C,EG-01,Clean Academic Essays,Doctor of Education major in Educational Management (Ed.D.-EM),local-grammar,75,4,100,0,0,0,0,0,100,100,100,PASS,0.32
+EG-01-D,EG-01,Clean Academic Essays,Master of Science in Mathematics (MSM),local-grammar,64,4,100,0,0,0,0,0,100,100,100,PASS,0.19
+EG-02-A,EG-02,Grammar & Morphosyntactic Errors,Master in Public Administration (MPA),local-grammar,33,2,82,4,4,4,0,0,100,100,100,PASS,1.25
+EG-02-B,EG-02,Grammar & Morphosyntactic Errors,Master of Arts in Industrial Psychology (MAIP),local-grammar,32,2,78,5,5,5,0,0,100,100,100,PASS,0.33
+EG-02-C,EG-02,Grammar & Morphosyntactic Errors,Master of Arts in Teaching major in Science (MAT),local-grammar,27,2,78,5,5,5,0,0,100,100,100,PASS,0.92
+EG-02-D,EG-02,Grammar & Morphosyntactic Errors,Doctor of Business Administration (DBA),local-grammar,30,2,78,5,5,5,0,0,100,100,100,PASS,0.24
+EG-03-A,EG-03,Spelling & Typographical Errors,Master of Arts in Education major in Guidance and Counseling (MAEd),local-grammar,24,2,84,4,4,4,0,0,100,100,100,PASS,0.1
+EG-03-B,EG-03,Spelling & Typographical Errors,Master of Arts in Education major in Special Education (MAEd),local-grammar,23,2,84,4,4,4,0,0,100,100,100,PASS,0.09
+EG-03-C,EG-03,Spelling & Typographical Errors,Doctor of Public Administration (DPA),local-grammar,23,2,80,5,5,5,0,0,100,100,100,PASS,0.11
+EG-03-D,EG-03,Spelling & Typographical Errors,Master of Arts in Teaching major in Mathematics (MAT),local-grammar,20,2,76,6,6,6,0,0,100,100,100,PASS,0.1
+EG-04-A,EG-04,Punctuation & Mechanics Errors,Master in Business Administration (MBA),local-grammar,17,2,90,4,4,4,0,0,100,100,100,PASS,0.42
+EG-04-B,EG-04,Punctuation & Mechanics Errors,Doctor of Philosophy in Industrial Psychology (PhD-IP),local-grammar,16,2,88,5,5,5,0,0,100,100,100,PASS,0.16
+EG-04-C,EG-04,Punctuation & Mechanics Errors,Master of Arts in Industrial Education major in HRM (MAIE),local-grammar,20,2,90,4,4,4,0,0,100,100,100,PASS,0.14
+EG-04-D,EG-04,Punctuation & Mechanics Errors,Master of Arts in Teaching major in Electronics Technology (MAT),local-grammar,22,2,93,3,3,3,0,0,100,100,100,PASS,0.12
+EG-05-A,EG-05,Mixed Multi-Error & Academic Style Essays,Master in Business Administration (MBA),local-grammar,26,2,79,7,7,7,0,0,100,100,100,PASS,0.15
+EG-05-B,EG-05,Mixed Multi-Error & Academic Style Essays,Master of Arts in Education major in Administration and Supervision (MAEd),local-grammar,24,2,79,7,7,7,0,0,100,100,100,PASS,0.11
+EG-05-C,EG-05,Mixed Multi-Error & Academic Style Essays,Master of Arts in Teaching major in Electrical Technology (MAT),local-grammar,54,1,99,1,1,1,0,0,100,100,100,PASS,0.2
+EG-05-D,EG-05,Mixed Multi-Error & Academic Style Essays,Master in Public Administration (MPA),local-grammar,29,2,80,5,5,5,0,0,100,100,100,PASS,0.14

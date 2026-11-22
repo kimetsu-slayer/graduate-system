@@ -1,0 +1,167 @@
+{
+  "evaluatedAt": "2026-11-22T20:16:41.076Z",
+  "requestedMode": "local",
+  "llmActiveEssays": 0,
+  "totalEssays": 20,
+  "totalExpectedIssues": 74,
+  "truePositives": 74,
+  "falsePositives": 0,
+  "falseNegatives": 0,
+  "precisionPct": 100,
+  "recallPct": 100,
+  "f1ScorePct": 100,
+  "categoryClassificationAccuracyPct": 100,
+  "suggestionMatchAccuracyPct": 100,
+  "cleanEssaySpecificityPct": 100,
+  "cleanEssayFalsePositiveRatePct": 0,
+  "essayClassificationAccuracyPct": 100,
+  "avgLatencyMs": 0.73,
+  "technicalChecklistPassed": 6,
+  "technicalChecklistTotal": 6,
+  "technicalChecklist": [
+    {
+      "code": "TC-01",
+      "check": "Exact Verbatim Span Offset Grounding",
+      "status": "PASS"
+    },
+    {
+      "code": "TC-02",
+      "check": "Zero Overlapping Inline Highlight Spans",
+      "status": "PASS"
+    },
+    {
+      "code": "TC-03",
+      "check": "Clean Academic Essay Specificity (0 False Positives on EG-01)",
+      "status": "PASS"
+    },
+    {
+      "code": "TC-04",
+      "check": "Assistive-Only Ethics Guardrail (Zero Score/Verdict Recommendations)",
+      "status": "PASS"
+    },
+    {
+      "code": "TC-05",
+      "check": "Zero AI Vendor/Model Leakage & Plain Institutional Prose",
+      "status": "PASS"
+    },
+    {
+      "code": "TC-06",
+      "check": "Blank Response Fail-Safe & Quantitative Metric Consistency",
+      "status": "PASS"
+    }
+  ],
+  "perCondition": [
+    {
+      "condition": "EG-01",
+      "conditionLabel": "Clean Academic Essays",
+      "essays": 4,
+      "expectedIssues": 0,
+      "tp": 0,
+      "fp": 0,
+      "fn": 0,
+      "precisionPct": 100,
+      "recallPct": 100,
+      "f1Pct": 100,
+      "essayClassificationAccuracyPct": 100,
+      "avgLatencyMs": 2.49
+    },
+    {
+      "condition": "EG-02",
+      "conditionLabel": "Grammar & Morphosyntactic Errors",
+      "essays": 4,
+      "expectedIssues": 19,
+      "tp": 19,
+      "fp": 0,
+      "fn": 0,
+      "precisionPct": 100,
+      "recallPct": 100,
+      "f1Pct": 100,
+      "essayClassificationAccuracyPct": 100,
+      "avgLatencyMs": 0.69
+    },
+    {
+      "condition": "EG-03",
+      "conditionLabel": "Spelling & Typographical Errors",
+      "essays": 4,
+      "expectedIssues": 19,
+      "tp": 19,
+      "fp": 0,
+      "fn": 0,
+      "precisionPct": 100,
+      "recallPct": 100,
+      "f1Pct": 100,
+      "essayClassificationAccuracyPct": 100,
+      "avgLatencyMs": 0.1
+    },
+    {
+      "condition": "EG-04",
+      "conditionLabel": "Punctuation & Mechanics Errors",
+      "essays": 4,
+      "expectedIssues": 16,
+      "tp": 16,
+      "fp": 0,
+      "fn": 0,
+      "precisionPct": 100,
+      "recallPct": 100,
+      "f1Pct": 100,
+      "essayClassificationAccuracyPct": 100,
+      "avgLatencyMs": 0.21
+    },
+    {
+      "condition": "EG-05",
+      "conditionLabel": "Mixed Multi-Error & Academic Style Essays",
+      "essays": 4,
+      "expectedIssues": 20,
+      "tp": 20,
+      "fp": 0,
+      "fn": 0,
+      "precisionPct": 100,
+      "recallPct": 100,
+      "f1Pct": 100,
+      "essayClassificationAccuracyPct": 100,
+      "avgLatencyMs": 0.15
+    }
+  ],
+  "perCategory": [
+    {
+      "category": "GRAMMAR",
+      "expectedIssues": 25,
+      "tp": 25,
+      "fp": 0,
+      "fn": 0,
+      "precisionPct": 100,
+      "recallPct": 100,
+      "f1Pct": 100
+    },
+    {
+      "category": "SPELLING",
+      "expectedIssues": 23,
+      "tp": 23,
+      "fp": 0,
+      "fn": 0,
+      "precisionPct": 100,
+      "recallPct": 100,
+      "f1Pct": 100
+    },
+    {
+      "category": "PUNCTUATION",
+      "expectedIssues": 22,
+      "tp": 22,
+      "fp": 0,
+      "fn": 0,
+      "precisionPct": 100,
+      "recallPct": 100,
+      "f1Pct": 100
+    },
+    {
+      "category": "STYLE",
+      "expectedIssues": 4,
+      "tp": 4,
+      "fp": 0,
+      "fn": 0,
+      "precisionPct": 100,
+      "recallPct": 100,
+      "f1Pct": 100
+    }
+  ]
+}

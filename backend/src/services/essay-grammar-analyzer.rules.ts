@@ -1695,10 +1695,10 @@ export function detectDeterministicIssues(text: string): EssayGrammarIssue[] {
   // 3. PUNCTUATION & MECHANICS
   // -------------------------------------------------------------------------
 
-  // 3a. Standalone lowercase pronoun "i" (" i ", " i'm", " i've", " i'll", " i'd")
+  // 3a. Standalone lowercase pronoun "i" (" i ", ".i ", " i'm", " i've", " i'll", " i'd")
   collectRegexIssues(
     text,
-    /(^|[\s("“])(i)(?=$|[\s.,;:!?)"”]|['’](?:m|ve|ll|d)\b)/gm,
+    /(^|[\s("“.!?])(i)(?=$|[\s.,;:!?)"”]|['’](?:m|ve|ll|d)\b)/gm,
     (m) => {
       const prefix = m[1];
       const pos = m.index + prefix.length;
@@ -1862,11 +1862,11 @@ export function detectDeterministicIssues(text: string): EssayGrammarIssue[] {
       category: "PUNCTUATION",
       severity: "INFO",
       ruleId: "MULTIPLE_SPACES",
-      originalText: m[0],
-      suggestion: `${m[1]} ${m[3]}`,
+      originalText: m[2],
+      suggestion: " ",
       explanation: `Multiple consecutive spaces detected. Use a single space between words.`,
-      offset: m.index,
-      length: m[0].length,
+      offset: m.index + m[1].length,
+      length: m[2].length,
       source: "rule",
     }),
     candidates,
