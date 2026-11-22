@@ -3,6 +3,8 @@ import type { TextEmphasisSpan, StructuredStimulusEmphasis } from "../lib/text-e
 export interface ApplicantStatus {
   applicationId?: string | null;
   examStatus?: string;
+  effectiveExamStatus?: string;
+  hasPassedExam?: boolean;
   canBookExam?: boolean;
   canAppealMissedExam?: boolean;
   programId: string;

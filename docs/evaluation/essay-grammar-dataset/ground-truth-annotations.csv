@@ -1,0 +1,92 @@
+essayId,condition,conditionLabel,program,issueNumber,category,ruleType,originalText,expectedSuggestion
+EG-02-A,EG-02,Grammar & Morphosyntactic Errors,Master in Public Administration (MPA),1,GRAMMAR,SUBJECT_VERB_AGREEMENT,students is,students are
+EG-02-A,EG-02,Grammar & Morphosyntactic Errors,Master in Public Administration (MPA),2,GRAMMAR,ARTICLE_USAGE,a academic,an academic
+EG-02-A,EG-02,Grammar & Morphosyntactic Errors,Master in Public Administration (MPA),3,GRAMMAR,SUBJECT_VERB_AGREEMENT,this research are,this research is
+EG-02-A,EG-02,Grammar & Morphosyntactic Errors,Master in Public Administration (MPA),4,GRAMMAR,MODAL_VERB_FORM,will improves,will improve
+EG-02-B,EG-02,Grammar & Morphosyntactic Errors,Master of Arts in Industrial Psychology (MAIP),1,GRAMMAR,EXISTENTIAL_AGREEMENT,There is many,There are many
+EG-02-B,EG-02,Grammar & Morphosyntactic Errors,Master of Arts in Industrial Psychology (MAIP),2,GRAMMAR,SUBJECT_VERB_AGREEMENT,employees has,employees have
+EG-02-B,EG-02,Grammar & Morphosyntactic Errors,Master of Arts in Industrial Psychology (MAIP),3,GRAMMAR,PERFECT_PARTICIPLE,has went,has gone
+EG-02-B,EG-02,Grammar & Morphosyntactic Errors,Master of Arts in Industrial Psychology (MAIP),4,GRAMMAR,ARTICLE_USAGE,an university,a university
+EG-02-B,EG-02,Grammar & Morphosyntactic Errors,Master of Arts in Industrial Psychology (MAIP),5,GRAMMAR,CONFUSED_WORD_ITS,it's impact,its impact
+EG-02-C,EG-02,Grammar & Morphosyntactic Errors,Master of Arts in Teaching major in Science (MAT),1,GRAMMAR,DOUBLE_COMPARATIVE,more better,better
+EG-02-C,EG-02,Grammar & Morphosyntactic Errors,Master of Arts in Teaching major in Science (MAT),2,GRAMMAR,CONFUSED_WORD_THAN_THEN,then,than
+EG-02-C,EG-02,Grammar & Morphosyntactic Errors,Master of Arts in Teaching major in Science (MAT),3,GRAMMAR,AUXILIARY_VERB_FORM,did not went,did not go
+EG-02-C,EG-02,Grammar & Morphosyntactic Errors,Master of Arts in Teaching major in Science (MAT),4,GRAMMAR,DETERMINER_AGREEMENT,this challenges,these challenges
+EG-02-C,EG-02,Grammar & Morphosyntactic Errors,Master of Arts in Teaching major in Science (MAT),5,GRAMMAR,INFINITIVE_VERB_FORM,to improved,to improve
+EG-02-D,EG-02,Grammar & Morphosyntactic Errors,Doctor of Business Administration (DBA),1,GRAMMAR,CONFUSED_WORD_THERE_THEIR,Their is,There is
+EG-02-D,EG-02,Grammar & Morphosyntactic Errors,Doctor of Business Administration (DBA),2,GRAMMAR,CONFUSED_WORD_AFFECT_EFFECT,will effect,will affect
+EG-02-D,EG-02,Grammar & Morphosyntactic Errors,Doctor of Business Administration (DBA),3,GRAMMAR,MODAL_OF_HAVE,should of,should have
+EG-02-D,EG-02,Grammar & Morphosyntactic Errors,Doctor of Business Administration (DBA),4,GRAMMAR,DETERMINER_AGREEMENT,these study,this study
+EG-02-D,EG-02,Grammar & Morphosyntactic Errors,Doctor of Business Administration (DBA),5,GRAMMAR,CONFUSED_WORD_AFFECT_EFFECT,positive affect,positive effect
+EG-03-A,EG-03,Spelling & Typographical Errors,Master of Arts in Education major in Guidance and Counseling (MAEd),1,SPELLING,SPELLING_LEXICON,reserch,research
+EG-03-A,EG-03,Spelling & Typographical Errors,Master of Arts in Education major in Guidance and Counseling (MAEd),2,SPELLING,SPELLING_LEXICON,importnat,important
+EG-03-A,EG-03,Spelling & Typographical Errors,Master of Arts in Education major in Guidance and Counseling (MAEd),3,SPELLING,SPELLING_LEXICON,developement,development
+EG-03-A,EG-03,Spelling & Typographical Errors,Master of Arts in Education major in Guidance and Counseling (MAEd),4,SPELLING,SPELLING_LEXICON,proffesional,professional
+EG-03-B,EG-03,Spelling & Typographical Errors,Master of Arts in Education major in Special Education (MAEd),1,SPELLING,SPELLING_LEXICON,enviroment,environment
+EG-03-B,EG-03,Spelling & Typographical Errors,Master of Arts in Education major in Special Education (MAEd),2,SPELLING,SPELLING_LEXICON,studnets,students
+EG-03-B,EG-03,Spelling & Typographical Errors,Master of Arts in Education major in Special Education (MAEd),3,SPELLING,SPELLING_LEXICON,oppurtunity,opportunity
+EG-03-B,EG-03,Spelling & Typographical Errors,Master of Arts in Education major in Special Education (MAEd),4,SPELLING,SPELLING_LEXICON,acheive,achieve
+EG-03-C,EG-03,Spelling & Typographical Errors,Doctor of Public Administration (DPA),1,SPELLING,SPELLING_LEXICON,goverment,government
+EG-03-C,EG-03,Spelling & Typographical Errors,Doctor of Public Administration (DPA),2,SPELLING,SPELLING_LEXICON,managment,management
+EG-03-C,EG-03,Spelling & Typographical Errors,Doctor of Public Administration (DPA),3,SPELLING,SPELLING_LEXICON,teh,the
+EG-03-C,EG-03,Spelling & Typographical Errors,Doctor of Public Administration (DPA),4,SPELLING,FUSED_WORDS,Alot,A lot
+EG-03-C,EG-03,Spelling & Typographical Errors,Doctor of Public Administration (DPA),5,SPELLING,SPELLING_LEXICON,thier,their
+EG-03-D,EG-03,Spelling & Typographical Errors,Master of Arts in Teaching major in Mathematics (MAT),1,SPELLING,DUPLICATE_WORD,the the,the
+EG-03-D,EG-03,Spelling & Typographical Errors,Master of Arts in Teaching major in Mathematics (MAT),2,SPELLING,SPELLING_LEXICON,curiculum,curriculum
+EG-03-D,EG-03,Spelling & Typographical Errors,Master of Arts in Teaching major in Mathematics (MAT),3,SPELLING,SPELLING_LEXICON,knowlege,knowledge
+EG-03-D,EG-03,Spelling & Typographical Errors,Master of Arts in Teaching major in Mathematics (MAT),4,SPELLING,SPELLING_LEXICON,competancy,competency
+EG-03-D,EG-03,Spelling & Typographical Errors,Master of Arts in Teaching major in Mathematics (MAT),5,SPELLING,DUPLICATE_WORD,in in,in
+EG-03-D,EG-03,Spelling & Typographical Errors,Master of Arts in Teaching major in Mathematics (MAT),6,SPELLING,FUSED_WORDS,Infact,In fact
+EG-04-A,EG-04,Punctuation & Mechanics Errors,Master in Business Administration (MBA),1,PUNCTUATION,SENTENCE_CAPITALIZATION,strategic,Strategic
+EG-04-A,EG-04,Punctuation & Mechanics Errors,Master in Business Administration (MBA),2,PUNCTUATION,MISSING_SPACE_AFTER_PUNCTUATION,.,. 
+EG-04-A,EG-04,Punctuation & Mechanics Errors,Master in Business Administration (MBA),3,PUNCTUATION,LOWERCASE_PRONOUN_I,i,I
+EG-04-A,EG-04,Punctuation & Mechanics Errors,Master in Business Administration (MBA),4,PUNCTUATION,MISSING_TERMINAL_PUNCTUATION,periods,periods.
+EG-04-B,EG-04,Punctuation & Mechanics Errors,Doctor of Philosophy in Industrial Psychology (PhD-IP),1,PUNCTUATION,SPACE_BEFORE_PUNCTUATION, ,
+EG-04-B,EG-04,Punctuation & Mechanics Errors,Doctor of Philosophy in Industrial Psychology (PhD-IP),2,PUNCTUATION,MISSING_SPACE_AFTER_PUNCTUATION,",",", "
+EG-04-B,EG-04,Punctuation & Mechanics Errors,Doctor of Philosophy in Industrial Psychology (PhD-IP),3,PUNCTUATION,MISSING_SPACE_AFTER_PUNCTUATION,",",", "
+EG-04-B,EG-04,Punctuation & Mechanics Errors,Doctor of Philosophy in Industrial Psychology (PhD-IP),4,PUNCTUATION,SPACE_BEFORE_PUNCTUATION, ,
+EG-04-B,EG-04,Punctuation & Mechanics Errors,Doctor of Philosophy in Industrial Psychology (PhD-IP),5,PUNCTUATION,REPEATED_PUNCTUATION,..,.
+EG-04-C,EG-04,Punctuation & Mechanics Errors,Master of Arts in Industrial Education major in HRM (MAIE),1,PUNCTUATION,MULTIPLE_SPACES,  , 
+EG-04-C,EG-04,Punctuation & Mechanics Errors,Master of Arts in Industrial Education major in HRM (MAIE),2,PUNCTUATION,SENTENCE_CAPITALIZATION,however,However
+EG-04-C,EG-04,Punctuation & Mechanics Errors,Master of Arts in Industrial Education major in HRM (MAIE),3,PUNCTUATION,LOWERCASE_PRONOUN_I,i,I
+EG-04-C,EG-04,Punctuation & Mechanics Errors,Master of Arts in Industrial Education major in HRM (MAIE),4,PUNCTUATION,REPEATED_PUNCTUATION,",,",","
+EG-04-D,EG-04,Punctuation & Mechanics Errors,Master of Arts in Teaching major in Electronics Technology (MAT),1,PUNCTUATION,SENTENCE_CAPITALIZATION,when,When
+EG-04-D,EG-04,Punctuation & Mechanics Errors,Master of Arts in Teaching major in Electronics Technology (MAT),2,PUNCTUATION,MISSING_SPACE_AFTER_PUNCTUATION,",",", "
+EG-04-D,EG-04,Punctuation & Mechanics Errors,Master of Arts in Teaching major in Electronics Technology (MAT),3,PUNCTUATION,MISSING_TERMINAL_PUNCTUATION,troubleshooting,troubleshooting.
+EG-05-A,EG-05,Mixed Multi-Error & Academic Style Essays,Master in Business Administration (MBA),1,PUNCTUATION,LOWERCASE_PRONOUN_I,i,I
+EG-05-A,EG-05,Mixed Multi-Error & Academic Style Essays,Master in Business Administration (MBA),2,STYLE,INFORMAL_LANGUAGE,wanna,want to
+EG-05-A,EG-05,Mixed Multi-Error & Academic Style Essays,Master in Business Administration (MBA),3,GRAMMAR,ARTICLE_USAGE,a academic,an academic
+EG-05-A,EG-05,Mixed Multi-Error & Academic Style Essays,Master in Business Administration (MBA),4,GRAMMAR,SUBJECT_VERB_AGREEMENT,organizations is,organizations are
+EG-05-A,EG-05,Mixed Multi-Error & Academic Style Essays,Master in Business Administration (MBA),5,STYLE,INFORMAL_LANGUAGE,gonna,going to
+EG-05-A,EG-05,Mixed Multi-Error & Academic Style Essays,Master in Business Administration (MBA),6,SPELLING,SPELLING_LEXICON,acheive,achieve
+EG-05-A,EG-05,Mixed Multi-Error & Academic Style Essays,Master in Business Administration (MBA),7,PUNCTUATION,MISSING_TERMINAL_PUNCTUATION,vision,vision.
+EG-05-B,EG-05,Mixed Multi-Error & Academic Style Essays,Master of Arts in Education major in Administration and Supervision (MAEd),1,PUNCTUATION,SPACE_BEFORE_PUNCTUATION, ,
+EG-05-B,EG-05,Mixed Multi-Error & Academic Style Essays,Master of Arts in Education major in Administration and Supervision (MAEd),2,PUNCTUATION,MISSING_SPACE_AFTER_PUNCTUATION,",",", "
+EG-05-B,EG-05,Mixed Multi-Error & Academic Style Essays,Master of Arts in Education major in Administration and Supervision (MAEd),3,STYLE,INFORMAL_LANGUAGE,thru,through
+EG-05-B,EG-05,Mixed Multi-Error & Academic Style Essays,Master of Arts in Education major in Administration and Supervision (MAEd),4,SPELLING,FUSED_WORDS,alot,a lot
+EG-05-B,EG-05,Mixed Multi-Error & Academic Style Essays,Master of Arts in Education major in Administration and Supervision (MAEd),5,GRAMMAR,SUBJECT_VERB_AGREEMENT,educators has,educators have
+EG-05-B,EG-05,Mixed Multi-Error & Academic Style Essays,Master of Arts in Education major in Administration and Supervision (MAEd),6,SPELLING,SPELLING_LEXICON,guidence,guidance
+EG-05-B,EG-05,Mixed Multi-Error & Academic Style Essays,Master of Arts in Education major in Administration and Supervision (MAEd),7,PUNCTUATION,MISSING_SPACE_AFTER_PUNCTUATION,",",", "
+EG-05-C,EG-05,Mixed Multi-Error & Academic Style Essays,Master of Arts in Teaching major in Electrical Technology (MAT),1,STYLE,LONG_SENTENCE,Graduate study in,Consider splitting into two clearer sentences.
+EG-05-D,EG-05,Mixed Multi-Error & Academic Style Essays,Master in Public Administration (MPA),1,PUNCTUATION,SENTENCE_CAPITALIZATION,ethical,Ethical
+EG-05-D,EG-05,Mixed Multi-Error & Academic Style Essays,Master in Public Administration (MPA),2,SPELLING,SPELLING_LEXICON,reserch,research
+EG-05-D,EG-05,Mixed Multi-Error & Academic Style Essays,Master in Public Administration (MPA),3,GRAMMAR,MODAL_VERB_FORM,can strengthens,can strengthen
+EG-05-D,EG-05,Mixed Multi-Error & Academic Style Essays,Master in Public Administration (MPA),4,GRAMMAR,SUBJECT_VERB_AGREEMENT,they has,they have
+EG-05-D,EG-05,Mixed Multi-Error & Academic Style Essays,Master in Public Administration (MPA),5,GRAMMAR,EXISTENTIAL_AGREEMENT,there is many,there are many
+EG-06-A,EG-06,"Contextual Syntax, Tense & Unseen Errors",Doctor of Education major in Educational Management (Ed.D.-EM),1,GRAMMAR,LONG_DISTANCE_SVA,have declined,has declined
+EG-06-A,EG-06,"Contextual Syntax, Tense & Unseen Errors",Doctor of Education major in Educational Management (Ed.D.-EM),2,GRAMMAR,CONTEXTUAL_TENSE_SHIFT,conduct,conducted
+EG-06-A,EG-06,"Contextual Syntax, Tense & Unseen Errors",Doctor of Education major in Educational Management (Ed.D.-EM),3,GRAMMAR,CONTEXTUAL_TENSE_SHIFT,present,presented
+EG-06-B,EG-06,"Contextual Syntax, Tense & Unseen Errors",Master of Arts in Education major in Special Education (MAEd),1,GRAMMAR,PREPOSITION_USAGE,passionate on,passionate about
+EG-06-B,EG-06,"Contextual Syntax, Tense & Unseen Errors",Master of Arts in Education major in Special Education (MAEd),2,GRAMMAR,PREPOSITION_USAGE,depends in,depends on
+EG-06-B,EG-06,"Contextual Syntax, Tense & Unseen Errors",Master of Arts in Education major in Special Education (MAEd),3,GRAMMAR,PREPOSITION_USAGE,focused to,focused on
+EG-06-C,EG-06,"Contextual Syntax, Tense & Unseen Errors",Master of Arts in Education major in Guidance and Counseling (MAEd),1,PUNCTUATION,COMMA_SPLICE,"worldview, it",worldview; it
+EG-06-C,EG-06,"Contextual Syntax, Tense & Unseen Errors",Master of Arts in Education major in Guidance and Counseling (MAEd),2,GRAMMAR,SENTENCE_FRAGMENT,Because dedicated educators shape future generations with integrity.,Dedicated educators shape future generations with integrity.
+EG-06-D,EG-06,"Contextual Syntax, Tense & Unseen Errors",Master in Business Administration (MBA),1,SPELLING,OOV_SPELLING,pedagocial,pedagogical
+EG-06-D,EG-06,"Contextual Syntax, Tense & Unseen Errors",Master in Business Administration (MBA),2,SPELLING,OOV_SPELLING,stratgic,strategic
+EG-06-D,EG-06,"Contextual Syntax, Tense & Unseen Errors",Master in Business Administration (MBA),3,SPELLING,OOV_SPELLING,self-refelction,self-reflection
+EG-06-D,EG-06,"Contextual Syntax, Tense & Unseen Errors",Master in Business Administration (MBA),4,SPELLING,OOV_SPELLING,comitment,commitment
+EG-06-E,EG-06,"Contextual Syntax, Tense & Unseen Errors",Master of Arts in Teaching major in Mathematics (MAT),1,GRAMMAR,SUBJECT_VERB_AGREEMENT,educators is,educators are
+EG-06-E,EG-06,"Contextual Syntax, Tense & Unseen Errors",Master of Arts in Teaching major in Mathematics (MAT),2,GRAMMAR,CONTEXTUAL_TENSE_SHIFT,attend,attended
+EG-06-E,EG-06,"Contextual Syntax, Tense & Unseen Errors",Master of Arts in Teaching major in Mathematics (MAT),3,GRAMMAR,PREPOSITION_USAGE,interested on,interested in
+EG-06-E,EG-06,"Contextual Syntax, Tense & Unseen Errors",Master of Arts in Teaching major in Mathematics (MAT),4,PUNCTUATION,COMMA_SPLICE,"world, it",world; it
+EG-06-E,EG-06,"Contextual Syntax, Tense & Unseen Errors",Master of Arts in Teaching major in Mathematics (MAT),5,SPELLING,OOV_SPELLING,liflong,lifelong

@@ -525,6 +525,45 @@ async function main() {
     "utf8",
   );
 
+  // Also export synchronized human-readable CSV copies of the input dataset
+  // and ground-truth error annotations for thesis appendices & Excel review.
+  const essaysDatasetRows = dataset.essays.map((item) => ({
+    id: item.id,
+    condition: item.condition,
+    conditionLabel: item.conditionLabel,
+    program: item.program,
+    expectedClean: item.expectedClean ? "YES" : "NO",
+    expectedIssueCount: item.expectedIssues.length,
+    prompt: item.prompt,
+    responseText: item.responseText,
+  }));
+  const groundTruthRows = [];
+  for (const item of dataset.essays) {
+    item.expectedIssues.forEach((exp, idx) => {
+      groundTruthRows.push({
+        essayId: item.id,
+        condition: item.condition,
+        conditionLabel: item.conditionLabel,
+        program: item.program,
+        issueNumber: idx + 1,
+        category: exp.category,
+        ruleType: exp.ruleType,
+        originalText: exp.originalText,
+        expectedSuggestion: exp.expectedSuggestion,
+      });
+    });
+  }
+  await fsp.writeFile(
+    path.join(DATASET_DIR, "essays-dataset.csv"),
+    toCsv(Object.keys(essaysDatasetRows[0]), essaysDatasetRows),
+    "utf8",
+  );
+  await fsp.writeFile(
+    path.join(DATASET_DIR, "ground-truth-annotations.csv"),
+    toCsv(Object.keys(groundTruthRows[0]), groundTruthRows),
+    "utf8",
+  );
+
   console.log("\n--- Overall Empirical Results ---");
   console.log(`  Essays Evaluated            : ${summary.totalEssays} (LLM active: ${llmRunsCount})`);
   console.log(`  Expected Issues             : ${totalExpected}`);

@@ -119,7 +119,13 @@ export default function ApplicantSchedulePage() {
               </CardTitle>
               <Badge className="bg-green-100 text-green-700">
                 <CheckCircle2 className="mr-1 h-3 w-3" />
-                {applicant?.examStatus === "pending" || applicant?.examStatus === "approved" || !applicant?.examStatus ? "Scheduled" : applicant.examStatus === "appealed" ? "Missed Exam Appeal Pending" : applicant.examStatus.toUpperCase()}
+                {applicant?.examStatus === "pending" || applicant?.examStatus === "approved" || !applicant?.examStatus
+                  ? "Scheduled"
+                  : applicant.examStatus === "appealed"
+                    ? "Missed Exam Appeal Pending"
+                    : applicant.effectiveExamStatus === "passed_reconsidered"
+                      ? "PASSED — RECONSIDERED"
+                      : applicant.examStatus.toUpperCase()}
               </Badge>
             </div>
           </CardHeader>

@@ -1,5 +1,5 @@
 {
-  "evaluatedAt": "2026-11-22T20:37:26.532Z",
+  "evaluatedAt": "2026-11-22T21:24:02.873Z",
   "requestedMode": "local",
   "llmActiveEssays": 0,
   "totalEssays": 25,
@@ -15,7 +15,7 @@
   "cleanEssaySpecificityPct": 100,
   "cleanEssayFalsePositiveRatePct": 0,
   "essayClassificationAccuracyPct": 84,
-  "avgLatencyMs": 0.6,
+  "avgLatencyMs": 0.72,
   "technicalChecklistPassed": 6,
   "technicalChecklistTotal": 6,
   "technicalChecklist": [
@@ -63,7 +63,7 @@
       "recallPct": 100,
       "f1Pct": 100,
       "essayClassificationAccuracyPct": 100,
-      "avgLatencyMs": 2.48
+      "avgLatencyMs": 2.79
     },
     {
       "condition": "EG-02",
@@ -77,7 +77,7 @@
       "recallPct": 100,
       "f1Pct": 100,
       "essayClassificationAccuracyPct": 100,
-      "avgLatencyMs": 0.59
+      "avgLatencyMs": 0.72
     },
     {
       "condition": "EG-03",
@@ -91,7 +91,7 @@
       "recallPct": 100,
       "f1Pct": 100,
       "essayClassificationAccuracyPct": 100,
-      "avgLatencyMs": 0.13
+      "avgLatencyMs": 0.2
     },
     {
       "condition": "EG-04",
@@ -105,7 +105,7 @@
       "recallPct": 100,
       "f1Pct": 100,
       "essayClassificationAccuracyPct": 100,
-      "avgLatencyMs": 0.25
+      "avgLatencyMs": 0.35
     },
     {
       "condition": "EG-05",
@@ -119,7 +119,7 @@
       "recallPct": 100,
       "f1Pct": 100,
       "essayClassificationAccuracyPct": 100,
-      "avgLatencyMs": 0.16
+      "avgLatencyMs": 0.23
     },
     {
       "condition": "EG-06",
@@ -133,7 +133,7 @@
       "recallPct": 5.88,
       "f1Pct": 11.11,
       "essayClassificationAccuracyPct": 20,
-      "avgLatencyMs": 0.1
+      "avgLatencyMs": 0.16
     }
   ],
   "perCategory": [

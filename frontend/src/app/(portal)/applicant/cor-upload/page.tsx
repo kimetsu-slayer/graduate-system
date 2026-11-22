@@ -26,7 +26,8 @@ export default function ApplicantCORUploadPage() {
   const { data: session } = useSession();
   const [uploadState, setUploadState] = useState<UploadState>("idle");
   const [rejectionReason, setRejectionReason] = useState<string>("");
-  const [examStatus, setExamStatus] = useState<string>("none");
+  const [hasPassedExam, setHasPassedExam] = useState<boolean>(false);
+  const [examStatusLoaded, setExamStatusLoaded] = useState<boolean>(false);
   const [file, setFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -59,11 +60,18 @@ export default function ApplicantCORUploadPage() {
     const fetchExamStatus = async () => {
       try {
         const data = await apiClientRequest("/exam/status");
-        if (data && data.examStatus) {
-          setExamStatus(data.examStatus);
+        if (data) {
+          const effectivePass = Boolean(
+            data.hasPassedExam ||
+              data.examStatus === "passed" ||
+              data.effectiveExamStatus === "passed_reconsidered",
+          );
+          setHasPassedExam(effectivePass);
         }
       } catch (error) {
         console.error("Failed to fetch exam status:", error);
+      } finally {
+        setExamStatusLoaded(true);
       }
     };
 
@@ -184,7 +192,14 @@ export default function ApplicantCORUploadPage() {
         </Alert>
       )}
 
-      {examStatus !== "passed" ? (
+      {!examStatusLoaded ? (
+        <Card>
+          <CardContent className="flex items-center justify-center py-10 text-sm text-gray-500">
+            <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+            Checking entrance examination status...
+          </CardContent>
+        </Card>
+      ) : !hasPassedExam ? (
         <Card>
           <CardContent className="py-8">
             <div className="flex flex-col items-center text-center">
