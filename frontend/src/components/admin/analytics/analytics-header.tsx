@@ -1,6 +1,13 @@
 "use client";
 
-import { Download, Filter, Printer, RotateCcw, Sparkles } from "lucide-react";
+import {
+  Download,
+  FileText,
+  Filter,
+  Loader2,
+  RotateCcw,
+  Sparkles,
+} from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
 import type {
@@ -26,9 +33,10 @@ export interface AnalyticsHeaderProps {
   hasActiveFilters: boolean;
   onResetFilters: () => void;
   onExportCsv: () => void;
-  exportLabel?: string;
+  onExportPdf: () => void;
   exportDisabled?: boolean;
-  onPrint: () => void;
+  isExportingCsv?: boolean;
+  isExportingPdf?: boolean;
   isAiAssistantOpen: boolean;
   onToggleAiAssistant: () => void;
 }
@@ -50,9 +58,10 @@ export function AnalyticsHeader({
   hasActiveFilters,
   onResetFilters,
   onExportCsv,
-  exportLabel = "Export CSV",
+  onExportPdf,
   exportDisabled = false,
-  onPrint,
+  isExportingCsv = false,
+  isExportingPdf = false,
   isAiAssistantOpen,
   onToggleAiAssistant,
 }: AnalyticsHeaderProps) {
@@ -62,7 +71,7 @@ export function AnalyticsHeader({
       : programs.filter((p) => p.degreeLevel === selectedDegreeLevel);
 
   return (
-    <div className="space-y-4 print:hidden">
+    <div className="space-y-4">
       <PageHeader
         title="Academic Analytics & Reports"
         description="Live institutional metrics for entrance evaluation, comprehensive examinations, and thesis or dissertation progress."
@@ -80,7 +89,9 @@ export function AnalyticsHeader({
               }`}
             >
               <Sparkles className="mr-1.5 h-3.5 w-3.5 text-(--earist-primary)" />
-              {isAiAssistantOpen ? "Hide AI Assistant" : "AI Analytics Assistant"}
+              {isAiAssistantOpen
+                ? "Hide AI Assistant"
+                : "AI Analytics Assistant"}
             </Button>
 
             <Button
@@ -88,22 +99,30 @@ export function AnalyticsHeader({
               variant="outline"
               size="sm"
               onClick={onExportCsv}
-              disabled={exportDisabled}
+              disabled={exportDisabled || isExportingCsv || isExportingPdf}
               className="border-(--earist-border-gray) bg-white text-xs text-(--earist-body-text) hover:bg-(--earist-surface-gray)"
             >
-              <Download className="mr-1.5 h-3.5 w-3.5 text-gray-500" />
-              {exportLabel}
+              {isExportingCsv ? (
+                <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin text-gray-500" />
+              ) : (
+                <Download className="mr-1.5 h-3.5 w-3.5 text-gray-500" />
+              )}
+              Export CSV
             </Button>
 
             <Button
               type="button"
-              variant="outline"
               size="sm"
-              onClick={onPrint}
-              className="border-(--earist-border-gray) bg-white text-xs text-(--earist-body-text) hover:bg-(--earist-surface-gray)"
+              onClick={onExportPdf}
+              disabled={exportDisabled || isExportingCsv || isExportingPdf}
+              className="bg-(--earist-primary) text-xs text-white hover:bg-(--earist-primary)/90"
             >
-              <Printer className="mr-1.5 h-3.5 w-3.5 text-gray-500" />
-              Print Report
+              {isExportingPdf ? (
+                <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+              ) : (
+                <FileText className="mr-1.5 h-3.5 w-3.5" />
+              )}
+              Export PDF
             </Button>
           </div>
         }

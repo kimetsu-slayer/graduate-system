@@ -69,7 +69,7 @@ export default function AdminAnalyticsPage() {
   const [selectedReportKey, setSelectedReportKey] =
     useState<AnalyticsReportKey>("entrance-passers");
   const [reportSearch, setReportSearch] = useState("");
-  const [downloadingKey, setDownloadingKey] = useState<string | null>(null);
+  const [exportState, setExportState] = useState<"csv" | "pdf" | null>(null);
 
   const buildFilterQueryString = () => {
     const params = new URLSearchParams();
@@ -155,74 +155,60 @@ export default function AdminAnalyticsPage() {
     setActiveTab("reports");
   };
 
-  const handlePrint = () => {
-    if (typeof window !== "undefined") {
-      window.print();
-    }
+  const resolveActivePdfReportKey = (): AnalyticsReportKey => {
+    if (activeTab === "reports") return selectedReportKey;
+    if (activeTab === "entrance") return "entrance-program-summary";
+    if (activeTab === "comprehensive") return "comp-exam-program-summary";
+    return "thesis-masterlist";
   };
 
-  const handleDownloadSpecificReportCsv = async (key: AnalyticsReportKey) => {
-    setDownloadingKey(`csv:${key}`);
-    try {
-      const useLoaded = key === selectedReportKey && activeReport;
-      let payload: AnalyticsReportPayload;
-      if (useLoaded) {
-        payload = activeReport;
-      } else {
-        const qs = new URLSearchParams(filterQs);
-        if (key === selectedReportKey && reportSearch.trim()) {
-          qs.set("search", reportSearch.trim());
-        }
-        payload = (await apiClientRequest(
-          `/admin/analytics/reports/${key}?${qs.toString()}`,
-        )) as AnalyticsReportPayload;
-      }
-
-      const safePeriod = selectedPeriod.replace(/[^A-Za-z0-9_-]/g, "_");
-      downloadUtf8Csv(
-        `EARIST_${payload.reportKey}_${safePeriod}.csv`,
-        payload.columns.map((c) => c.label),
-        payload.rows.map((row) => payload.columns.map((col) => row[col.key])),
-      );
-      toast.success(`Downloaded ${payload.title} (CSV).`);
-    } catch (err) {
-      toast.error(
-        err instanceof Error ? err.message : "Failed to export CSV report.",
-      );
-    } finally {
-      setDownloadingKey(null);
-    }
-  };
-
-  const handleDownloadSpecificReportPdf = async (key: AnalyticsReportKey) => {
-    setDownloadingKey(`pdf:${key}`);
+  const handleExportPdf = async () => {
+    const key = resolveActivePdfReportKey();
+    setExportState("pdf");
     try {
       const qs = new URLSearchParams(filterQs);
-      if (key === selectedReportKey && reportSearch.trim()) {
+      if (activeTab === "reports" && reportSearch.trim()) {
         qs.set("search", reportSearch.trim());
       }
       const { blob, filename } = await apiClientBlob(
         `/admin/analytics/reports/${key}/pdf?${qs.toString()}`,
       );
       const safePeriod = selectedPeriod.replace(/[^A-Za-z0-9_-]/g, "_");
-      triggerBlobDownload(
-        blob,
-        filename || `EARIST_${key}_${safePeriod}.pdf`,
-      );
+      triggerBlobDownload(blob, filename || `EARIST_${key}_${safePeriod}.pdf`);
       toast.success("Official PDF report downloaded.");
     } catch (err) {
       toast.error(
         err instanceof Error ? err.message : "Failed to download PDF report.",
       );
     } finally {
-      setDownloadingKey(null);
+      setExportState(null);
     }
   };
 
-  const handleExportActiveTabCsv = () => {
+  const handleExportCsv = async () => {
     const safePeriod = selectedPeriod.replace(/[^A-Za-z0-9_-]/g, "_");
+
     if (activeTab === "reports") {
-      void handleDownloadSpecificReportCsv(selectedReportKey);
+      setExportState("csv");
+      try {
+        const payload =
+          activeReport ??
+          ((await apiClientRequest(
+            `/admin/analytics/reports/${selectedReportKey}?${filterQs}`,
+          )) as AnalyticsReportPayload);
+        downloadUtf8Csv(
+          `EARIST_${payload.reportKey}_${safePeriod}.csv`,
+          payload.columns.map((c) => c.label),
+          payload.rows.map((row) => payload.columns.map((col) => row[col.key])),
+        );
+        toast.success(`Downloaded ${payload.title} (CSV).`);
+      } catch (err) {
+        toast.error(
+          err instanceof Error ? err.message : "Failed to export CSV report.",
+        );
+      } finally {
+        setExportState(null);
+      }
       return;
     }
 
@@ -324,27 +310,7 @@ export default function AdminAnalyticsPage() {
     : "Current filters";
 
   return (
-    <div className="space-y-6 pb-12 print:pb-0">
-      {/* Institutional Print Header (visible only when printing) */}
-      <div className="hidden border-b-2 border-[#8B1A1A] pb-3 print:block">
-        <p className="text-[11px] font-semibold tracking-wide text-gray-600 uppercase">
-          Eulogio &ldquo;Amang&rdquo; Rodriguez Institute of Science and Technology — Graduate School
-        </p>
-        <h1 className="text-lg font-bold text-black">
-          {activeTab === "reports" && activeReport
-            ? activeReport.title
-            : "Academic Analytics & Institutional Report"}
-        </h1>
-        <p className="text-xs text-gray-600">
-          Scope: {scopeSummary} · Generated{" "}
-          {new Date().toLocaleDateString("en-US", {
-            year: "numeric",
-            month: "long",
-            day: "numeric",
-          })}
-        </p>
-      </div>
-
+    <div className="space-y-6 pb-12">
       {/* Header + Single Global Filter Bar */}
       <AnalyticsHeader
         selectedPeriod={selectedPeriod}
@@ -362,12 +328,11 @@ export default function AdminAnalyticsPage() {
         activeAcademicYearLabel={analytics?.meta.activeAcademicYearLabel}
         hasActiveFilters={hasActiveFilters}
         onResetFilters={handleResetFilters}
-        onExportCsv={handleExportActiveTabCsv}
-        exportLabel={
-          activeTab === "reports" ? "Export Report (CSV)" : "Export CSV"
-        }
-        exportDisabled={!analytics || downloadingKey !== null}
-        onPrint={handlePrint}
+        onExportCsv={() => void handleExportCsv()}
+        onExportPdf={() => void handleExportPdf()}
+        exportDisabled={!analytics}
+        isExportingCsv={exportState === "csv"}
+        isExportingPdf={exportState === "pdf"}
         isAiAssistantOpen={isAiAssistantOpen}
         onToggleAiAssistant={() => setIsAiAssistantOpen((prev) => !prev)}
       />
@@ -414,10 +379,8 @@ export default function AdminAnalyticsPage() {
         </Card>
       ) : (
         <>
-          {/* 4 Truthful Top KPI Cards (hidden when printing a dedicated roster in Reports tab) */}
-          <div className={activeTab === "reports" ? "print:hidden" : ""}>
-            <AnalyticsKpiRow kpis={analytics.kpis} />
-          </div>
+          {/* 4 Truthful Top KPI Cards */}
+          <AnalyticsKpiRow kpis={analytics.kpis} />
 
           {/* 4 Clean Tabs */}
           <Tabs
@@ -429,7 +392,7 @@ export default function AdminAnalyticsPage() {
             }
             className="space-y-6"
           >
-            <div className="rounded-xl border border-(--earist-border-gray) bg-white px-2 py-1.5 shadow-2xs print:hidden">
+            <div className="rounded-xl border border-(--earist-border-gray) bg-white px-2 py-1.5 shadow-2xs">
               <TabsList className="h-auto flex-wrap gap-1.5 bg-transparent p-0">
                 <TabsTrigger
                   value="entrance"
@@ -489,10 +452,6 @@ export default function AdminAnalyticsPage() {
                 report={activeReport}
                 isLoading={reportLoading}
                 isError={reportError}
-                downloadingKey={downloadingKey}
-                onDownloadCsv={handleDownloadSpecificReportCsv}
-                onDownloadPdf={handleDownloadSpecificReportPdf}
-                onPrint={handlePrint}
               />
             </TabsContent>
           </Tabs>

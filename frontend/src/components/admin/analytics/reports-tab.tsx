@@ -1,24 +1,30 @@
 "use client";
 
-import { useState } from "react";
-import { Download, Eye, FileText, Loader2, Printer, Search } from "lucide-react";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { useMemo, useState } from "react";
+import { ChevronLeft, ChevronRight, Search } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+} from "@/components/ui/select";
 import {
   Table,
   TableBody,
+  TableCard,
   TableCell,
   TableHead,
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
+import {
+  Pagination,
+  PaginationContent,
+  PaginationItem,
+} from "@/components/ui/pagination";
 import {
   ANALYTICS_REPORT_CATALOG,
   type AnalyticsReportKey,
@@ -38,6 +44,8 @@ const CATEGORY_TABS: readonly ReportCategoryFilter[] = [
   "Thesis & Dissertation",
 ];
 
+const PAGE_SIZE = 10;
+
 interface ReportsTabProps {
   selectedReportKey: AnalyticsReportKey;
   onReportKeyChange: (key: AnalyticsReportKey) => void;
@@ -46,10 +54,6 @@ interface ReportsTabProps {
   report: AnalyticsReportPayload | undefined;
   isLoading: boolean;
   isError: boolean;
-  downloadingKey: string | null;
-  onDownloadCsv: (key: AnalyticsReportKey) => void;
-  onDownloadPdf: (key: AnalyticsReportKey) => void;
-  onPrint: () => void;
 }
 
 export function ReportsTab({
@@ -60,280 +64,254 @@ export function ReportsTab({
   report,
   isLoading,
   isError,
-  downloadingKey,
-  onDownloadCsv,
-  onDownloadPdf,
-  onPrint,
 }: ReportsTabProps) {
   const [categoryFilter, setCategoryFilter] =
     useState<ReportCategoryFilter>("ALL");
+  const [page, setPage] = useState(1);
 
-  const visibleGroups =
-    categoryFilter === "ALL"
-      ? ([
-          "Entrance Evaluation",
-          "Comprehensive Examination",
-          "Thesis & Dissertation",
-        ] as const)
-      : ([categoryFilter] as const);
+  const visibleReports = useMemo(
+    () =>
+      categoryFilter === "ALL"
+        ? ANALYTICS_REPORT_CATALOG
+        : ANALYTICS_REPORT_CATALOG.filter((r) => r.group === categoryFilter),
+    [categoryFilter],
+  );
+
+  const activeMeta =
+    ANALYTICS_REPORT_CATALOG.find((r) => r.key === selectedReportKey) ??
+    visibleReports[0];
+
+  const handleCategoryChange = (cat: ReportCategoryFilter) => {
+    setCategoryFilter(cat);
+    setPage(1);
+    if (cat !== "ALL") {
+      const firstInCategory = ANALYTICS_REPORT_CATALOG.find(
+        (r) => r.group === cat,
+      );
+      const currentMatches = ANALYTICS_REPORT_CATALOG.some(
+        (r) => r.key === selectedReportKey && r.group === cat,
+      );
+      if (!currentMatches && firstInCategory) {
+        onReportKeyChange(firstInCategory.key);
+      }
+    }
+  };
+
+  const handleSelectReport = (key: string | null) => {
+    if (!key) return;
+    setPage(1);
+    onReportKeyChange(key as AnalyticsReportKey);
+  };
+
+  const handleSearch = (val: string) => {
+    setPage(1);
+    onSearchChange(val);
+  };
+
+  const rows = report?.rows ?? [];
+  const total = rows.length;
+  const totalPages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  const safePage = Math.min(page, totalPages);
+  const startIdx = (safePage - 1) * PAGE_SIZE;
+  const pagedRows = rows.slice(startIdx, startIdx + PAGE_SIZE);
+
+  const pageNumbers = useMemo(() => {
+    const pages: number[] = [];
+    const maxButtons = 5;
+    let start = Math.max(1, safePage - 2);
+    const end = Math.min(totalPages, start + maxButtons - 1);
+    start = Math.max(1, end - maxButtons + 1);
+    for (let i = start; i <= end; i += 1) {
+      pages.push(i);
+    }
+    return pages;
+  }, [safePage, totalPages]);
 
   return (
-    <div className="space-y-6">
-      {/* Categorized Downloadable Reports Directory (hidden when printing so only the active report prints cleanly) */}
-      <Card className="border-(--earist-border-gray) bg-white shadow-2xs print:hidden">
-        <CardHeader className="space-y-3 border-b border-(--earist-border-gray) pb-4">
-          <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <CardTitle className="text-sm font-bold text-(--earist-primary)">
-                Downloadable Institutional Reports by Category
-              </CardTitle>
-              <CardDescription className="text-xs">
-                Preview any report below or download directly as CSV or official PDF using the active global filters.
-              </CardDescription>
-            </div>
+    <div className="space-y-4">
+      {/* Clean Single Toolbar: Category Pills + Report Selector + Search */}
+      <div className="space-y-3 rounded-lg border border-(--earist-border-gray) bg-white p-4 shadow-2xs">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h2 className="text-sm font-bold text-(--earist-primary)">
+              {report?.title ?? activeMeta?.label ?? "Institutional Reports"}
+            </h2>
+            <p className="text-xs text-(--earist-body-text)">
+              {report?.description ??
+                activeMeta?.description ??
+                "Choose a category and report below, then use Export CSV or Export PDF in the header."}
+            </p>
           </div>
+          {report && (
+            <span className="text-xs font-medium text-(--earist-body-text)">
+              {total} record{total === 1 ? "" : "s"}
+            </span>
+          )}
+        </div>
 
-          <div className="flex flex-wrap gap-1.5">
-            {CATEGORY_TABS.map((cat) => {
-              const active = categoryFilter === cat;
-              return (
-                <button
-                  key={cat}
-                  type="button"
-                  onClick={() => setCategoryFilter(cat)}
-                  className={`rounded-md border px-3 py-1.5 text-xs font-medium transition-colors ${
-                    active
-                      ? "border-(--earist-primary) bg-(--earist-primary) text-white"
-                      : "border-(--earist-border-gray) bg-(--earist-surface-gray) text-(--earist-body-text) hover:border-(--earist-primary)/40 hover:text-(--earist-primary)"
-                  }`}
-                >
-                  {cat === "ALL" ? "All Categories (11)" : cat}
-                </button>
-              );
-            })}
-          </div>
-        </CardHeader>
-
-        <CardContent className="space-y-5 p-4">
-          {visibleGroups.map((group) => {
-            const items = ANALYTICS_REPORT_CATALOG.filter(
-              (r) => r.group === group,
-            );
+        <div className="flex flex-wrap gap-1.5">
+          {CATEGORY_TABS.map((cat) => {
+            const active = categoryFilter === cat;
             return (
-              <div key={group} className="space-y-2">
-                <h3 className="text-xs font-bold tracking-wide text-(--earist-secondary) uppercase">
-                  {group}
-                </h3>
-                <div className="divide-y divide-(--earist-border-gray) rounded-lg border border-(--earist-border-gray)">
-                  {items.map((item) => {
-                    const isSelected = item.key === selectedReportKey;
-                    const isCsvBusy = downloadingKey === `csv:${item.key}`;
-                    const isPdfBusy = downloadingKey === `pdf:${item.key}`;
-
-                    return (
-                      <div
-                        key={item.key}
-                        className={`flex flex-col gap-2.5 px-3.5 py-2.5 transition-colors sm:flex-row sm:items-center sm:justify-between ${
-                          isSelected
-                            ? "bg-(--earist-surface-light-red)/60"
-                            : "bg-white hover:bg-(--earist-surface-gray)/60"
-                        }`}
-                      >
-                        <button
-                          type="button"
-                          onClick={() => onReportKeyChange(item.key)}
-                          className="min-w-0 flex-1 text-left"
-                        >
-                          <p
-                            className={`text-xs font-semibold ${
-                              isSelected
-                                ? "text-(--earist-primary)"
-                                : "text-foreground"
-                            }`}
-                          >
-                            {item.label}
-                          </p>
-                          <p className="mt-0.5 text-[11px] text-(--earist-body-text)">
-                            {item.description}
-                          </p>
-                        </button>
-
-                        <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-                          <Button
-                            type="button"
-                            variant={isSelected ? "default" : "outline"}
-                            size="sm"
-                            onClick={() => onReportKeyChange(item.key)}
-                            className={`h-7 px-2.5 text-[11px] ${
-                              isSelected
-                                ? "bg-(--earist-primary) text-white hover:bg-(--earist-primary)/90"
-                                : "border-(--earist-border-gray) bg-white text-(--earist-body-text)"
-                            }`}
-                          >
-                            <Eye className="mr-1 h-3 w-3" />
-                            {isSelected ? "Previewing" : "Preview"}
-                          </Button>
-
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            disabled={downloadingKey !== null}
-                            onClick={() => onDownloadCsv(item.key)}
-                            className="h-7 border-(--earist-border-gray) bg-white px-2.5 text-[11px] text-(--earist-body-text) hover:bg-(--earist-surface-gray)"
-                          >
-                            {isCsvBusy ? (
-                              <Loader2 className="mr-1 h-3 w-3 animate-spin" />
-                            ) : (
-                              <Download className="mr-1 h-3 w-3" />
-                            )}
-                            CSV
-                          </Button>
-
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            disabled={downloadingKey !== null}
-                            onClick={() => onDownloadPdf(item.key)}
-                            className="h-7 border-(--earist-border-gray) bg-white px-2.5 text-[11px] text-(--earist-primary) hover:bg-(--earist-surface-light-red)"
-                          >
-                            {isPdfBusy ? (
-                              <Loader2 className="mr-1 h-3 w-3 animate-spin" />
-                            ) : (
-                              <FileText className="mr-1 h-3 w-3" />
-                            )}
-                            PDF
-                          </Button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
+              <button
+                key={cat}
+                type="button"
+                onClick={() => handleCategoryChange(cat)}
+                className={`rounded-md border px-3 py-1.5 text-xs font-medium transition-colors ${
+                  active
+                    ? "border-(--earist-primary) bg-(--earist-primary) text-white"
+                    : "border-(--earist-border-gray) bg-(--earist-surface-gray) text-(--earist-body-text) hover:border-(--earist-primary)/40 hover:text-(--earist-primary)"
+                }`}
+              >
+                {cat === "ALL" ? "All Categories" : cat}
+              </button>
             );
           })}
-        </CardContent>
-      </Card>
+        </div>
 
-      {/* Active Report Live Preview Table */}
-      <Card className="border-(--earist-border-gray) bg-white shadow-2xs print:border-0 print:shadow-none">
-        <CardHeader className="space-y-3 border-b border-(--earist-border-gray) pb-4">
-          <div className="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-            <div>
-              <CardTitle className="text-sm font-bold text-(--earist-primary)">
-                {report?.title ?? "Report Preview"}
-              </CardTitle>
-              <CardDescription className="text-xs">
-                {report?.description ??
-                  "Select a report above to inspect live records."}
-              </CardDescription>
-            </div>
-
-            <div className="flex flex-wrap items-center gap-2 print:hidden">
-              <span className="text-xs font-medium text-(--earist-body-text)">
-                {report
-                  ? `${report.totalRows} record${report.totalRows === 1 ? "" : "s"}`
-                  : ""}
-              </span>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={downloadingKey !== null || !report}
-                onClick={() => onDownloadCsv(selectedReportKey)}
-                className="h-8 border-(--earist-border-gray) bg-white text-xs text-(--earist-body-text)"
+        <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+          <div className="flex-1 sm:max-w-md">
+            <Select
+              value={selectedReportKey}
+              onValueChange={handleSelectReport}
+            >
+              <SelectTrigger
+                aria-label="Select institutional report"
+                className="w-full text-xs font-medium"
               >
-                <Download className="mr-1.5 h-3.5 w-3.5" />
-                Download CSV
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                disabled={downloadingKey !== null || !report}
-                onClick={() => onDownloadPdf(selectedReportKey)}
-                className="h-8 border-(--earist-border-gray) bg-white text-xs text-(--earist-primary) hover:bg-(--earist-surface-light-red)"
-              >
-                <FileText className="mr-1.5 h-3.5 w-3.5" />
-                Download PDF
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={onPrint}
-                className="h-8 border-(--earist-border-gray) bg-white text-xs text-(--earist-body-text)"
-              >
-                <Printer className="mr-1.5 h-3.5 w-3.5" />
-                Print
-              </Button>
-            </div>
+                <span className="truncate">
+                  {activeMeta?.label ?? "Select report"}
+                </span>
+              </SelectTrigger>
+              <SelectContent align="start">
+                {visibleReports.map((item) => (
+                  <SelectItem key={item.key} value={item.key}>
+                    {item.label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
 
-          <div className="relative max-w-sm print:hidden">
+          <div className="relative flex-1 sm:max-w-xs">
             <Search className="pointer-events-none absolute top-1/2 left-2.5 h-3.5 w-3.5 -translate-y-1/2 text-gray-400" />
             <Input
               value={search}
-              onChange={(e) => onSearchChange(e.target.value)}
-              placeholder="Filter rows in this report..."
-              className="h-8 pl-8 text-xs"
+              onChange={(e) => handleSearch(e.target.value)}
+              placeholder="Search records..."
+              className="h-9 pl-8 text-xs"
             />
           </div>
-        </CardHeader>
+        </div>
+      </div>
 
-        <CardContent className="p-0">
-          {isLoading ? (
-            <div className="p-8 text-center text-xs text-(--earist-body-text)">
-              Loading report records...
-            </div>
-          ) : isError || !report ? (
-            <div className="p-8 text-center text-xs text-red-600">
-              Unable to load the selected report.
-            </div>
-          ) : report.rows.length === 0 ? (
-            <div className="p-8 text-center text-xs text-(--earist-body-text)">
-              No records matched the selected report and filters.
-            </div>
-          ) : (
-            <div className="overflow-x-auto">
-              <Table>
-                <TableHeader>
-                  <TableRow className="bg-(--earist-surface-gray)">
-                    {report.columns.map((col) => (
-                      <TableHead
+      {/* Reusable TableCard + Table */}
+      <TableCard>
+        {isLoading ? (
+          <div className="space-y-3 p-6">
+            {Array.from({ length: 5 }).map((_, i) => (
+              <Skeleton key={i} className="h-8 w-full" />
+            ))}
+          </div>
+        ) : isError || !report ? (
+          <div className="p-8 text-center text-sm text-destructive">
+            Unable to load the selected report.
+          </div>
+        ) : pagedRows.length === 0 ? (
+          <div className="p-10 text-center text-sm text-(--earist-body-text)">
+            No records matched the selected report and filters.
+          </div>
+        ) : (
+          <Table>
+            <TableHeader>
+              <TableRow>
+                {report.columns.map((col) => (
+                  <TableHead key={col.key}>{col.label}</TableHead>
+                ))}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {pagedRows.map((row, idx) => (
+                <TableRow key={startIdx + idx}>
+                  {report.columns.map((col) => {
+                    const value =
+                      row[col.key] !== null &&
+                      row[col.key] !== undefined &&
+                      row[col.key] !== ""
+                        ? String(row[col.key])
+                        : "—";
+                    return (
+                      <TableCell
                         key={col.key}
-                        className="whitespace-nowrap text-xs font-semibold text-(--earist-primary)"
+                        className="max-w-xs truncate"
+                        title={value}
                       >
-                        {col.label}
-                      </TableHead>
-                    ))}
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {report.rows.map((row, idx) => (
-                    <TableRow key={idx}>
-                      {report.columns.map((col) => (
-                        <TableCell
-                          key={col.key}
-                          className="max-w-xs truncate text-xs text-foreground print:max-w-none print:whitespace-normal"
-                          title={String(row[col.key] ?? "—")}
-                        >
-                          {row[col.key] !== null &&
-                          row[col.key] !== undefined &&
-                          row[col.key] !== ""
-                            ? String(row[col.key])
-                            : "—"}
-                        </TableCell>
-                      ))}
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </div>
+                        {value}
+                      </TableCell>
+                    );
+                  })}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        )}
+      </TableCard>
+
+      {/* Reusable Pagination */}
+      {!isLoading && total > 0 && (
+        <div className="flex flex-col items-center justify-between gap-3 sm:flex-row">
+          <p className="text-sm text-(--earist-body-text)">
+            Showing {startIdx + 1} to {Math.min(startIdx + PAGE_SIZE, total)} of{" "}
+            {total} record{total === 1 ? "" : "s"}
+          </p>
+          {totalPages > 1 && (
+            <Pagination className="mx-0 w-auto justify-end">
+              <PaginationContent>
+                <PaginationItem>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Go to previous page"
+                    onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    disabled={safePage === 1}
+                  >
+                    <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                  </Button>
+                </PaginationItem>
+                {pageNumbers.map((pageNumber) => (
+                  <PaginationItem key={pageNumber}>
+                    <Button
+                      type="button"
+                      variant={safePage === pageNumber ? "outline" : "ghost"}
+                      size="icon"
+                      aria-label={`Go to page ${pageNumber}`}
+                      aria-current={
+                        safePage === pageNumber ? "page" : undefined
+                      }
+                      onClick={() => setPage(pageNumber)}
+                    >
+                      {pageNumber}
+                    </Button>
+                  </PaginationItem>
+                ))}
+                <PaginationItem>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    aria-label="Go to next page"
+                    onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                    disabled={safePage === totalPages}
+                  >
+                    <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                  </Button>
+                </PaginationItem>
+              </PaginationContent>
+            </Pagination>
           )}
-        </CardContent>
-      </Card>
+        </div>
+      )}
     </div>
   );
 }
