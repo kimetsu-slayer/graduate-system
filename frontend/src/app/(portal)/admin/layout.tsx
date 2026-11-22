@@ -174,19 +174,19 @@ export default function AdminLayout({
       // Browser extensions (e.g. Definer) inject host nodes into the layout
       // tree and break attribute/text hydration on this shell. Children stay strict.
       suppressHydrationWarning
-      className="flex min-h-screen bg-[#FFF8F0]"
+      className="flex min-h-screen bg-[#FFF8F0] print:block print:min-h-0 print:bg-white"
     >
       {/* Mobile Overlay */}
       {sidebarOpen && (
         <div
-          className="fixed inset-0 z-40 bg-black/50 backdrop-blur-xs lg:hidden"
+          className="fixed inset-0 z-40 bg-black/50 backdrop-blur-xs lg:hidden print:hidden"
           onClick={() => setSidebarOpen(false)}
         />
       )}
 
       {/* Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 flex flex-col border-r border-black/10 bg-[#b71c1c] text-white shadow-xl transition-all duration-300 ${
+        className={`fixed inset-y-0 left-0 z-50 flex flex-col border-r border-black/10 bg-[#b71c1c] text-white shadow-xl transition-all duration-300 print:hidden ${
           collapsed ? "w-[72px]" : "w-64"
         } ${
           sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"
@@ -335,12 +335,12 @@ export default function AdminLayout({
 
       {/* Main Content */}
       <div
-        className={`flex min-w-0 flex-1 flex-col transition-all duration-300 ${
+        className={`flex min-w-0 flex-1 flex-col transition-all duration-300 print:ml-0 ${
           collapsed ? "lg:ml-[72px]" : "lg:ml-64"
         }`}
       >
         {/* Top Header */}
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-gray-100 bg-white px-4 shadow-2xs sm:px-6">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-gray-100 bg-white px-4 shadow-2xs sm:px-6 print:hidden">
           <div className="flex items-center gap-3">
             <button
               onClick={() => setSidebarOpen(true)}
@@ -383,15 +383,17 @@ export default function AdminLayout({
         </header>
 
         {/* Page Content */}
-        <main className="flex-1 p-4 sm:p-6 lg:p-8">
-          <div className="mx-auto w-full max-w-[1440px]">
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 print:p-0">
+          <div className="mx-auto w-full max-w-[1440px] print:max-w-none">
             {!authMeLoaded || isPathAllowed ? children : null}
           </div>
         </main>
       </div>
 
       {/* AI Chatbot Widget */}
-      <ChatbotWidget />
+      <div className="print:hidden">
+        <ChatbotWidget />
+      </div>
     </div>
   );
 }

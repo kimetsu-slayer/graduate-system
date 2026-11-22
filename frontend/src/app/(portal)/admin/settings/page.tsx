@@ -19,6 +19,7 @@ import { Badge } from "@/components/ui/badge";
 import { ESignaturePad } from "@/components/defense-workspace/e-signature-pad";
 import { ProgramsSettingsTab } from "@/components/admin/settings/programs-settings-tab";
 import { CurriculaSettingsTab } from "@/components/admin/settings/curricula-settings-tab";
+import { AcademicYearCycleCard } from "@/components/admin/settings/academic-year-cycle-card";
 import { normalizeUploadedSignatureImage } from "@/lib/user-signature";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClientRequest } from "@/lib/api.client";
@@ -115,8 +116,6 @@ export default function AdminSettingsPage() {
   const [activeTab, setActiveTab] = useState("academic_year");
   const [showSaveConfirm, setShowSaveConfirm] = useState(false);
 
-  const [academicYear, setAcademicYear] = useState("2025-2026");
-  const [semester, setSemester] = useState("second");
   const [enrollmentStart, setEnrollmentStart] = useState("");
   const [enrollmentEnd, setEnrollmentEnd] = useState("");
   const [titleDefenseStart, setTitleDefenseStart] = useState("");
@@ -384,8 +383,6 @@ export default function AdminSettingsPage() {
 
   // Helper to safely populate state without triggering the useEffect linter
   const populateForm = (data: Record<string, string>) => {
-    if (data["ACADEMIC_YEAR"]) setAcademicYear(data["ACADEMIC_YEAR"]);
-    if (data["SEMESTER"]) setSemester(data["SEMESTER"]);
     if (data["ENROLLMENT_START"]) setEnrollmentStart(data["ENROLLMENT_START"]);
     if (data["ENROLLMENT_END"]) setEnrollmentEnd(data["ENROLLMENT_END"]);
     if (data["TITLE_DEFENSE_START"]) setTitleDefenseStart(data["TITLE_DEFENSE_START"]);
@@ -429,8 +426,6 @@ export default function AdminSettingsPage() {
 
   const handleSave = () => {
     saveMutation.mutate({
-      "ACADEMIC_YEAR": academicYear,
-      "SEMESTER": semester,
       "ENROLLMENT_START": enrollmentStart,
       "ENROLLMENT_END": enrollmentEnd,
       "TITLE_DEFENSE_START": titleDefenseStart,
@@ -476,45 +471,7 @@ export default function AdminSettingsPage() {
         <div className="lg:col-span-3">
           {activeTab === "academic_year" && (
             <div className="space-y-4">
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-sm font-semibold text-(--earist-secondary)">
-                    Current Academic Period
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <div>
-                      <label className="mb-1 block text-xs font-medium text-(--earist-secondary)">
-                        Academic Year
-                      </label>
-                      <select
-                        value={academicYear}
-                        onChange={(e) => setAcademicYear(e.target.value)}
-                        className="w-full rounded-lg border border-(--earist-border-gray) px-3 py-2 text-sm focus:border-(--earist-primary) focus:ring-2 focus:ring-(--earist-primary)/20 focus:outline-none"
-                      >
-                        <option value="2024-2025">2024-2025</option>
-                        <option value="2025-2026">2025-2026</option>
-                        <option value="2026-2027">2026-2027</option>
-                      </select>
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-xs font-medium text-(--earist-secondary)">
-                        Current Semester
-                      </label>
-                      <select
-                        value={semester}
-                        onChange={(e) => setSemester(e.target.value)}
-                        className="w-full rounded-lg border border-(--earist-border-gray) px-3 py-2 text-sm focus:border-(--earist-primary) focus:ring-2 focus:ring-(--earist-primary)/20 focus:outline-none"
-                      >
-                        <option value="first">First Semester</option>
-                        <option value="second">Second Semester</option>
-                        <option value="summer">Summer</option>
-                      </select>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
+              <AcademicYearCycleCard />
 
               <Card>
                 <CardHeader>

@@ -72,3 +72,57 @@ export const apiClientRequest = async (
 
   return response.json();
 };
+
+export const apiClientBlob = async (
+  url: string,
+  options: RequestInit = {},
+): Promise<{ blob: Blob; filename: string | null }> => {
+  const session = await getSession();
+  const token = session?.user?.accessToken;
+
+  const headers = new Headers(options.headers);
+  if (token) {
+    headers.set("Authorization", `Bearer ${token}`);
+  }
+
+  const apiUrl = getClientBackendBaseUrl();
+  const response = await fetch(`${apiUrl}/api${url}`, {
+    ...options,
+    headers,
+  });
+
+  if (response.status === 401 || response.status === 403) {
+    const errorData = await response.json().catch(() => ({}));
+    const code = typeof errorData?.code === "string" ? errorData.code : "";
+    const callbackUrl =
+      code === "ACCOUNT_DEACTIVATED"
+        ? "/login?reason=deactivated"
+        : code === "SESSION_INVALIDATED"
+          ? "/login?reason=session_invalidated"
+          : "/login";
+
+    if (typeof window !== "undefined") {
+      signOut({ callbackUrl });
+    }
+    throw new Error(
+      typeof errorData?.error === "string" && errorData.error.trim().length > 0
+        ? errorData.error
+        : "Session expired. Please log in again.",
+    );
+  }
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new ApiError(
+      errorData.error || "Failed to download file.",
+      response.status,
+      errorData.missing,
+    );
+  }
+
+  const disposition = response.headers.get("Content-Disposition") ?? "";
+  const filenameMatch = /filename="?([^";]+)"?/i.exec(disposition);
+  const filename = filenameMatch?.[1] ?? null;
+  const blob = await response.blob();
+  return { blob, filename };
+};

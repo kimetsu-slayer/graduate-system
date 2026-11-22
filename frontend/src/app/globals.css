@@ -154,3 +154,32 @@
     display: none !important;
   }
 }
+
+@media print {
+  @page {
+    size: landscape;
+    margin: 12mm;
+  }
+
+  html,
+  body {
+    background: #ffffff !important;
+    color: #111827 !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  .overflow-x-auto {
+    overflow: visible !important;
+  }
+
+  canvas {
+    max-width: 100% !important;
+    break-inside: avoid;
+  }
+
+  tr,
+  [data-slot="card"] {
+    break-inside: avoid;
+  }
+}

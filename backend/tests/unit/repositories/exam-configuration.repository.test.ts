@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { EXAM_CONFIGURATION_KEY } from "../../../src/services/exam-configuration.rules";
 import { INSTITUTIONAL_OFFICIALS_SETTING_KEY } from "../../../src/services/institutional-officials.service";
+import { ACADEMIC_YEAR_CYCLE_SETTING_KEY } from "../../../src/services/academic-year-cycle.rules";
 
 const db = vi.hoisted(() => ({
   systemSetting: { findUnique: vi.fn(), findMany: vi.fn(), upsert: vi.fn(), update: vi.fn() },
@@ -78,7 +79,11 @@ describe("B1 cannot be bypassed through generic System Settings", () => {
     expect(db.systemSetting.findMany).toHaveBeenCalledWith({
       where: {
         settingKey: {
-          notIn: [EXAM_CONFIGURATION_KEY, INSTITUTIONAL_OFFICIALS_SETTING_KEY],
+          notIn: [
+            EXAM_CONFIGURATION_KEY,
+            INSTITUTIONAL_OFFICIALS_SETTING_KEY,
+            ACADEMIC_YEAR_CYCLE_SETTING_KEY,
+          ],
         },
       },
       orderBy: { settingKey: "asc" },
@@ -98,7 +103,11 @@ describe("B1 cannot be bypassed through generic System Settings", () => {
         settingKey: "unrelated",
         NOT: {
           settingKey: {
-            in: [EXAM_CONFIGURATION_KEY, INSTITUTIONAL_OFFICIALS_SETTING_KEY],
+            in: [
+              EXAM_CONFIGURATION_KEY,
+              INSTITUTIONAL_OFFICIALS_SETTING_KEY,
+              ACADEMIC_YEAR_CYCLE_SETTING_KEY,
+            ],
           },
         },
       },
