@@ -496,6 +496,7 @@ export class AdminAnalyticsService {
         }),
       ]);
 
+    const now = new Date();
     const windowRes = resolveAnalyticsDateWindow(
       {
         period: rawFilters.period,
@@ -503,6 +504,7 @@ export class AdminAnalyticsService {
         dateTo: rawFilters.dateTo,
       },
       cycleConfig,
+      now,
     );
     if (!windowRes.ok) {
       throw new AppError(windowRes.error, 400);
@@ -541,7 +543,6 @@ export class AdminAnalyticsService {
     for (const t of allThesisRecords) allRecordDates.push(t.createdAt);
     for (const con of allConclusions) allRecordDates.push(con.concludedAt);
 
-    const now = new Date();
     const availablePeriods = buildAvailablePeriodOptions(allRecordDates, cycleConfig, now);
     const currentPeriod = describeCurrentAcademicPeriod(cycleConfig, now);
 

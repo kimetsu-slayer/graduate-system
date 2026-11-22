@@ -85,12 +85,37 @@ describe("academic-year-cycle.rules", () => {
       config,
       now,
     );
-    expect(options.map((o) => o.value)).toEqual(["ALL", "AY_2026", "AY_2024", "CUSTOM"]);
-    expect(options[1]?.isCurrent).toBe(true);
+    expect(options.map((o) => o.value)).toEqual(["AY_2026", "AY_2024", "ALL", "CUSTOM"]);
+    expect(options[0]?.isCurrent).toBe(true);
   });
 
-  it("resolves ALL, AY, YEAR, and CUSTOM date windows and validates range order", () => {
+  it("resolves CURRENT, ALL, AY, YEAR, and CUSTOM date windows and validates range order", () => {
     const config = { startMonth: 8, startDay: 1, isConfigured: true };
+    const fixedNow = new Date("2026-11-22T01:00:00.000Z");
+
+    const currentConfigured = resolveAnalyticsDateWindow(
+      { period: "CURRENT" },
+      config,
+      fixedNow,
+    );
+    expect(currentConfigured.ok).toBe(true);
+    if (currentConfigured.ok) {
+      expect(currentConfigured.window.periodValue).toBe("AY_2026");
+      expect(currentConfigured.window.startDateIso).toBe("2026-08-01");
+      expect(currentConfigured.window.endDateIso).toBe("2027-07-31");
+    }
+
+    const currentUnconfigured = resolveAnalyticsDateWindow(
+      { period: "CURRENT" },
+      { startMonth: null, startDay: null, isConfigured: false },
+      fixedNow,
+    );
+    expect(currentUnconfigured.ok).toBe(true);
+    if (currentUnconfigured.ok) {
+      expect(currentUnconfigured.window.periodValue).toBe("YEAR_2026");
+      expect(currentUnconfigured.window.startDateIso).toBe("2026-01-01");
+      expect(currentUnconfigured.window.endDateIso).toBe("2026-12-31");
+    }
 
     const allRes = resolveAnalyticsDateWindow({ period: "ALL" }, config);
     expect(allRes.ok).toBe(true);

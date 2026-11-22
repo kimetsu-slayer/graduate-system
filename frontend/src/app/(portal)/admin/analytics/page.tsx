@@ -54,7 +54,7 @@ function downloadUtf8Csv(
 }
 
 export default function AdminAnalyticsPage() {
-  const [selectedPeriod, setSelectedPeriod] = useState("ALL");
+  const [selectedPeriod, setSelectedPeriod] = useState("CURRENT");
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [selectedDegreeLevel, setSelectedDegreeLevel] = useState<
@@ -143,13 +143,25 @@ export default function AdminAnalyticsPage() {
     }
   };
 
+  const currentPeriodOption = analytics?.meta.availablePeriods.find(
+    (p) => p.isCurrent,
+  );
+  const effectiveSelectedPeriod =
+    selectedPeriod === "CURRENT"
+      ? (currentPeriodOption?.value ?? "CURRENT")
+      : selectedPeriod;
+
+  const isDefaultPeriod =
+    selectedPeriod === "CURRENT" ||
+    Boolean(currentPeriodOption && selectedPeriod === currentPeriodOption.value);
+
   const hasActiveFilters =
-    selectedPeriod !== "ALL" ||
+    !isDefaultPeriod ||
     selectedDegreeLevel !== "ALL" ||
     selectedProgramId !== "ALL";
 
   const handleResetFilters = () => {
-    setSelectedPeriod("ALL");
+    setSelectedPeriod("CURRENT");
     setDateFrom("");
     setDateTo("");
     setSelectedDegreeLevel("ALL");
@@ -187,7 +199,9 @@ export default function AdminAnalyticsPage() {
       const { blob, filename } = await apiClientBlob(
         `/admin/analytics/reports/${key}/pdf?${qs.toString()}`,
       );
-      const safePeriod = selectedPeriod.replace(/[^A-Za-z0-9_-]/g, "_");
+      const resolvedPeriod =
+        analytics?.meta.appliedFilters.period ?? effectiveSelectedPeriod;
+      const safePeriod = resolvedPeriod.replace(/[^A-Za-z0-9_-]/g, "_");
       triggerBlobDownload(blob, filename || `EARIST_${key}_${safePeriod}.pdf`);
       toast.success("Official PDF report downloaded.");
     } catch (err) {
@@ -200,7 +214,9 @@ export default function AdminAnalyticsPage() {
   };
 
   const handleExportCsv = async () => {
-    const safePeriod = selectedPeriod.replace(/[^A-Za-z0-9_-]/g, "_");
+    const resolvedPeriod =
+      analytics?.meta.appliedFilters.period ?? effectiveSelectedPeriod;
+    const safePeriod = resolvedPeriod.replace(/[^A-Za-z0-9_-]/g, "_");
 
     if (activeTab === "reports") {
       setExportState("csv");
@@ -327,7 +343,7 @@ export default function AdminAnalyticsPage() {
     <div className="space-y-6 pb-12">
       {/* Header + Single Global Filter Bar */}
       <AnalyticsHeader
-        selectedPeriod={selectedPeriod}
+        selectedPeriod={effectiveSelectedPeriod}
         onPeriodChange={setSelectedPeriod}
         dateFrom={dateFrom}
         onDateFromChange={setDateFrom}
@@ -356,7 +372,7 @@ export default function AdminAnalyticsPage() {
         isOpen={isAiAssistantOpen}
         onToggle={() => setIsAiAssistantOpen((prev) => !prev)}
         filters={{
-          period: selectedPeriod,
+          period: effectiveSelectedPeriod,
           dateFrom,
           dateTo,
           degreeLevel: selectedDegreeLevel,

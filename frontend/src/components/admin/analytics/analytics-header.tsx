@@ -150,7 +150,11 @@ export function AnalyticsHeader({
                 </option>
               ))
             ) : (
-              <option value="ALL">All Academic Years</option>
+              <option value={selectedPeriod}>
+                {selectedPeriod === "ALL"
+                  ? "All Academic Years"
+                  : "Current Academic Year"}
+              </option>
             )}
           </select>
 

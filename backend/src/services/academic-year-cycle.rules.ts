@@ -282,14 +282,7 @@ export function buildAvailablePeriodOptions(
   }
 
   const sortedYears = Array.from(years).sort((a, b) => b - a);
-  const periodOptions: AcademicPeriodOption[] = [
-    {
-      value: "ALL",
-      label: config.isConfigured ? "All Academic Years" : "All Time",
-      startDateIso: null,
-      endDateIso: null,
-    },
-  ];
+  const periodOptions: AcademicPeriodOption[] = [];
 
   for (const year of sortedYears) {
     const bounds = computeAcademicYearBounds(year, config);
@@ -303,12 +296,20 @@ export function buildAvailablePeriodOptions(
     });
   }
 
-  periodOptions.push({
-    value: "CUSTOM",
-    label: "Custom Date Range",
-    startDateIso: null,
-    endDateIso: null,
-  });
+  periodOptions.push(
+    {
+      value: "ALL",
+      label: config.isConfigured ? "All Academic Years" : "All Time",
+      startDateIso: null,
+      endDateIso: null,
+    },
+    {
+      value: "CUSTOM",
+      label: "Custom Date Range",
+      startDateIso: null,
+      endDateIso: null,
+    },
+  );
 
   return periodOptions;
 }
@@ -321,8 +322,24 @@ export function resolveAnalyticsDateWindow(
     dateTo?: string | null;
   },
   config: AcademicYearCycleConfig,
+  now: Date = new Date(),
 ): { ok: true; window: ResolvedDateWindow } | { ok: false; error: string } {
   const rawPeriod = String(params.period ?? "ALL").trim().toUpperCase() || "ALL";
+
+  if (rawPeriod === "CURRENT") {
+    const bounds = describeCurrentAcademicPeriod(config, now);
+    return {
+      ok: true,
+      window: {
+        periodValue: bounds.value,
+        periodLabel: `${bounds.label} (${bounds.rangeLabel})`,
+        startUtc: bounds.startUtc,
+        endUtc: bounds.endUtc,
+        startDateIso: bounds.startDateIso,
+        endDateIso: bounds.endDateIso,
+      },
+    };
+  }
 
   if (rawPeriod === "ALL") {
     return {
