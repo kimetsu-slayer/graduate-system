@@ -96,6 +96,23 @@ export class StorageHealthRepository {
     return prisma.examMedia.findMany({ select: MANAGED_SELECT });
   }
 
+  async listManagedMemoAttachments(): Promise<ManagedCorReference[]> {
+    const rows = await prisma.memoAttachment.findMany({
+      where: { storageKey: { not: null } },
+      select: {
+        id: true,
+        storageKey: true,
+        storageProvider: true,
+        sizeBytes: true,
+      },
+    });
+    return rows.map((r) => ({
+      ...r,
+      checksum: null,
+      checksumAlgorithm: null,
+    }));
+  }
+
   async listLegacyCorUploads(): Promise<LegacyCorReference[]> {
     return prisma.corUpload.findMany({
       where: { storageKey: { equals: null }, filePath: { not: "" } },

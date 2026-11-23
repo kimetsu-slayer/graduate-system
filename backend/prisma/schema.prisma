@@ -1272,22 +1272,50 @@ model ExpertEvaluation {
 }
 
 model Memo {
-  id             String       @id @default(uuid()) @map("memo_id")
-  createdById    String       @map("created_by")
+  id             String           @id @default(uuid()) @map("memo_id")
+  slug           String?          @unique @db.VarChar(128)
+  createdById    String           @map("created_by")
   title          String
-  content        String       @db.Text
-  targetAudience MemoAudience @map("target_audience")
-  programId      String?      @map("program_id")
-  attachmentUrl  String?      @map("attachment_url")
-  isArchived     Boolean      @default(false) @map("is_archived")
-  sentAt         DateTime?    @map("sent_at")
-  createdAt      DateTime     @default(now()) @map("created_at")
-  createdBy      User         @relation("MemoCreatedBy", fields: [createdById], references: [id])
-  program        Program?     @relation(fields: [programId], references: [id])
+  content        String           @db.Text
+  category       MemoCategory     @default(OFFICIAL_MEMO)
+  targetAudience MemoAudience     @map("target_audience")
+  programId      String?          @map("program_id")
+  attachmentUrl  String?          @map("attachment_url")
+  isPublic       Boolean          @default(false) @map("is_public")
+  isPinned       Boolean          @default(false) @map("is_pinned")
+  isArchived     Boolean          @default(false) @map("is_archived")
+  publishedAt    DateTime         @default(now()) @map("published_at")
+  sentAt         DateTime?        @map("sent_at")
+  createdAt      DateTime         @default(now()) @map("created_at")
+  updatedAt      DateTime         @default(now()) @updatedAt @map("updated_at")
+  createdBy      User             @relation("MemoCreatedBy", fields: [createdById], references: [id])
+  program        Program?         @relation(fields: [programId], references: [id])
+  attachments    MemoAttachment[]
 
   @@index([createdById], map: "memos_created_by_fkey")
   @@index([programId], map: "memos_program_id_fkey")
+  @@index([isPublic, isArchived, isPinned, publishedAt], map: "memos_public_feed_idx")
   @@map("memos")
+}
+
+model MemoAttachment {
+  id               String             @id @default(uuid()) @map("attachment_id")
+  memoId           String             @map("memo_id")
+  kind             MemoAttachmentKind
+  storageKey       String?            @map("storage_key") @db.VarChar(512)
+  storageProvider  String?            @map("storage_provider") @db.VarChar(64)
+  staticPublicPath String?            @map("static_public_path") @db.VarChar(512)
+  originalFilename String?            @map("original_filename") @db.VarChar(255)
+  verifiedMimeType String?            @map("verified_mime_type") @db.VarChar(100)
+  sizeBytes        Int?               @map("size_bytes")
+  caption          String?            @db.VarChar(255)
+  displayOrder     Int                @default(0) @map("display_order")
+  createdAt        DateTime           @default(now()) @map("created_at")
+  memo             Memo               @relation(fields: [memoId], references: [id], onDelete: Cascade)
+
+  @@index([memoId, displayOrder], map: "memo_attachments_memo_order_idx")
+  @@index([storageKey], map: "memo_attachments_storage_key_idx")
+  @@map("memo_attachments")
 }
 
 model StudentFile {
@@ -1803,6 +1831,24 @@ enum MemoAudience {
   PROGRAM
 
   @@map("memo_audience")
+}
+
+enum MemoCategory {
+  OFFICIAL_MEMO
+  IMPORTANT_ANNOUNCEMENT
+  EXAMINATION_RESULTS
+  ENROLLMENT_ADVISORY
+  DEFENSE_ADVISORY
+  GENERAL
+
+  @@map("memo_category")
+}
+
+enum MemoAttachmentKind {
+  IMAGE
+  PDF
+
+  @@map("memo_attachment_kind")
 }
 
 enum CalendarEventType {

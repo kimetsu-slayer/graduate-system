@@ -1,12 +1,11 @@
-import { PageHeader } from "@/components/ui/page-header";
+import { NotificationsCenter } from "@/components/notifications/notifications-center";
 
 export default function PanelistNotifications() {
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Notifications"
-        description="View all your notifications."
-      />
-    </div>
+    <NotificationsCenter
+      roleScope="PANELIST"
+      title="Notifications"
+      description="Track defense assignments, advisee requests, and official Graduate School announcements."
+    />
   );
 }

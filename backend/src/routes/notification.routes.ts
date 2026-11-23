@@ -7,6 +7,8 @@ const controller = new NotificationController();
 
 router.use(authenticateJWT);
 router.get("/", controller.getMyNotifications);
+// Register static route before `/:id/read`
+router.put("/read-all", controller.markAllAsRead);
 router.put("/:id/read", controller.markAsRead);
 
 export default router;

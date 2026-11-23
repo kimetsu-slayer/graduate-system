@@ -86,13 +86,26 @@ export const UPLOAD_POLICIES = {
     allowedMimeTypes: null,
     fallbackExtensionsWhenUndetected: [],
   }),
-    "databank-archive": policy({
+  "databank-archive": policy({
     name: "databank-archive",
     storagePrefix: "databank",
     maxFiles: 4,
     maxBytes: 52428800, // 50MB
     allowedMimeTypes: null, // PDF, Word, ZIP, Excel, CSV
     fallbackExtensionsWhenUndetected: ["pdf", "doc", "docx", "zip", "xlsx", "csv"],
+  }),
+  "memo-media": policy({
+    name: "memo-media",
+    storagePrefix: "memos",
+    maxFiles: 7, // Up to 6 poster images + 1 PDF circular
+    maxBytes: 10 * 1024 * 1024, // 10MB per file
+    allowedMimeTypes: [
+      "application/pdf",
+      "image/jpeg",
+      "image/png",
+      "image/webp",
+    ],
+    fallbackExtensionsWhenUndetected: [],
   }),
 } as const;
 

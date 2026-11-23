@@ -9,7 +9,11 @@ const ALLOWED_MODEL_TYPES = [
   "student-requirement",
   "plagiarism-result",
   "plagiarism-ai-report",
+  "memo",
+  "memo-attachment",
   "elibrary-manuscript",
+  "elibrary-instrument",
+  "elibrary-certification",
   "elibrary-respondent-data",
 ] as const;
 
