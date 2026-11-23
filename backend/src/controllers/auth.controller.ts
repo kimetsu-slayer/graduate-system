@@ -134,7 +134,29 @@ export class AuthController {
                 res.status(500).json({ error: "An unexpected error occurred." });
             }
         }
-    }
+    };
+
+    acceptTerms = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
+        try {
+            const userId = req.user?.userId;
+            if (!userId) {
+                res.status(401).json({ error: "Unauthorized" });
+                return;
+            }
+            const submittedVersion =
+                typeof req.body?.termsVersion === "string" && req.body.termsVersion.trim().length > 0
+                    ? req.body.termsVersion.trim()
+                    : undefined;
+            const result = await this.authService.acceptTerms(userId, submittedVersion);
+            res.status(200).json(result);
+        } catch (error: unknown) {
+            if (error instanceof AppError) {
+                res.status(error.statusCode).json({ error: error.message });
+            } else {
+                res.status(500).json({ error: "An unexpected error occurred." });
+            }
+        }
+    };
 
     getMySignature = async (req: AuthenticatedRequest, res: Response): Promise<void> => {
         try {

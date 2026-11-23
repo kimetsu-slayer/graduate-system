@@ -11,6 +11,7 @@ router.post('/forgot-password', authController.forgotPassword);
 router.get('/reset-password/validate', authController.validateResetToken);
 router.post('/reset-password', authController.resetPassword);
 router.post('/change-password', authenticateJWT, authController.changePassword);
+router.post('/accept-terms', authenticateJWT, authController.acceptTerms);
 router.get('/me', authenticateJWT, authController.getMe);
 router.get('/me/signature', authenticateJWT, authController.getMySignature);
 router.put('/me/signature', authenticateJWT, authController.saveMySignature);
