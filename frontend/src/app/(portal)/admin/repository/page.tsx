@@ -1,14 +1,43 @@
 "use client";
 
-import { useState } from "react";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMemo, useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { toast } from "sonner";
+import {
+  AlertCircle,
+  AlertTriangle,
+  BookOpen,
+  Calendar,
+  CheckCircle2,
+  ClipboardList,
+  Clock,
+  Download,
+  Edit3,
+  Eye,
+  FileCheck,
+  FileSpreadsheet,
+  FileText,
+  Filter,
+  Globe,
+  GlobeLock,
+  Library,
+  Loader2,
+  Lock,
+  Plus,
+  RotateCcw,
+  Search,
+  ShieldCheck,
+  Upload,
+  User,
+  UserCheck,
+} from "lucide-react";
+import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import { cn } from "@/lib/utils";
 import {
   Dialog,
   DialogContent,
@@ -18,65 +47,82 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { DocumentViewer } from "@/components/ui/document-viewer";
-import {
-  Library,
-  Search,
-  Filter,
-  CheckCircle2,
-  Globe,
-  GlobeLock,
-  FileText,
-  Calendar,
-  User,
-  BookOpen,
-  Edit3,
-  Eye,
-  Download,
-  ShieldAlert,
-  FileSpreadsheet,
-  FileCheck,
-  AlertCircle,
-  Loader2,
-  Lock,
-} from "lucide-react";
-import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 import { apiClientRequest } from "@/lib/api.client";
-import type { RepositoryAdminEntry } from "@/types";
+import {
+  countWords,
+  formatDegreeLevel,
+  formatFileSize,
+  formatInstrumentType,
+  INSTRUMENT_TYPE_OPTIONS,
+  REVIEW_STATUS_META,
+} from "@/lib/repository";
+import type {
+  RepositoryAdminEntry,
+  RepositoryReviewStatus,
+  ResearchInstrumentType,
+} from "@/types";
 
-function formatFileSize(bytes: number | null | undefined): string {
-  if (!bytes) return "—";
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-function countWords(text: string): number {
-  return text.trim().split(/\s+/).filter(Boolean).length;
+interface ProgramOption {
+  id: string;
+  programName: string;
 }
 
 /**
- * Phase 10: Research Databank Archival & Repository Publication Management.
+ * Objective 4 (P3): Admin Research Repository Validation & Curation Console.
  *
- * Administrator portal allowing Graduate School Admins to:
- * 1. Inspect submitted archival records (Approved Final Manuscript Ch. 1-5,
- *    Research Certifications, Instruments, and Respondent Data).
- * 2. Edit research metadata (title, abstract, keywords) to fix typos without deleting entries.
- * 3. Publish / unpublish metadata to the discovery index with immutable audit logs.
- * 4. Securely stream restricted respondent datasets under Data Privacy Act compliance.
+ * Allows Graduate School Administrators to:
+ * 1. Validate student post-defense submissions (Approve & Publish, Verify Private,
+ *    or Return for Revision with mandatory remarks + Student notification).
+ * 2. Directly catalog approved historical theses/dissertations or validated
+ *    research instruments via "+ Add Repository Entry".
+ * 3. Inspect cleanly separated archival artifacts (Approved Manuscript,
+ *    Research Instrument, Internal Certifications, DPA Respondent Dataset).
+ * 4. Edit metadata & replace/attach missing archival files with immutable audit logs.
  */
 export default function AdminRepositoryPage() {
   const queryClient = useQueryClient();
   const [searchQuery, setSearchQuery] = useState("");
-  const [statusFilter, setStatusFilter] = useState("all");
+  const [statusFilter, setStatusFilter] = useState<RepositoryReviewStatus | "ALL">("ALL");
+  const [programFilter, setProgramFilter] = useState("ALL");
   const [selectedEntryId, setSelectedEntryId] = useState<string | null>(null);
 
-  // Edit Metadata Modal State
+  // Return for Revision Modal
+  const [revisionModalOpen, setRevisionModalOpen] = useState(false);
+  const [revisionRemarks, setRevisionRemarks] = useState("");
+
+  // Edit Metadata & Replace Files Modal
   const [editModalOpen, setEditModalOpen] = useState(false);
   const [editingTitle, setEditingTitle] = useState("");
+  const [editingAuthor, setEditingAuthor] = useState("");
+  const [editingAdviser, setEditingAdviser] = useState("");
+  const [editingProgramId, setEditingProgramId] = useState("");
+  const [editingYear, setEditingYear] = useState("");
   const [editingAbstract, setEditingAbstract] = useState("");
   const [editingKeywords, setEditingKeywords] = useState("");
+  const [editingInstrumentType, setEditingInstrumentType] =
+    useState<ResearchInstrumentType | "">("");
+  const [editingInstrumentTitle, setEditingInstrumentTitle] = useState("");
+  const [replaceManuscript, setReplaceManuscript] = useState<File | null>(null);
+  const [replaceInstrument, setReplaceInstrument] = useState<File | null>(null);
 
-  // Document Viewer Modal State
+  // Add New Direct Catalog Entry Modal
+  const [createModalOpen, setCreateModalOpen] = useState(false);
+  const [newTitle, setNewTitle] = useState("");
+  const [newAuthor, setNewAuthor] = useState("");
+  const [newAdviser, setNewAdviser] = useState("");
+  const [newProgramId, setNewProgramId] = useState("");
+  const [newYear, setNewYear] = useState(String(new Date().getFullYear()));
+  const [newAbstract, setNewAbstract] = useState("");
+  const [newKeywords, setNewKeywords] = useState("");
+  const [newInstrumentType, setNewInstrumentType] =
+    useState<ResearchInstrumentType>("SURVEY_QUESTIONNAIRE");
+  const [newInstrumentTitle, setNewInstrumentTitle] = useState("");
+  const [newPublishImmediately, setNewPublishImmediately] = useState(true);
+  const [newManuscriptFile, setNewManuscriptFile] = useState<File | null>(null);
+  const [newInstrumentFile, setNewInstrumentFile] = useState<File | null>(null);
+
+  // Document Viewer Modal
   const [viewerOpen, setViewerOpen] = useState(false);
   const [viewerUrl, setViewerUrl] = useState("");
   const [viewerTitle, setViewerTitle] = useState("");
@@ -89,7 +135,47 @@ export default function AdminRepositoryPage() {
       )) as RepositoryAdminEntry[],
   });
 
-  const entries: RepositoryAdminEntry[] = data ?? [];
+  const { data: programs = [] } = useQuery<ProgramOption[]>({
+    queryKey: ["programs"],
+    queryFn: async () => {
+      const res = await apiClientRequest("/programs");
+      return (res.graduatePrograms || []) as ProgramOption[];
+    },
+  });
+
+  const entries: RepositoryAdminEntry[] = useMemo(() => data ?? [], [data]);
+
+  const approveMutation = useMutation({
+    mutationFn: ({ id, publish }: { id: string; publish: boolean }) =>
+      apiClientRequest(`/repository/admin/entries/${id}/approve`, {
+        method: "PUT",
+        body: JSON.stringify({ publish }),
+      }),
+    onSuccess: (_data, vars) => {
+      toast.success(
+        vars.publish
+          ? "Submission validated and published in the Research Repository."
+          : "Submission validated and kept in private Databank archive.",
+      );
+      queryClient.invalidateQueries({ queryKey: ["admin-repository-entries"] });
+    },
+    onError: (err: Error) => toast.error(err.message || "Validation failed."),
+  });
+
+  const revisionMutation = useMutation({
+    mutationFn: ({ id, remarks }: { id: string; remarks: string }) =>
+      apiClientRequest(`/repository/admin/entries/${id}/request-revision`, {
+        method: "PUT",
+        body: JSON.stringify({ remarks }),
+      }),
+    onSuccess: () => {
+      toast.success("Submission returned to student with revision remarks.");
+      setRevisionModalOpen(false);
+      setRevisionRemarks("");
+      queryClient.invalidateQueries({ queryKey: ["admin-repository-entries"] });
+    },
+    onError: (err: Error) => toast.error(err.message || "Action failed."),
+  });
 
   const publishMutation = useMutation({
     mutationFn: (id: string) =>
@@ -97,11 +183,10 @@ export default function AdminRepositoryPage() {
         method: "PUT",
       }),
     onSuccess: () => {
-      toast.success("Research entry published to public repository.");
+      toast.success("Research entry published to the Research Repository.");
       queryClient.invalidateQueries({ queryKey: ["admin-repository-entries"] });
     },
-    onError: (error: Error) =>
-      toast.error(error.message || "Publication could not be completed."),
+    onError: (err: Error) => toast.error(err.message),
   });
 
   const unpublishMutation = useMutation({
@@ -110,159 +195,227 @@ export default function AdminRepositoryPage() {
         method: "PUT",
       }),
     onSuccess: () => {
-      toast.success("Research entry unpublished from repository.");
+      toast.success("Research entry unpublished (private archive retained).");
       queryClient.invalidateQueries({ queryKey: ["admin-repository-entries"] });
     },
-    onError: (error: Error) =>
-      toast.error(error.message || "Unpublish could not be completed."),
+    onError: (err: Error) => toast.error(err.message),
   });
 
   const updateMetadataMutation = useMutation({
-    mutationFn: async ({
-      id,
-      title,
-      abstract,
-      keywords,
-    }: {
-      id: string;
-      title: string;
-      abstract: string;
-      keywords: string[];
-    }) => {
+    mutationFn: async (id: string) => {
+      const formData = new FormData();
+      formData.append("title", editingTitle.trim());
+      formData.append("authorName", editingAuthor.trim());
+      formData.append("adviserName", editingAdviser.trim());
+      if (editingProgramId) formData.append("programId", editingProgramId);
+      if (editingYear.trim()) formData.append("defenseYear", editingYear.trim());
+      formData.append("abstract", editingAbstract.trim());
+      formData.append("keywords", editingKeywords.trim());
+      if (editingInstrumentType) {
+        formData.append("instrumentType", editingInstrumentType);
+      }
+      formData.append("instrumentTitle", editingInstrumentTitle.trim());
+      if (replaceManuscript) formData.append("manuscript", replaceManuscript);
+      if (replaceInstrument) formData.append("instruments", replaceInstrument);
+
       return apiClientRequest(`/repository/admin/entries/${id}/metadata`, {
         method: "PUT",
-        body: JSON.stringify({ title, abstract, keywords }),
+        body: formData,
       });
     },
     onSuccess: () => {
-      toast.success("Research metadata updated successfully.");
-      queryClient.invalidateQueries({ queryKey: ["admin-repository-entries"] });
+      toast.success("Repository metadata and artifacts updated.");
       setEditModalOpen(false);
+      setReplaceManuscript(null);
+      setReplaceInstrument(null);
+      queryClient.invalidateQueries({ queryKey: ["admin-repository-entries"] });
     },
-    onError: (error: Error) => {
-      toast.error(error.message || "Failed to update metadata.");
+    onError: (err: Error) => toast.error(err.message || "Update failed."),
+  });
+
+  const createEntryMutation = useMutation({
+    mutationFn: async () => {
+      const formData = new FormData();
+      formData.append("title", newTitle.trim());
+      formData.append("authorName", newAuthor.trim());
+      if (newAdviser.trim()) formData.append("adviserName", newAdviser.trim());
+      if (newProgramId) formData.append("programId", newProgramId);
+      if (newYear.trim()) formData.append("defenseYear", newYear.trim());
+      if (newAbstract.trim()) formData.append("abstract", newAbstract.trim());
+      if (newKeywords.trim()) formData.append("keywords", newKeywords.trim());
+      formData.append("instrumentType", newInstrumentType);
+      if (newInstrumentTitle.trim() && newInstrumentType !== "NOT_APPLICABLE") {
+        formData.append("instrumentTitle", newInstrumentTitle.trim());
+      }
+      formData.append("publishImmediately", String(newPublishImmediately));
+      if (newManuscriptFile) formData.append("manuscript", newManuscriptFile);
+      if (newInstrumentFile && newInstrumentType !== "NOT_APPLICABLE") {
+        formData.append("instruments", newInstrumentFile);
+      }
+
+      return apiClientRequest("/repository/admin/entries", {
+        method: "POST",
+        body: formData,
+      }) as Promise<RepositoryAdminEntry>;
     },
+    onSuccess: (created) => {
+      toast.success(
+        newPublishImmediately
+          ? "Repository entry cataloged and published."
+          : "Repository entry saved to private archive.",
+      );
+      setCreateModalOpen(false);
+      setNewTitle("");
+      setNewAuthor("");
+      setNewAdviser("");
+      setNewProgramId("");
+      setNewYear(String(new Date().getFullYear()));
+      setNewAbstract("");
+      setNewKeywords("");
+      setNewInstrumentType("SURVEY_QUESTIONNAIRE");
+      setNewInstrumentTitle("");
+      setNewManuscriptFile(null);
+      setNewInstrumentFile(null);
+      setSelectedEntryId(created.id);
+      queryClient.invalidateQueries({ queryKey: ["admin-repository-entries"] });
+    },
+    onError: (err: Error) => toast.error(err.message || "Failed to add entry."),
   });
 
   const handleOpenEditModal = (entry: RepositoryAdminEntry) => {
     setEditingTitle(entry.title);
+    setEditingAuthor(entry.author ?? "");
+    setEditingAdviser(entry.adviser ?? "");
+    setEditingProgramId(entry.programId ?? "");
+    setEditingYear(entry.year ? String(entry.year) : "");
     setEditingAbstract(entry.abstract ?? "");
     setEditingKeywords(entry.keywords.join(", "));
+    setEditingInstrumentType(entry.instrumentType ?? "");
+    setEditingInstrumentTitle(entry.instrumentTitle ?? "");
+    setReplaceManuscript(null);
+    setReplaceInstrument(null);
     setEditModalOpen(true);
   };
 
-  const handleSaveMetadata = () => {
-    if (!selectedEntryData) return;
-    if (!editingTitle.trim()) {
-      toast.error("Title cannot be empty.");
-      return;
-    }
-
-    const keywordList = editingKeywords
-      .split(",")
-      .map((k) => k.trim())
-      .filter((k) => k.length > 0);
-
-    updateMetadataMutation.mutate({
-      id: selectedEntryData.id,
-      title: editingTitle.trim(),
-      abstract: editingAbstract.trim(),
-      keywords: keywordList,
-    });
-  };
-
-  const handleOpenViewer = (url: string, title: string) => {
+  const handleOpenViewer = (url: string, docTitle: string) => {
     setViewerUrl(url);
-    setViewerTitle(title);
+    setViewerTitle(docTitle);
     setViewerOpen(true);
   };
 
-  const filteredEntries = entries.filter((entry) => {
-    const query = searchQuery.toLowerCase();
-    const matchesSearch =
-      entry.title.toLowerCase().includes(query) ||
-      (entry.author ?? "").toLowerCase().includes(query) ||
-      entry.keywords.some((keyword) => keyword.toLowerCase().includes(query));
+  const stats = useMemo(() => {
+    return {
+      total: entries.length,
+      pendingReview: entries.filter((e) => e.reviewStatus === "PENDING_REVIEW")
+        .length,
+      published: entries.filter((e) => e.publication.isPublished).length,
+      instruments: entries.filter((e) => e.hasInstrument).length,
+    };
+  }, [entries]);
 
-    if (!matchesSearch) return false;
-    if (statusFilter === "published" && !entry.publication.isPublished)
-      return false;
-    if (statusFilter === "private" && entry.publication.isPublished)
-      return false;
+  const filteredEntries = useMemo(() => {
+    return entries.filter((entry) => {
+      const q = searchQuery.trim().toLowerCase();
+      if (q) {
+        const matches =
+          entry.title.toLowerCase().includes(q) ||
+          (entry.author ?? "").toLowerCase().includes(q) ||
+          (entry.adviser ?? "").toLowerCase().includes(q) ||
+          (entry.instrumentTitle ?? "").toLowerCase().includes(q) ||
+          entry.keywords.some((k) => k.toLowerCase().includes(q));
+        if (!matches) return false;
+      }
+      if (statusFilter !== "ALL" && entry.reviewStatus !== statusFilter) {
+        return false;
+      }
+      if (programFilter !== "ALL" && entry.program !== programFilter) {
+        return false;
+      }
+      return true;
+    });
+  }, [entries, searchQuery, statusFilter, programFilter]);
 
-    return true;
-  });
+  const distinctPrograms = useMemo(
+    () =>
+      Array.from(
+        new Set(
+          entries
+            .map((e) => e.program)
+            .filter((p): p is string => Boolean(p)),
+        ),
+      ).sort(),
+    [entries],
+  );
 
-  const selectedEntryData = entries.find((e) => e.id === selectedEntryId);
-
-  const publishedCount = entries.filter(
-    (e) => e.publication.isPublished,
-  ).length;
-  const privateCount = entries.length - publishedCount;
-
-  const getStatusBadge = (isPublished: boolean) =>
-    isPublished ? (
-      <Badge className="bg-green-100 text-green-700 hover:bg-green-100">
-        <Globe className="mr-1 h-3 w-3" />
-        Published in Repository
-      </Badge>
-    ) : (
-      <Badge className="bg-amber-100 text-amber-700 hover:bg-amber-100">
-        <FileText className="mr-1 h-3 w-3" />
-        Private Databank Archive
-      </Badge>
-    );
+  const selectedEntry = entries.find((e) => e.id === selectedEntryId) ?? null;
 
   const formatDate = (value: string | null) =>
     value ? new Date(value).toLocaleDateString() : null;
 
-  if (isLoading)
+  if (isLoading) {
     return (
-      <div className="flex h-64 items-center justify-center text-sm text-(--earist-body-text)">
-        <Loader2 className="mr-2 h-5 w-5 animate-spin text-(--earist-primary)" />
-        Loading Databank & Repository archives…
+      <div className="flex h-64 items-center justify-center text-sm text-gray-500">
+        <Loader2 className="mr-2 h-5 w-5 animate-spin text-[#e02b20]" />
+        Loading Research Repository queue…
       </div>
     );
+  }
 
-  if (isError)
+  if (isError) {
     return (
       <div className="rounded-xl border border-red-200 bg-red-50 p-6 text-center text-sm text-red-700">
         <AlertCircle className="mx-auto mb-2 h-6 w-6 text-red-600" />
-        Unable to load repository entries. Please verify network connectivity or session.
+        Unable to load repository entries. Please refresh and try again.
       </div>
     );
+  }
 
   return (
     <div className="space-y-6">
-      {/* Page Header */}
-      <div>
-        <h1 className="text-2xl font-bold tracking-tight text-[#333333]">
-          Research Databank & Repository Management
-        </h1>
-        <p className="mt-1 text-sm text-gray-500">
-          Review archived post-defense manuscripts, inspect research instruments and certifications,
-          correct metadata, and manage public discovery indexing.
-        </p>
-      </div>
+      <PageHeader
+        title="Research Repository Management"
+        description="Validate student post-defense submissions, catalog approved historical theses & research instruments, and control public publication."
+        actions={
+          <Button
+            onClick={() => setCreateModalOpen(true)}
+            className="bg-[#e02b20] text-white hover:bg-[#b71c1c]"
+          >
+            <Plus className="mr-2 h-4 w-4" />
+            Add Repository Entry
+          </Button>
+        }
+      />
 
-      {/* Summary KPI Cards */}
-      <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+      {/* 4 Summary KPI Cards */}
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
         <Card>
-          <CardContent className="p-5">
-            <p className="text-xs font-medium text-gray-500">Total Databank Submissions</p>
-            <p className="mt-1 text-2xl font-bold text-[#333333]">{entries.length}</p>
+          <CardContent className="p-4">
+            <p className="text-xs font-medium text-gray-500">Total Archived Works</p>
+            <p className="mt-1 text-2xl font-bold text-[#333333]">{stats.total}</p>
           </CardContent>
         </Card>
         <Card>
-          <CardContent className="p-5">
-            <p className="text-xs font-medium text-gray-500">Published in Repository</p>
-            <p className="mt-1 text-2xl font-bold text-[#333333]">{publishedCount}</p>
+          <CardContent className="p-4">
+            <p className="text-xs font-medium text-gray-500">Pending Validation</p>
+            <p className="mt-1 text-2xl font-bold text-blue-700">
+              {stats.pendingReview}
+            </p>
           </CardContent>
         </Card>
         <Card>
-          <CardContent className="p-5">
-            <p className="text-xs font-medium text-gray-500">Private / Internal Archives</p>
-            <p className="mt-1 text-2xl font-bold text-[#333333]">{privateCount}</p>
+          <CardContent className="p-4">
+            <p className="text-xs font-medium text-gray-500">Published Works</p>
+            <p className="mt-1 text-2xl font-bold text-emerald-700">
+              {stats.published}
+            </p>
+          </CardContent>
+        </Card>
+        <Card>
+          <CardContent className="p-4">
+            <p className="text-xs font-medium text-gray-500">Research Instruments</p>
+            <p className="mt-1 text-2xl font-bold text-purple-700">
+              {stats.instruments}
+            </p>
           </CardContent>
         </Card>
       </div>
@@ -270,282 +423,411 @@ export default function AdminRepositoryPage() {
       {/* Filters & Search */}
       <Card>
         <CardContent className="py-4">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+          <div className="flex flex-col gap-3 md:flex-row md:items-center">
             <div className="relative flex-1">
-              <Search className="absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-(--earist-body-text)" />
-              <input
-                type="text"
+              <Search className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2 text-gray-400" />
+              <Input
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search by title, student author, or keywords..."
-                className="w-full rounded-lg border border-(--earist-border-gray) py-2 pr-3 pl-10 text-sm text-(--earist-body-text) focus:border-(--earist-primary) focus:outline-none"
+                placeholder="Search title, student/author, adviser, keyword, or instrument..."
+                className="pl-9"
               />
             </div>
-            <div className="flex items-center gap-2">
-              <Filter className="h-4 w-4 text-(--earist-body-text)" />
+
+            <div className="flex flex-wrap items-center gap-2">
+              <Filter className="h-4 w-4 text-gray-400" />
               <select
                 value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-                className="rounded-lg border border-(--earist-border-gray) bg-white px-3 py-2 text-sm focus:border-(--earist-primary) focus:outline-none"
+                onChange={(e) =>
+                  setStatusFilter(
+                    e.target.value as RepositoryReviewStatus | "ALL",
+                  )
+                }
+                className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs text-[#333333] outline-none"
               >
-                <option value="all">All Archives</option>
-                <option value="published">Published Metadata</option>
-                <option value="private">Private Archive Only</option>
+                <option value="ALL">All Statuses</option>
+                <option value="PENDING_REVIEW">Pending Review</option>
+                <option value="REVISION_REQUIRED">Revision Required</option>
+                <option value="APPROVED_PRIVATE">Verified (Private)</option>
+                <option value="PUBLISHED">Published</option>
+              </select>
+
+              <select
+                value={programFilter}
+                onChange={(e) => setProgramFilter(e.target.value)}
+                className="max-w-[220px] rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs text-[#333333] outline-none"
+              >
+                <option value="ALL">All Programs</option>
+                {distinctPrograms.map((prog) => (
+                  <option key={prog} value={prog}>
+                    {prog}
+                  </option>
+                ))}
               </select>
             </div>
           </div>
         </CardContent>
       </Card>
 
-      {/* Main Content Layout */}
+      {/* Split Queue & Inspection Workspace */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-        {/* Left Column: Archives Queue */}
+        {/* Left Queue */}
         <div className="space-y-3 lg:col-span-1">
-          <h3 className="text-sm font-semibold text-(--earist-secondary)">
-            Archival Submissions ({filteredEntries.length})
+          <h3 className="text-xs font-bold tracking-wider text-gray-500 uppercase">
+            Repository Queue ({filteredEntries.length})
           </h3>
           <div className="max-h-[calc(100vh-280px)] space-y-2.5 overflow-y-auto pr-1">
             {filteredEntries.map((entry) => {
               const isSelected = selectedEntryId === entry.id;
+              const statusMeta = REVIEW_STATUS_META[entry.reviewStatus];
               return (
                 <button
                   key={entry.id}
+                  type="button"
                   onClick={() => setSelectedEntryId(entry.id)}
                   className={`w-full rounded-xl border p-4 text-left transition-all ${
                     isSelected
-                      ? "border-(--earist-primary) bg-(--earist-surface-light-red) shadow-sm ring-1 ring-(--earist-primary)/20"
-                      : "border-(--earist-border-gray) bg-white hover:border-(--earist-primary)/40 hover:bg-(--earist-surface-gray)/40"
+                      ? "border-[#e02b20] bg-[#FEF2F2]/60 shadow-xs ring-1 ring-[#e02b20]/20"
+                      : "border-gray-200 bg-white hover:border-gray-300 hover:bg-gray-50/50"
                   }`}
                 >
                   <div className="space-y-2">
-                    <div className="flex items-start justify-between gap-2">
-                      <p className="line-clamp-2 text-sm font-bold text-(--earist-primary)">
-                        {entry.title}
-                      </p>
-                    </div>
-
-                    <div className="flex items-center gap-1.5 text-xs text-(--earist-body-text)">
-                      <User className="h-3 w-3 shrink-0" />
-                      <span className="truncate">{entry.author ?? "Unknown Author"}</span>
-                    </div>
-
-                    <div className="flex items-center gap-1.5 text-xs text-(--earist-body-text)">
-                      <BookOpen className="h-3 w-3 shrink-0" />
-                      <span className="truncate">{entry.program ?? "Program unspecified"}</span>
-                    </div>
-
-                    <div className="flex flex-wrap items-center justify-between gap-2 pt-1 border-t border-gray-100">
-                      <span className="text-[11px] text-gray-500">
-                        {formatDate(entry.archiveRegisteredAt)}
+                    <p className="line-clamp-2 text-sm font-bold text-[#333333]">
+                      {entry.title}
+                    </p>
+                    <div className="flex items-center gap-1.5 text-xs text-gray-600">
+                      <User className="h-3 w-3 shrink-0 text-gray-400" />
+                      <span className="truncate">
+                        {entry.author ?? "Unknown Author"}
                       </span>
-                      {getStatusBadge(entry.publication.isPublished)}
+                    </div>
+                    <div className="flex items-center gap-1.5 text-xs text-gray-500">
+                      <BookOpen className="h-3 w-3 shrink-0 text-gray-400" />
+                      <span className="truncate">
+                        {entry.program ?? "Unspecified Program"}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-gray-100 pt-2">
+                      <Badge
+                        variant="outline"
+                        className={`text-[10px] font-semibold ${statusMeta.badgeClass}`}
+                      >
+                        {statusMeta.label}
+                      </Badge>
+                      <div className="flex items-center gap-1 text-[10px] text-gray-500">
+                        {entry.hasManuscript && (
+                          <span className="rounded bg-gray-100 px-1.5 py-0.5 font-medium">
+                            PDF
+                          </span>
+                        )}
+                        {entry.hasInstrument && (
+                          <span className="rounded bg-purple-100 px-1.5 py-0.5 font-medium text-purple-700">
+                            Instrument
+                          </span>
+                        )}
+                      </div>
                     </div>
                   </div>
                 </button>
               );
             })}
             {filteredEntries.length === 0 && (
-              <div className="rounded-xl border border-dashed border-(--earist-border-gray) p-8 text-center text-sm text-(--earist-body-text)">
-                No archives match your current filters.
+              <div className="rounded-xl border border-dashed border-gray-200 p-8 text-center text-sm text-gray-500">
+                No entries match your filters.
               </div>
             )}
           </div>
         </div>
 
-        {/* Right Column: Selected Entry Inspection & Management */}
-        {selectedEntryData ? (
-          <div className="space-y-6 lg:col-span-2">
-            {/* Header / Actions Card */}
+        {/* Right Detail & Validation Workspace */}
+        {selectedEntry ? (
+          <div className="space-y-5 lg:col-span-2">
+            {/* Validation & Publication Header Card */}
             <Card>
               <CardHeader className="pb-3">
-                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
                   <div>
-                    <CardTitle className="text-base font-bold text-(--earist-primary)">
-                      Archive Details & Publication
-                    </CardTitle>
-                    <p className="text-xs text-(--earist-body-text)">
-                      Review manuscript elements, edit metadata, and publish to the repository.
-                    </p>
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => handleOpenEditModal(selectedEntryData)}
-                      className="border-(--earist-primary) text-(--earist-primary) hover:bg-(--earist-surface-light-red)"
-                    >
-                      <Edit3 className="mr-1.5 h-3.5 w-3.5" />
-                      Edit Metadata
-                    </Button>
-
-                    {!selectedEntryData.publication.isPublished ? (
-                      <Button
-                        size="sm"
-                        className="bg-green-600 text-white hover:bg-green-700"
-                        onClick={() => publishMutation.mutate(selectedEntryData.id)}
-                        disabled={publishMutation.isPending}
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Badge
+                        variant="outline"
+                        className={
+                          REVIEW_STATUS_META[selectedEntry.reviewStatus].badgeClass
+                        }
                       >
-                        {publishMutation.isPending ? (
-                          <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />
-                        )}
-                        Publish Metadata
-                      </Button>
-                    ) : (
+                        {REVIEW_STATUS_META[selectedEntry.reviewStatus].label}
+                      </Badge>
+                      <Badge variant="outline" className="text-[10px] text-gray-600">
+                        {selectedEntry.source === "ADMIN_CATALOG"
+                          ? "Admin Direct Catalog"
+                          : "Student Post-Defense Submission"}
+                      </Badge>
+                    </div>
+                    <CardTitle className="mt-2 text-lg font-bold text-[#333333]">
+                      {selectedEntry.title}
+                    </CardTitle>
+                  </div>
+                </div>
+
+                {/* Admin Validation Action Bar */}
+                <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-gray-100 pt-3">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => handleOpenEditModal(selectedEntry)}
+                    className="h-8 text-xs"
+                  >
+                    <Edit3 className="mr-1.5 h-3.5 w-3.5" />
+                    Edit Metadata / Files
+                  </Button>
+
+                  {selectedEntry.reviewStatus === "PENDING_REVIEW" && (
+                    <>
                       <Button
+                        type="button"
+                        size="sm"
+                        className="h-8 bg-emerald-600 text-xs text-white hover:bg-emerald-700"
+                        onClick={() =>
+                          approveMutation.mutate({
+                            id: selectedEntry.id,
+                            publish: true,
+                          })
+                        }
+                        disabled={approveMutation.isPending}
+                      >
+                        <CheckCircle2 className="mr-1.5 h-3.5 w-3.5" />
+                        Validate &amp; Publish
+                      </Button>
+
+                      <Button
+                        type="button"
                         variant="outline"
                         size="sm"
-                        className="border-amber-400 text-amber-700 hover:bg-amber-50"
-                        onClick={() => unpublishMutation.mutate(selectedEntryData.id)}
-                        disabled={unpublishMutation.isPending}
+                        className="h-8 border-slate-300 text-xs text-slate-700 hover:bg-slate-50"
+                        onClick={() =>
+                          approveMutation.mutate({
+                            id: selectedEntry.id,
+                            publish: false,
+                          })
+                        }
+                        disabled={approveMutation.isPending}
                       >
-                        {unpublishMutation.isPending ? (
-                          <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                        ) : (
-                          <GlobeLock className="mr-1.5 h-3.5 w-3.5" />
-                        )}
-                        Unpublish
+                        <ShieldCheck className="mr-1.5 h-3.5 w-3.5" />
+                        Verify (Keep Private)
+                      </Button>
+                    </>
+                  )}
+
+                  {selectedEntry.reviewStatus !== "PENDING_REVIEW" &&
+                    !selectedEntry.publication.isPublished && (
+                      <Button
+                        type="button"
+                        size="sm"
+                        className="h-8 bg-emerald-600 text-xs text-white hover:bg-emerald-700"
+                        onClick={() => publishMutation.mutate(selectedEntry.id)}
+                        disabled={publishMutation.isPending}
+                      >
+                        <Globe className="mr-1.5 h-3.5 w-3.5" />
+                        Publish to Repository
                       </Button>
                     )}
-                  </div>
+
+                  {selectedEntry.publication.isPublished && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="h-8 border-amber-300 text-xs text-amber-800 hover:bg-amber-50"
+                      onClick={() => unpublishMutation.mutate(selectedEntry.id)}
+                      disabled={unpublishMutation.isPending}
+                    >
+                      <GlobeLock className="mr-1.5 h-3.5 w-3.5" />
+                      Unpublish
+                    </Button>
+                  )}
+
+                  {selectedEntry.source === "STUDENT_SUBMISSION" &&
+                    !selectedEntry.publication.isPublished && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-8 border-amber-300 text-xs text-amber-800 hover:bg-amber-50"
+                        onClick={() => {
+                          setRevisionRemarks(selectedEntry.reviewRemarks ?? "");
+                          setRevisionModalOpen(true);
+                        }}
+                      >
+                        <RotateCcw className="mr-1.5 h-3.5 w-3.5" />
+                        Return for Revision
+                      </Button>
+                    )}
                 </div>
               </CardHeader>
-              <CardContent className="space-y-4">
-                <div className="rounded-lg bg-(--earist-surface-gray)/60 p-4 space-y-3">
-                  <div className="flex items-start justify-between gap-3">
-                    <h3 className="text-base font-bold text-(--earist-primary)">
-                      {selectedEntryData.title}
-                    </h3>
-                    {getStatusBadge(selectedEntryData.publication.isPublished)}
-                  </div>
 
-                  <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 text-xs text-(--earist-body-text)">
-                    <div className="flex items-center gap-1.5">
-                      <User className="h-3.5 w-3.5 text-(--earist-secondary)" />
-                      <span className="font-medium text-gray-900">{selectedEntryData.author ?? "Unknown"}</span>
-                      {selectedEntryData.studentNumber && (
-                        <span className="text-gray-500">({selectedEntryData.studentNumber})</span>
-                      )}
+              <CardContent className="space-y-4">
+                {selectedEntry.reviewStatus === "REVISION_REQUIRED" &&
+                  selectedEntry.reviewRemarks && (
+                    <div className="flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
+                      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                      <div>
+                        <p className="font-semibold">
+                          Returned for Student Revision:
+                        </p>
+                        <p className="mt-0.5 whitespace-pre-wrap">
+                          {selectedEntry.reviewRemarks}
+                        </p>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-1.5">
-                      <BookOpen className="h-3.5 w-3.5 text-(--earist-secondary)" />
-                      <span>{selectedEntryData.program ?? "Unspecified program"}</span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <Calendar className="h-3.5 w-3.5 text-(--earist-secondary)" />
-                      <span>Archived: {formatDate(selectedEntryData.archiveRegisteredAt) ?? "—"}</span>
-                    </div>
-                    <div className="flex items-center gap-1.5">
-                      <Globe className="h-3.5 w-3.5 text-(--earist-secondary)" />
-                      <span>
-                        Published: {formatDate(selectedEntryData.publication.publishedAt) ?? "Not published"}
+                  )}
+
+                {/* Metadata Grid */}
+                <div className="grid grid-cols-1 gap-2 rounded-lg bg-gray-50 p-3.5 text-xs text-gray-600 sm:grid-cols-2">
+                  <div className="flex items-center gap-1.5">
+                    <User className="h-3.5 w-3.5 text-gray-400" />
+                    <span className="font-semibold text-[#333333]">
+                      {selectedEntry.author ?? "Unknown"}
+                    </span>
+                    {selectedEntry.studentNumber && (
+                      <span className="text-gray-400">
+                        ({selectedEntry.studentNumber})
                       </span>
-                    </div>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <UserCheck className="h-3.5 w-3.5 text-gray-400" />
+                    <span>
+                      Adviser:{" "}
+                      <strong className="font-medium text-[#333333]">
+                        {selectedEntry.adviser ?? "—"}
+                      </strong>
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <BookOpen className="h-3.5 w-3.5 text-gray-400" />
+                    <span>
+                      {selectedEntry.program ?? "Unspecified Program"}
+                      {formatDegreeLevel(selectedEntry.degreeLevel)
+                        ? ` (${formatDegreeLevel(selectedEntry.degreeLevel)})`
+                        : ""}
+                    </span>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <Calendar className="h-3.5 w-3.5 text-gray-400" />
+                    <span>
+                      Year: {selectedEntry.year ?? "—"} · Archived{" "}
+                      {formatDate(selectedEntry.archiveRegisteredAt)}
+                    </span>
                   </div>
                 </div>
 
-                {/* Abstract Section */}
+                {/* Abstract */}
                 <div className="space-y-1.5">
                   <div className="flex items-center justify-between">
-                    <Label className="text-xs font-semibold uppercase tracking-wider text-(--earist-secondary)">
+                    <Label className="text-xs font-semibold text-gray-500 uppercase">
                       Official Abstract
                     </Label>
-                    <span className="text-xs text-gray-500">
-                      {countWords(selectedEntryData.abstract ?? "")} words
+                    <span className="text-xs text-gray-400">
+                      {countWords(selectedEntry.abstract ?? "")} words
                     </span>
                   </div>
-                  <div className="max-h-48 overflow-y-auto rounded-lg border border-(--earist-border-gray) bg-white p-3 text-sm leading-relaxed text-(--earist-body-text)">
-                    {selectedEntryData.abstract || (
-                      <span className="italic text-gray-400">No abstract provided for this submission.</span>
+                  <div className="max-h-44 overflow-y-auto rounded-lg border border-gray-200 bg-white p-3 text-sm leading-relaxed text-[#333333] whitespace-pre-wrap">
+                    {selectedEntry.abstract || (
+                      <span className="italic text-gray-400">
+                        No abstract provided.
+                      </span>
                     )}
                   </div>
                 </div>
 
-                {/* Keywords Section */}
+                {/* Keywords */}
                 <div className="space-y-1.5">
-                  <Label className="text-xs font-semibold uppercase tracking-wider text-(--earist-secondary)">
-                    Indexed Keywords
+                  <Label className="text-xs font-semibold text-gray-500 uppercase">
+                    Keywords
                   </Label>
                   <div className="flex flex-wrap gap-1.5">
-                    {selectedEntryData.keywords.length > 0 ? (
-                      selectedEntryData.keywords.map((keyword, i) => (
-                        <Badge
-                          key={i}
-                          variant="outline"
-                          className="border-(--earist-border-gray) bg-gray-50 text-xs text-(--earist-body-text)"
-                        >
-                          {keyword}
+                    {selectedEntry.keywords.length > 0 ? (
+                      selectedEntry.keywords.map((kw, idx) => (
+                        <Badge key={idx} variant="outline" className="text-xs">
+                          {kw}
                         </Badge>
                       ))
                     ) : (
-                      <span className="text-xs italic text-gray-400">No keywords specified.</span>
+                      <span className="text-xs italic text-gray-400">
+                        No keywords indexed.
+                      </span>
                     )}
                   </div>
                 </div>
               </CardContent>
             </Card>
 
-            {/* Archival Payload Inspection Card */}
+            {/* Clean 4-Slot Archival Payload Verification */}
             <Card>
               <CardHeader className="pb-3">
-                <CardTitle className="text-sm font-bold text-(--earist-secondary)">
-                  Archival Payload Verification (4 Required Elements)
+                <CardTitle className="text-sm font-bold text-[#333333]">
+                  Archival Files Verification
                 </CardTitle>
-                <p className="text-xs text-(--earist-body-text)">
-                  Verify the post-defense final manuscript, certifications, research instruments, and raw respondent datasets.
+                <p className="text-xs text-gray-500">
+                  Inspect submitted manuscript, validated research instrument, internal clearances, and DPA-protected respondent data.
                 </p>
               </CardHeader>
               <CardContent className="space-y-3">
-                {/* 1. Final Manuscript */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg border border-(--earist-border-gray) bg-white p-3.5">
+                {/* 1. Approved Final Manuscript */}
+                <div className="flex flex-col justify-between gap-3 rounded-lg border border-gray-200 bg-white p-3.5 sm:flex-row sm:items-center">
                   <div className="flex items-start gap-3">
-                    <div className="rounded-lg bg-blue-50 p-2 text-blue-700">
+                    <div className="rounded-lg bg-red-50 p-2 text-[#e02b20]">
                       <FileText className="h-5 w-5" />
                     </div>
                     <div>
-                      <div className="flex items-center gap-2">
-                        <p className="text-sm font-semibold text-(--earist-primary)">
-                          Approved Final Manuscript (Chapters 1–5)
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-sm font-semibold text-[#333333]">
+                          1. Approved Final Manuscript (Ch. 1–5)
                         </p>
-                        {selectedEntryData.hasManuscript ? (
-                          <Badge className="bg-green-100 text-green-700 hover:bg-green-100 text-[10px]">
-                            Available
-                          </Badge>
-                        ) : (
-                          <Badge className="bg-red-100 text-red-700 hover:bg-red-100 text-[10px]">
-                            Not uploaded
-                          </Badge>
-                        )}
+                        <Badge
+                          className={
+                            selectedEntry.archivalFiles?.manuscript.available
+                              ? "bg-emerald-100 text-emerald-700 hover:bg-emerald-100 text-[10px]"
+                              : "bg-red-100 text-red-700 hover:bg-red-100 text-[10px]"
+                          }
+                        >
+                          {selectedEntry.archivalFiles?.manuscript.available
+                            ? "Available"
+                            : "Missing"}
+                        </Badge>
                       </div>
-                      <p className="text-xs text-(--earist-body-text)">
-                        Final post-defense revised manuscript approved by the advisory panel.
+                      <p className="text-xs text-gray-500">
+                        {selectedEntry.archivalFiles?.manuscript.filename ??
+                          "No manuscript uploaded yet."}
+                        {selectedEntry.archivalFiles?.manuscript.sizeBytes
+                          ? ` · ${formatFileSize(selectedEntry.archivalFiles.manuscript.sizeBytes)}`
+                          : ""}
                       </p>
                     </div>
                   </div>
-
-                  {selectedEntryData.hasManuscript && (
-                    <div className="flex items-center gap-2">
+                  {selectedEntry.archivalFiles?.manuscript.url && (
+                    <div className="flex shrink-0 items-center gap-2">
                       <Button
+                        type="button"
                         size="sm"
                         variant="outline"
+                        className="h-8 text-xs"
                         onClick={() =>
                           handleOpenViewer(
-                            `/api/documents/elibrary-manuscript/${selectedEntryData.id}/file`,
-                            `Approved Final Manuscript - ${selectedEntryData.title}`,
+                            selectedEntry.archivalFiles!.manuscript.url!,
+                            `Final Manuscript — ${selectedEntry.title}`,
                           )
                         }
-                        className="text-xs"
                       >
                         <Eye className="mr-1.5 h-3.5 w-3.5" />
                         Preview PDF
                       </Button>
                       <a
-                        href={`/api/documents/elibrary-manuscript/${selectedEntryData.id}/file`}
+                        href={selectedEntry.archivalFiles.manuscript.url}
                         download
                         className={cn(
                           buttonVariants({ variant: "secondary", size: "sm" }),
-                          "text-xs inline-flex items-center",
+                          "inline-flex h-8 items-center text-xs",
                         )}
                       >
                         <Download className="mr-1.5 h-3.5 w-3.5" />
@@ -555,40 +837,156 @@ export default function AdminRepositoryPage() {
                   )}
                 </div>
 
-                {/* 2. Respondent Data (DPA Protected) */}
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50/40 p-3.5">
+                {/* 2. Research Instrument */}
+                <div className="flex flex-col justify-between gap-3 rounded-lg border border-purple-200 bg-purple-50/30 p-3.5 sm:flex-row sm:items-center">
+                  <div className="flex items-start gap-3">
+                    <div className="rounded-lg bg-purple-100 p-2 text-purple-700">
+                      <ClipboardList className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-sm font-semibold text-[#333333]">
+                          2. Research Instrument
+                        </p>
+                        {selectedEntry.instrumentType && (
+                          <Badge
+                            variant="outline"
+                            className="border-purple-200 bg-white text-[10px] text-purple-700"
+                          >
+                            {formatInstrumentType(selectedEntry.instrumentType)}
+                          </Badge>
+                        )}
+                      </div>
+                      <p className="text-xs text-gray-600">
+                        {selectedEntry.instrumentTitle
+                          ? `${selectedEntry.instrumentTitle} — `
+                          : ""}
+                        {selectedEntry.archivalFiles?.instrument.filename ??
+                          (selectedEntry.instrumentType === "NOT_APPLICABLE"
+                            ? "Marked non-empirical / no instrument."
+                            : "No instrument file attached.")}
+                        {selectedEntry.archivalFiles?.instrument.sizeBytes
+                          ? ` · ${formatFileSize(selectedEntry.archivalFiles.instrument.sizeBytes)}`
+                          : ""}
+                      </p>
+                    </div>
+                  </div>
+                  {selectedEntry.archivalFiles?.instrument.url && (
+                    <div className="flex shrink-0 items-center gap-2">
+                      {selectedEntry.archivalFiles.instrument.mimeType ===
+                        "application/pdf" && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="h-8 bg-white text-xs"
+                          onClick={() =>
+                            handleOpenViewer(
+                              selectedEntry.archivalFiles!.instrument.url!,
+                              `Research Instrument — ${selectedEntry.instrumentTitle ?? selectedEntry.title}`,
+                            )
+                          }
+                        >
+                          <Eye className="mr-1.5 h-3.5 w-3.5" />
+                          Preview
+                        </Button>
+                      )}
+                      <a
+                        href={selectedEntry.archivalFiles.instrument.url}
+                        download
+                        className={cn(
+                          buttonVariants({ variant: "outline", size: "sm" }),
+                          "inline-flex h-8 items-center border-purple-300 bg-white text-xs text-purple-900 hover:bg-purple-100",
+                        )}
+                      >
+                        <Download className="mr-1.5 h-3.5 w-3.5" />
+                        Download
+                      </a>
+                    </div>
+                  )}
+                </div>
+
+                {/* 3. Post-Defense Clearances / Certifications (Internal Admin Only) */}
+                <div className="flex flex-col justify-between gap-3 rounded-lg border border-gray-200 bg-white p-3.5 sm:flex-row sm:items-center">
+                  <div className="flex items-start gap-3">
+                    <div className="rounded-lg bg-emerald-50 p-2 text-emerald-700">
+                      <FileCheck className="h-5 w-5" />
+                    </div>
+                    <div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-sm font-semibold text-[#333333]">
+                          3. Post-Defense Clearances / Certifications
+                        </p>
+                        <Badge variant="outline" className="text-[10px] text-gray-500">
+                          Internal Only
+                        </Badge>
+                      </div>
+                      <p className="text-xs text-gray-500">
+                        {selectedEntry.archivalFiles?.certification.filename ??
+                          "Not attached (optional)."}
+                      </p>
+                    </div>
+                  </div>
+                  {selectedEntry.archivalFiles?.certification.url && (
+                    <div className="flex shrink-0 items-center gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        className="h-8 text-xs"
+                        onClick={() =>
+                          handleOpenViewer(
+                            selectedEntry.archivalFiles!.certification.url!,
+                            `Clearances — ${selectedEntry.title}`,
+                          )
+                        }
+                      >
+                        <Eye className="mr-1.5 h-3.5 w-3.5" />
+                        Preview
+                      </Button>
+                      <a
+                        href={selectedEntry.archivalFiles.certification.url}
+                        download
+                        className={cn(
+                          buttonVariants({ variant: "outline", size: "sm" }),
+                          "inline-flex h-8 items-center text-xs",
+                        )}
+                      >
+                        <Download className="mr-1.5 h-3.5 w-3.5" />
+                        Download
+                      </a>
+                    </div>
+                  )}
+                </div>
+
+                {/* 4. DPA Respondent Data */}
+                <div className="flex flex-col justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50/50 p-3.5 sm:flex-row sm:items-center">
                   <div className="flex items-start gap-3">
                     <div className="rounded-lg bg-amber-100 p-2 text-amber-800">
                       <FileSpreadsheet className="h-5 w-5" />
                     </div>
                     <div>
-                      <div className="flex items-center gap-2">
-                        <p className="text-sm font-semibold text-amber-900">
-                          Respondent Data (Survey Forms, Questionnaires, Raw Data)
+                      <div className="flex flex-wrap items-center gap-2">
+                        <p className="text-sm font-semibold text-amber-950">
+                          4. Raw Respondent Dataset
                         </p>
-                        {selectedEntryData.hasRespondentData ? (
-                          <Badge className="bg-amber-100 text-amber-800 hover:bg-amber-100 text-[10px]">
-                            Restricted Dataset
-                          </Badge>
-                        ) : (
-                          <Badge className="bg-gray-100 text-gray-600 hover:bg-gray-100 text-[10px]">
-                            Not Provided
-                          </Badge>
-                        )}
+                        <Badge className="bg-amber-100 text-amber-900 hover:bg-amber-100 text-[10px]">
+                          <Lock className="mr-1 h-3 w-3" /> RA 10173 Restricted
+                        </Badge>
                       </div>
-                      <p className="mt-0.5 text-xs text-amber-800">
-                        Strictly restricted to Graduate School Administrators and the original researcher (Data Privacy Act compliance).
+                      <p className="text-xs text-amber-800">
+                        {selectedEntry.archivalFiles?.respondentData.filename ??
+                          "No raw respondent dataset uploaded."}
                       </p>
                     </div>
                   </div>
-
-                  {selectedEntryData.hasRespondentData && (
+                  {selectedEntry.archivalFiles?.respondentData.url && (
                     <a
-                      href={`/api/documents/elibrary-respondent-data/${selectedEntryData.id}/file`}
+                      href={selectedEntry.archivalFiles.respondentData.url}
                       download
                       className={cn(
                         buttonVariants({ variant: "outline", size: "sm" }),
-                        "border-amber-300 text-amber-900 hover:bg-amber-100 text-xs shrink-0 inline-flex items-center",
+                        "inline-flex h-8 shrink-0 items-center border-amber-300 bg-white text-xs text-amber-900 hover:bg-amber-100",
                       )}
                     >
                       <Download className="mr-1.5 h-3.5 w-3.5" />
@@ -596,201 +994,238 @@ export default function AdminRepositoryPage() {
                     </a>
                   )}
                 </div>
-
-                {/* 3. Research Certifications & Instruments */}
-                <div className="rounded-lg border border-(--earist-border-gray) bg-white p-3.5 space-y-2.5">
-                  <div className="flex items-center justify-between">
-                    <p className="text-sm font-semibold text-(--earist-primary)">
-                      Research Instruments & Certifications
-                    </p>
-                    <span className="text-xs text-gray-500">
-                      {selectedEntryData.documents?.length ?? 0} attached files
-                    </span>
-                  </div>
-
-                  {selectedEntryData.documents && selectedEntryData.documents.length > 0 ? (
-                    <div className="divide-y divide-gray-100">
-                      {selectedEntryData.documents.map((doc) => (
-                        <div
-                          key={doc.id}
-                          className="flex items-center justify-between py-2 text-xs"
-                        >
-                          <div className="flex items-center gap-2 min-w-0 pr-2">
-                            <FileCheck className="h-4 w-4 shrink-0 text-emerald-600" />
-                            <div className="min-w-0">
-                              <p className="truncate font-medium text-gray-800">
-                                {doc.originalFilename ?? "Document"}
-                              </p>
-                              <div className="flex items-center gap-2 text-gray-500 text-[11px]">
-                                <Badge variant="outline" className="text-[10px] py-0 px-1 font-mono">
-                                  {doc.docType}
-                                </Badge>
-                                <span>{formatFileSize(doc.sizeBytes)}</span>
-                              </div>
-                            </div>
-                          </div>
-
-                          <div className="flex items-center gap-1.5 shrink-0">
-                            {doc.verifiedMimeType === "application/pdf" && (
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                onClick={() =>
-                                  handleOpenViewer(
-                                    `/api/documents/thesis-document/${doc.id}/file`,
-                                    doc.originalFilename ?? "Document Preview",
-                                  )
-                                }
-                                className="h-7 px-2 text-xs text-blue-600 hover:bg-blue-50"
-                              >
-                                <Eye className="mr-1 h-3 w-3" />
-                                View
-                              </Button>
-                            )}
-                            <a
-                              href={`/api/documents/thesis-document/${doc.id}/file`}
-                              download={doc.originalFilename ?? undefined}
-                              className={cn(
-                                buttonVariants({ variant: "ghost", size: "sm" }),
-                                "h-7 px-2 text-xs text-(--earist-primary) hover:bg-(--earist-surface-light-red) inline-flex items-center",
-                              )}
-                            >
-                              <Download className="mr-1 h-3 w-3" />
-                              Download
-                            </a>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="text-xs italic text-gray-400 py-1">
-                      No additional instrument or certification documents attached to this record.
-                    </p>
-                  )}
-                </div>
-
-                {/* Audit & Compliance Footer Notice */}
-                <div className="flex items-start gap-2 rounded-lg bg-(--earist-surface-gray) p-3 text-xs text-(--earist-body-text)">
-                  <Lock className="h-4 w-4 shrink-0 text-(--earist-secondary) mt-0.5" />
-                  <div>
-                    <span className="font-semibold text-gray-800">Institutional Audit Trail (NFR7 Compliance): </span>
-                    All metadata edits, publication status toggles, and archival submissions are immutably logged with
-                    administrator identification and timestamps. Public indexing exposes metadata and abstracts only; raw datasets are permanently shielded.
-                  </div>
-                </div>
               </CardContent>
             </Card>
           </div>
         ) : (
           <div className="lg:col-span-2">
             <Card>
-              <CardContent className="py-16">
-                <div className="flex flex-col items-center text-center">
-                  <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-(--earist-surface-gray)">
-                    <Library className="h-8 w-8 text-(--earist-body-text)/40" />
-                  </div>
-                  <h3 className="mb-2 text-lg font-bold text-(--earist-primary)">
-                    Select an Archival Record
-                  </h3>
-                  <p className="max-w-md text-sm text-(--earist-body-text)">
-                    Select any submission from the queue on the left to inspect its uploaded manuscript, certifications,
-                    research instruments, respondent dataset, and manage its publication status.
-                  </p>
+              <CardContent className="py-16 text-center">
+                <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-gray-100">
+                  <Library className="h-8 w-8 text-gray-400" />
                 </div>
+                <h3 className="text-lg font-bold text-[#333333]">
+                  Select a Repository Record
+                </h3>
+                <p className="mx-auto mt-1 max-w-md text-sm text-gray-500">
+                  Choose any entry on the left to inspect its manuscript,
+                  research instrument, certifications, and validate or publish
+                  it to the catalog.
+                </p>
               </CardContent>
             </Card>
           </div>
         )}
       </div>
 
-      {/* Edit Metadata Modal */}
-      <Dialog open={editModalOpen} onOpenChange={setEditModalOpen}>
-        <DialogContent className="sm:max-w-2xl max-h-[90vh] overflow-y-auto">
+      {/* Return for Revision Modal */}
+      <Dialog open={revisionModalOpen} onOpenChange={setRevisionModalOpen}>
+        <DialogContent className="sm:max-w-lg">
           <DialogHeader>
-            <DialogTitle className="text-lg font-bold text-(--earist-primary)">
-              Edit Research Metadata
+            <DialogTitle className="flex items-center gap-2 text-base font-bold text-[#333333]">
+              <RotateCcw className="h-4 w-4 text-amber-600" />
+              Return Submission for Student Revision
             </DialogTitle>
-            <DialogDescription className="text-xs text-(--earist-body-text)">
-              Correct typographical errors, title formatting, abstract wording, or keywords. Changes are permanently
-              logged in the audit trail (<code className="font-mono text-[11px] bg-gray-100 px-1 py-0.5 rounded">REPOSITORY_METADATA_UPDATED</code>).
+            <DialogDescription className="text-xs text-gray-500">
+              The student will be notified in-app and allowed to update metadata or replace files before resubmitting for validation.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2 py-2">
+            <Label htmlFor="revision-remarks" className="text-xs font-semibold">
+              Revision Remarks <span className="text-red-500">*</span>
+            </Label>
+            <Textarea
+              id="revision-remarks"
+              rows={4}
+              value={revisionRemarks}
+              onChange={(e) => setRevisionRemarks(e.target.value)}
+              placeholder="Specify what needs correction (e.g., missing signed approval sheet on page ii, please upload clean PDF of questionnaire)..."
+            />
+          </div>
+          <DialogFooter className="gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setRevisionModalOpen(false)}
+              disabled={revisionMutation.isPending}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              disabled={
+                !selectedEntry ||
+                !revisionRemarks.trim() ||
+                revisionMutation.isPending
+              }
+              onClick={() =>
+                selectedEntry &&
+                revisionMutation.mutate({
+                  id: selectedEntry.id,
+                  remarks: revisionRemarks.trim(),
+                })
+              }
+              className="bg-amber-600 text-white hover:bg-amber-700"
+            >
+              {revisionMutation.isPending
+                ? "Returning…"
+                : "Return to Student"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Edit Metadata & Replace Files Modal */}
+      <Dialog open={editModalOpen} onOpenChange={setEditModalOpen}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="text-lg font-bold text-[#333333]">
+              Edit Repository Entry
+            </DialogTitle>
+            <DialogDescription className="text-xs text-gray-500">
+              Correct bibliographic details or attach/replace the Approved Manuscript or Research Instrument. All changes are logged to the Audit Trail.
             </DialogDescription>
           </DialogHeader>
 
           <div className="space-y-4 py-2">
             <div className="space-y-1.5">
-              <Label htmlFor="edit-title" className="text-xs font-semibold text-(--earist-primary)">
+              <Label className="text-xs font-semibold">
                 Research Title <span className="text-red-500">*</span>
               </Label>
               <Input
-                id="edit-title"
                 value={editingTitle}
                 onChange={(e) => setEditingTitle(e.target.value)}
-                placeholder="Enter complete research title"
-                className="text-sm font-medium"
               />
             </div>
 
-            <div className="space-y-1.5">
-              <div className="flex items-center justify-between">
-                <Label htmlFor="edit-abstract" className="text-xs font-semibold text-(--earist-primary)">
-                  Official Abstract
-                </Label>
-                <span
-                  className={`text-xs ${
-                    countWords(editingAbstract) < 150
-                      ? "text-amber-600 font-medium"
-                      : "text-emerald-600 font-medium"
-                  }`}
-                >
-                  {countWords(editingAbstract)} words (recommended: &ge; 150)
-                </span>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold">Author Name</Label>
+                <Input
+                  value={editingAuthor}
+                  onChange={(e) => setEditingAuthor(e.target.value)}
+                />
               </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold">Thesis Adviser</Label>
+                <Input
+                  value={editingAdviser}
+                  onChange={(e) => setEditingAdviser(e.target.value)}
+                  placeholder="e.g., Dr. Juan Dela Cruz"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold">Program</Label>
+                <select
+                  value={editingProgramId}
+                  onChange={(e) => setEditingProgramId(e.target.value)}
+                  className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-[#333333] outline-none"
+                >
+                  <option value="">Keep existing program</option>
+                  {programs.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.programName}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold">Defense / Publication Year</Label>
+                <Input
+                  type="number"
+                  min={1945}
+                  max={2100}
+                  value={editingYear}
+                  onChange={(e) => setEditingYear(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold">Instrument Type</Label>
+                <select
+                  value={editingInstrumentType}
+                  onChange={(e) =>
+                    setEditingInstrumentType(
+                      e.target.value as ResearchInstrumentType | "",
+                    )
+                  }
+                  className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-[#333333] outline-none"
+                >
+                  <option value="">Unspecified</option>
+                  {INSTRUMENT_TYPE_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold">Instrument Title</Label>
+                <Input
+                  value={editingInstrumentTitle}
+                  onChange={(e) => setEditingInstrumentTitle(e.target.value)}
+                  placeholder="Title of questionnaire / rubric / protocol"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold">Official Abstract</Label>
               <Textarea
-                id="edit-abstract"
-                rows={7}
+                rows={5}
                 value={editingAbstract}
                 onChange={(e) => setEditingAbstract(e.target.value)}
-                placeholder="Paste or edit the official research abstract..."
-                className="text-sm leading-relaxed"
               />
             </div>
 
             <div className="space-y-1.5">
-              <Label htmlFor="edit-keywords" className="text-xs font-semibold text-(--earist-primary)">
+              <Label className="text-xs font-semibold">
                 Keywords (comma-separated)
               </Label>
               <Input
-                id="edit-keywords"
                 value={editingKeywords}
                 onChange={(e) => setEditingKeywords(e.target.value)}
-                placeholder="e.g. Higher Education, Educational Technology, Quantitative Analysis"
-                className="text-sm"
               />
-              <p className="text-[11px] text-gray-500">
-                Separate keywords with commas. At least 3 descriptive terms recommended for catalog indexing.
-              </p>
+            </div>
 
-              {/* Live Keyword Preview */}
-              <div className="flex flex-wrap gap-1.5 pt-1">
-                {editingKeywords
-                  .split(",")
-                  .map((k) => k.trim())
-                  .filter((k) => k.length > 0)
-                  .map((keyword, i) => (
-                    <Badge
-                      key={i}
-                      variant="outline"
-                      className="border-(--earist-border-gray) bg-gray-50 text-xs"
-                    >
-                      {keyword}
-                    </Badge>
-                  ))}
+            <div className="grid grid-cols-1 gap-3 rounded-xl border border-gray-200 bg-gray-50 p-3.5 sm:grid-cols-2">
+              <div className="space-y-1">
+                <Label className="text-xs font-semibold">
+                  Replace Manuscript PDF (Optional)
+                </Label>
+                <Input
+                  type="file"
+                  accept=".pdf"
+                  onChange={(e) =>
+                    setReplaceManuscript(e.target.files?.[0] ?? null)
+                  }
+                  className="bg-white text-xs"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs font-semibold">
+                  Attach / Replace Instrument (Optional)
+                </Label>
+                <Input
+                  type="file"
+                  accept=".pdf,.doc,.docx"
+                  onChange={(e) =>
+                    setReplaceInstrument(e.target.files?.[0] ?? null)
+                  }
+                  className="bg-white text-xs"
+                />
               </div>
             </div>
           </div>
 
-          <DialogFooter className="gap-2 sm:gap-0">
+          <DialogFooter className="gap-2">
             <Button
+              type="button"
               variant="outline"
               onClick={() => setEditModalOpen(false)}
               disabled={updateMetadataMutation.isPending}
@@ -798,24 +1233,232 @@ export default function AdminRepositoryPage() {
               Cancel
             </Button>
             <Button
-              onClick={handleSaveMetadata}
-              disabled={updateMetadataMutation.isPending || !editingTitle.trim()}
-              className="bg-(--earist-primary) text-white hover:bg-(--earist-primary-dark)"
+              type="button"
+              onClick={() =>
+                selectedEntry && updateMetadataMutation.mutate(selectedEntry.id)
+              }
+              disabled={!editingTitle.trim() || updateMetadataMutation.isPending}
+              className="bg-[#e02b20] text-white hover:bg-[#b71c1c]"
             >
-              {updateMetadataMutation.isPending ? (
+              {updateMetadataMutation.isPending ? "Saving…" : "Save Changes"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Admin Direct Catalog Upload Modal */}
+      <Dialog open={createModalOpen} onOpenChange={setCreateModalOpen}>
+        <DialogContent className="max-h-[92vh] overflow-y-auto sm:max-w-2xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2 text-lg font-bold text-[#333333]">
+              <Upload className="h-5 w-5 text-[#e02b20]" />
+              Add Approved Manuscript / Research Instrument
+            </DialogTitle>
+            <DialogDescription className="text-xs text-gray-500">
+              Directly catalog previously approved graduate theses, dissertations, or validated research instruments into the EARIST Repository.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="space-y-4 py-2">
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold">
+                Research Title <span className="text-red-500">*</span>
+              </Label>
+              <Input
+                value={newTitle}
+                onChange={(e) => setNewTitle(e.target.value)}
+                placeholder="Complete title of the approved thesis or dissertation"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold">
+                  Author Full Name <span className="text-red-500">*</span>
+                </Label>
+                <Input
+                  value={newAuthor}
+                  onChange={(e) => setNewAuthor(e.target.value)}
+                  placeholder="e.g., Maria Clara Santos"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold">Thesis Adviser</Label>
+                <Input
+                  value={newAdviser}
+                  onChange={(e) => setNewAdviser(e.target.value)}
+                  placeholder="e.g., Dr. Eriberto R. Astorga, Jr."
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold">Academic Program</Label>
+                <select
+                  value={newProgramId}
+                  onChange={(e) => setNewProgramId(e.target.value)}
+                  className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-[#333333] outline-none"
+                >
+                  <option value="">Select Program...</option>
+                  {programs.map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.programName}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold">Defense / Publication Year</Label>
+                <Input
+                  type="number"
+                  min={1945}
+                  max={2100}
+                  value={newYear}
+                  onChange={(e) => setNewYear(e.target.value)}
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold">Abstract</Label>
+              <Textarea
+                rows={4}
+                value={newAbstract}
+                onChange={(e) => setNewAbstract(e.target.value)}
+                placeholder="Enter the research abstract..."
+              />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label className="text-xs font-semibold">
+                Keywords (comma-separated)
+              </Label>
+              <Input
+                value={newKeywords}
+                onChange={(e) => setNewKeywords(e.target.value)}
+                placeholder="e.g., Graduate Education, Curriculum Evaluation, Mixed Methods"
+              />
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold">Instrument Type</Label>
+                <select
+                  value={newInstrumentType}
+                  onChange={(e) =>
+                    setNewInstrumentType(e.target.value as ResearchInstrumentType)
+                  }
+                  className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-[#333333] outline-none"
+                >
+                  {INSTRUMENT_TYPE_OPTIONS.map((opt) => (
+                    <option key={opt.value} value={opt.value}>
+                      {opt.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold">Instrument Title</Label>
+                <Input
+                  disabled={newInstrumentType === "NOT_APPLICABLE"}
+                  value={
+                    newInstrumentType === "NOT_APPLICABLE"
+                      ? ""
+                      : newInstrumentTitle
+                  }
+                  onChange={(e) => setNewInstrumentTitle(e.target.value)}
+                  placeholder="e.g., Faculty Performance Rubric"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 rounded-xl border border-gray-200 bg-gray-50 p-3.5 sm:grid-cols-2">
+              <div className="space-y-1">
+                <Label className="text-xs font-semibold">
+                  Approved Final Manuscript (PDF)
+                </Label>
+                <Input
+                  type="file"
+                  accept=".pdf"
+                  onChange={(e) =>
+                    setNewManuscriptFile(e.target.files?.[0] ?? null)
+                  }
+                  className="bg-white text-xs"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label className="text-xs font-semibold">
+                  Validated Research Instrument (PDF / DOCX)
+                </Label>
+                <Input
+                  type="file"
+                  disabled={newInstrumentType === "NOT_APPLICABLE"}
+                  accept=".pdf,.doc,.docx"
+                  onChange={(e) =>
+                    setNewInstrumentFile(e.target.files?.[0] ?? null)
+                  }
+                  className="bg-white text-xs"
+                />
+              </div>
+              <p className="text-[11px] text-gray-500 sm:col-span-2">
+                Attach at least an Approved Final Manuscript PDF or a Validated Research Instrument file.
+              </p>
+            </div>
+
+            <label className="flex cursor-pointer items-center gap-2.5 rounded-lg border border-gray-200 bg-gray-50/70 p-3">
+              <input
+                type="checkbox"
+                checked={newPublishImmediately}
+                onChange={(e) => setNewPublishImmediately(e.target.checked)}
+                className="h-4 w-4 accent-[#e02b20]"
+              />
+              <div>
+                <span className="block text-xs font-semibold text-[#333333]">
+                  Publish immediately to the Research Repository
+                </span>
+                <span className="block text-[11px] text-gray-500">
+                  Uncheck to store as a Verified Private Archive first.
+                </span>
+              </div>
+            </label>
+          </div>
+
+          <DialogFooter className="gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setCreateModalOpen(false)}
+              disabled={createEntryMutation.isPending}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              disabled={
+                !newTitle.trim() ||
+                !newAuthor.trim() ||
+                (!newManuscriptFile && !newInstrumentFile) ||
+                createEntryMutation.isPending
+              }
+              onClick={() => createEntryMutation.mutate()}
+              className="bg-[#e02b20] text-white hover:bg-[#b71c1c]"
+            >
+              {createEntryMutation.isPending ? (
                 <>
                   <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
-                  Saving Changes…
+                  Uploading…
                 </>
+              ) : newPublishImmediately ? (
+                "Catalog & Publish"
               ) : (
-                "Save Metadata"
+                "Save to Private Archive"
               )}
             </Button>
           </DialogFooter>
         </DialogContent>
       </Dialog>
 
-      {/* PDF Document Viewer Modal */}
       <DocumentViewer
         open={viewerOpen}
         onOpenChange={setViewerOpen}

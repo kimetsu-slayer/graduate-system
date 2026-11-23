@@ -113,6 +113,75 @@ export class StorageHealthRepository {
     }));
   }
 
+  async listManagedRepositoryFiles(): Promise<ManagedCorReference[]> {
+    const rows = await prisma.eLibrary.findMany({
+      where: {
+        OR: [
+          { manuscriptStorageKey: { not: null } },
+          { instrumentStorageKey: { not: null } },
+          { certificationStorageKey: { not: null } },
+          { respondentDataStorageKey: { not: null } },
+        ],
+      },
+      select: {
+        id: true,
+        manuscriptStorageKey: true,
+        manuscriptSizeBytes: true,
+        instrumentStorageKey: true,
+        instrumentSizeBytes: true,
+        certificationStorageKey: true,
+        certificationSizeBytes: true,
+        respondentDataStorageKey: true,
+        respondentDataSizeBytes: true,
+      },
+    });
+
+    const refs: ManagedCorReference[] = [];
+    for (const r of rows) {
+      if (r.manuscriptStorageKey) {
+        refs.push({
+          id: `${r.id}:manuscript`,
+          storageKey: r.manuscriptStorageKey,
+          storageProvider: "local",
+          sizeBytes: r.manuscriptSizeBytes ?? null,
+          checksum: null,
+          checksumAlgorithm: null,
+        });
+      }
+      if (r.instrumentStorageKey) {
+        refs.push({
+          id: `${r.id}:instrument`,
+          storageKey: r.instrumentStorageKey,
+          storageProvider: "local",
+          sizeBytes: r.instrumentSizeBytes ?? null,
+          checksum: null,
+          checksumAlgorithm: null,
+        });
+      }
+      if (r.certificationStorageKey) {
+        refs.push({
+          id: `${r.id}:certification`,
+          storageKey: r.certificationStorageKey,
+          storageProvider: "local",
+          sizeBytes: r.certificationSizeBytes ?? null,
+          checksum: null,
+          checksumAlgorithm: null,
+        });
+      }
+      if (r.respondentDataStorageKey) {
+        refs.push({
+          id: `${r.id}:respondentData`,
+          storageKey: r.respondentDataStorageKey,
+          storageProvider: "local",
+          sizeBytes: r.respondentDataSizeBytes ?? null,
+          checksum: null,
+          checksumAlgorithm: null,
+        });
+      }
+    }
+    return refs;
+  }
+
   async listLegacyCorUploads(): Promise<LegacyCorReference[]> {
     return prisma.corUpload.findMany({
       where: { storageKey: { equals: null }, filePath: { not: "" } },

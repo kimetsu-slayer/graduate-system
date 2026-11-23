@@ -9,19 +9,18 @@ export default function RepositoryPage() {
           <div className="public-information-header__layout">
             <h1 className="public-information-title">Research Repository</h1>
             <p className="public-information-lead">
-              Explore published graduate research titles, abstracts, and
-              citations from EARIST.
+              Explore approved graduate theses, dissertations, abstracts,
+              citations, and validated research instruments from EARIST.
             </p>
           </div>
         </div>
       </header>
 
-      {/* Live published research (metadata projection only) */}
       <section aria-label="Repository catalog" className="public-body-section">
         <div className="public-body-frame">
           <RepositoryBrowser
-            title="Published Research Catalog"
-            description="Explore approved graduate theses, dissertations, and research manuscripts. Institutional sign-in required for full-text downloads."
+            title="Published Research & Instruments Catalog"
+            description="Browse approved graduate manuscripts and validated research instruments. Institutional sign-in is required for full-text and instrument file downloads."
           />
         </div>
       </section>

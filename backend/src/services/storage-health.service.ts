@@ -207,16 +207,25 @@ export class StorageHealthService {
 
     try {
       const prefixes = MANAGED_STORAGE_PREFIXES;
-      const [listing, corRows, thesisRows, legacyCor, legacyThesis, examMedia, memoAttachments] =
-        await Promise.all([
-          this.diagnostics.listManagedObjects(prefixes),
-          this.repo.listManagedCorUploads(),
-          this.repo.listManagedThesisDocuments(),
-          this.repo.listLegacyCorUploads(),
-          this.repo.listLegacyThesisDocuments(),
-          this.repo.listManagedExamMedia(),
-          this.repo.listManagedMemoAttachments?.() ?? Promise.resolve([]),
-        ]);
+      const [
+        listing,
+        corRows,
+        thesisRows,
+        legacyCor,
+        legacyThesis,
+        examMedia,
+        memoAttachments,
+        repositoryFiles,
+      ] = await Promise.all([
+        this.diagnostics.listManagedObjects(prefixes),
+        this.repo.listManagedCorUploads(),
+        this.repo.listManagedThesisDocuments(),
+        this.repo.listLegacyCorUploads(),
+        this.repo.listLegacyThesisDocuments(),
+        this.repo.listManagedExamMedia(),
+        this.repo.listManagedMemoAttachments?.() ?? Promise.resolve([]),
+        this.repo.listManagedRepositoryFiles?.() ?? Promise.resolve([]),
+      ]);
 
       const issues: IntegrityIssueDto[] = [];
       const summary = emptySummary();
@@ -328,6 +337,9 @@ export class StorageHealthService {
       for (const row of thesisRows) await inspect(row, "THESIS_DOCUMENT");
       for (const row of examMedia) await inspect(row, "EXAM_MEDIA");
       for (const row of memoAttachments) await inspect(row, "MEMO_ATTACHMENT");
+      for (const row of repositoryFiles) {
+        await inspect(row, "REPOSITORY_ARTIFACT");
+      }
 
       for (const [key, count] of keyUsage) {
         if (count > 1) {

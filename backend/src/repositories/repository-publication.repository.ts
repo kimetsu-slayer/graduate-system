@@ -1,54 +1,148 @@
+import {
+  ProgramType,
+  RepositoryReviewStatus,
+  ResearchInstrumentType,
+} from "@prisma/client";
 import prisma from "../config/database";
+import type { ManagedArtifactSlotInput } from "./databank-archive.repository";
 
 /**
- * DL-10: Research Repository publication projection.
+ * DL-10 + Objective 4: Research Repository publication & curation persistence.
  *
- * The Repository is a public/discovery surface derived from private Databank
- * archives. This repository never returns raw storage paths, respondent data,
- * internal thesis documents/certifications, signatures, checksums, or internal
- * user/thesis identifiers. Legacy `ELibrary` rows are the temporary persistence
- * for publication state (`isPublic`, `publishedAt`, `approvedById`).
- *
- * The Databank archival registration authority remains DL-9
- * (`DatabankArchiveRepository`); this file only projects/transitions the
- * publication state.
+ * Strictly separates public catalog projection (metadata + safe role-gated
+ * streaming flags for Approved Manuscripts and Approved Research Instruments)
+ * from internal Admin curation/validation queues.
  */
 
-/** Row shape for the public projection (paths are projected to the service layer for role sanitization). */
+export interface RepositorySearchFilters {
+  programId?: string;
+  degreeLevel?: ProgramType;
+  year?: number;
+  instrumentType?: ResearchInstrumentType;
+  hasInstrument?: boolean;
+  sort?: "newest" | "oldest" | "title";
+}
+
 export interface PublishedEntryRow {
   id: string;
   title: string;
   abstract: string | null;
   keywords: string | null;
+  authorName?: string | null;
+  adviserName?: string | null;
+  academicYear?: string | null;
+  defenseYear?: number | null;
   publishedAt: Date | null;
   fullPaperPath?: string | null;
   respondentDataPath?: string | null;
+  manuscriptStorageKey?: string | null;
+  manuscriptFilename?: string | null;
+  instrumentTitle?: string | null;
+  instrumentType?: ResearchInstrumentType | null;
+  instrumentStorageKey?: string | null;
+  instrumentFilename?: string | null;
+  instrumentMimeType?: string | null;
+  respondentDataStorageKey?: string | null;
+  program?: {
+    id: string;
+    programName: string;
+    programType: ProgramType;
+  } | null;
   thesis: {
+    assignment?: {
+      adviser: {
+        title: string | null;
+        firstName: string;
+        lastName: string;
+      } | null;
+    } | null;
     student: {
       userId?: string;
       user: { firstName: string; lastName: string } | null;
-      program: { programName: string } | null;
+      program: {
+        id?: string;
+        programName: string;
+        programType?: ProgramType;
+      } | null;
+      adviserAssignments?: Array<{
+        adviser: {
+          title: string | null;
+          firstName: string;
+          lastName: string;
+        } | null;
+      }>;
     } | null;
   } | null;
 }
 
-/** Row shape for the ADMIN-only publication queue (adds student number and documents). */
 export interface AdminEntryRow {
   id: string;
+  thesisId?: string | null;
   title: string;
   abstract: string | null;
   keywords: string | null;
+  authorName?: string | null;
+  adviserName?: string | null;
+  programId?: string | null;
+  academicYear?: string | null;
+  defenseYear?: number | null;
+  reviewStatus?: RepositoryReviewStatus;
+  reviewRemarks?: string | null;
+  reviewedAt?: Date | null;
   isPublic: boolean;
   publishedAt: Date | null;
   createdAt: Date;
+  updatedAt?: Date;
   fullPaperPath?: string | null;
   respondentDataPath?: string | null;
+  manuscriptStorageKey?: string | null;
+  manuscriptFilename?: string | null;
+  manuscriptMimeType?: string | null;
+  manuscriptSizeBytes?: number | null;
+  instrumentTitle?: string | null;
+  instrumentType?: ResearchInstrumentType | null;
+  instrumentStorageKey?: string | null;
+  instrumentFilename?: string | null;
+  instrumentMimeType?: string | null;
+  instrumentSizeBytes?: number | null;
+  certificationStorageKey?: string | null;
+  certificationFilename?: string | null;
+  certificationMimeType?: string | null;
+  certificationSizeBytes?: number | null;
+  respondentDataStorageKey?: string | null;
+  respondentDataFilename?: string | null;
+  respondentDataMimeType?: string | null;
+  respondentDataSizeBytes?: number | null;
+  program?: {
+    id: string;
+    programName: string;
+    programType: ProgramType;
+  } | null;
   thesis: {
     id: string;
+    assignment?: {
+      adviser: {
+        title: string | null;
+        firstName: string;
+        lastName: string;
+      } | null;
+    } | null;
     student: {
+      userId?: string;
       studentNumber: string | null;
       user: { firstName: string; lastName: string } | null;
-      program: { programName: string } | null;
+      program: {
+        id?: string;
+        programName: string;
+        programType?: ProgramType;
+      } | null;
+      adviserAssignments?: Array<{
+        adviser: {
+          title: string | null;
+          firstName: string;
+          lastName: string;
+        } | null;
+      }>;
     } | null;
     thesisDocuments?: Array<{
       id: string;
@@ -65,6 +159,53 @@ export interface AdminEntryRow {
 export interface PublicationState {
   id: string;
   isPublic: boolean;
+  reviewStatus?: RepositoryReviewStatus;
+  title?: string;
+  thesis?: {
+    student: {
+      userId: string;
+    } | null;
+  } | null;
+}
+
+export interface AdminCreateEntryInput {
+  title: string;
+  authorName: string;
+  adviserName: string | null;
+  programId: string | null;
+  academicYear: string | null;
+  defenseYear: number | null;
+  abstract: string | null;
+  keywords: string | null;
+  instrumentTitle: string | null;
+  instrumentType: ResearchInstrumentType | null;
+  publishImmediately: boolean;
+  adminId: string;
+  fullPaperPath?: string | null;
+  respondentDataPath?: string | null;
+  manuscriptMeta?: ManagedArtifactSlotInput;
+  instrumentMeta?: ManagedArtifactSlotInput;
+  certificationMeta?: ManagedArtifactSlotInput;
+  respondentDataMeta?: ManagedArtifactSlotInput;
+}
+
+export interface AdminUpdateEntryInput {
+  title?: string;
+  authorName?: string | null;
+  adviserName?: string | null;
+  programId?: string | null;
+  academicYear?: string | null;
+  defenseYear?: number | null;
+  abstract?: string | null;
+  keywords?: string | null;
+  instrumentTitle?: string | null;
+  instrumentType?: ResearchInstrumentType | null;
+  fullPaperPath?: string | null;
+  respondentDataPath?: string | null;
+  manuscriptMeta?: ManagedArtifactSlotInput;
+  instrumentMeta?: ManagedArtifactSlotInput;
+  certificationMeta?: ManagedArtifactSlotInput;
+  respondentDataMeta?: ManagedArtifactSlotInput;
 }
 
 const PUBLISHED_SELECT = {
@@ -72,16 +213,47 @@ const PUBLISHED_SELECT = {
   title: true,
   abstract: true,
   keywords: true,
+  authorName: true,
+  adviserName: true,
+  academicYear: true,
+  defenseYear: true,
   publishedAt: true,
   fullPaperPath: true,
   respondentDataPath: true,
+  manuscriptStorageKey: true,
+  manuscriptFilename: true,
+  instrumentTitle: true,
+  instrumentType: true,
+  instrumentStorageKey: true,
+  instrumentFilename: true,
+  instrumentMimeType: true,
+  respondentDataStorageKey: true,
+  program: {
+    select: {
+      id: true,
+      programName: true,
+      programType: true,
+    },
+  },
   thesis: {
     select: {
+      assignment: {
+        select: {
+          adviser: { select: { title: true, firstName: true, lastName: true } },
+        },
+      },
       student: {
         select: {
           userId: true,
           user: { select: { firstName: true, lastName: true } },
-          program: { select: { programName: true } },
+          program: { select: { id: true, programName: true, programType: true } },
+          adviserAssignments: {
+            where: { isActive: true },
+            take: 1,
+            select: {
+              adviser: { select: { title: true, firstName: true, lastName: true } },
+            },
+          },
         },
       },
     },
@@ -90,26 +262,77 @@ const PUBLISHED_SELECT = {
 
 const ADMIN_SELECT = {
   id: true,
+  thesisId: true,
   title: true,
   abstract: true,
   keywords: true,
+  authorName: true,
+  adviserName: true,
+  programId: true,
+  academicYear: true,
+  defenseYear: true,
+  reviewStatus: true,
+  reviewRemarks: true,
+  reviewedAt: true,
   isPublic: true,
   publishedAt: true,
   createdAt: true,
+  updatedAt: true,
   fullPaperPath: true,
   respondentDataPath: true,
+  manuscriptStorageKey: true,
+  manuscriptFilename: true,
+  manuscriptMimeType: true,
+  manuscriptSizeBytes: true,
+  instrumentTitle: true,
+  instrumentType: true,
+  instrumentStorageKey: true,
+  instrumentFilename: true,
+  instrumentMimeType: true,
+  instrumentSizeBytes: true,
+  certificationStorageKey: true,
+  certificationFilename: true,
+  certificationMimeType: true,
+  certificationSizeBytes: true,
+  respondentDataStorageKey: true,
+  respondentDataFilename: true,
+  respondentDataMimeType: true,
+  respondentDataSizeBytes: true,
+  program: {
+    select: {
+      id: true,
+      programName: true,
+      programType: true,
+    },
+  },
   thesis: {
     select: {
       id: true,
+      assignment: {
+        select: {
+          adviser: { select: { title: true, firstName: true, lastName: true } },
+        },
+      },
       student: {
         select: {
+          userId: true,
           studentNumber: true,
           user: { select: { firstName: true, lastName: true } },
-          program: { select: { programName: true } },
+          program: { select: { id: true, programName: true, programType: true } },
+          adviserAssignments: {
+            where: { isActive: true },
+            take: 1,
+            select: {
+              adviser: { select: { title: true, firstName: true, lastName: true } },
+            },
+          },
         },
       },
       thesisDocuments: {
-        where: { isCurrent: true },
+        where: {
+          isCurrent: true,
+          docType: { in: ["FINAL_MANUSCRIPT", "INSTRUMENTS", "RESPONDENT_DATA"] as any },
+        },
         select: {
           id: true,
           docType: true,
@@ -131,40 +354,95 @@ export class RepositoryPublicationRepository {
    */
   async searchPublished(
     searchQuery?: string,
+    filters?: RepositorySearchFilters,
   ): Promise<PublishedEntryRow[]> {
+    const andClauses: Record<string, unknown>[] = [];
+
+    if (searchQuery && searchQuery.trim()) {
+      const q = searchQuery.trim();
+      andClauses.push({
+        OR: [
+          { title: { contains: q } },
+          { abstract: { contains: q } },
+          { keywords: { contains: q } },
+          { authorName: { contains: q } },
+          { adviserName: { contains: q } },
+          { instrumentTitle: { contains: q } },
+          { program: { programName: { contains: q } } },
+          {
+            thesis: {
+              student: {
+                user: {
+                  OR: [
+                    { firstName: { contains: q } },
+                    { lastName: { contains: q } },
+                  ],
+                },
+              },
+            },
+          },
+          {
+            thesis: {
+              student: {
+                program: { programName: { contains: q } },
+              },
+            },
+          },
+        ],
+      });
+    }
+
+    if (filters?.programId) {
+      andClauses.push({
+        OR: [
+          { programId: filters.programId },
+          { thesis: { student: { programId: filters.programId } } },
+        ],
+      });
+    }
+
+    if (filters?.degreeLevel) {
+      andClauses.push({
+        OR: [
+          { program: { programType: filters.degreeLevel } },
+          { thesis: { student: { program: { programType: filters.degreeLevel } } } },
+        ],
+      });
+    }
+
+    if (filters?.year) {
+      const start = new Date(Date.UTC(filters.year, 0, 1));
+      const end = new Date(Date.UTC(filters.year + 1, 0, 1));
+      andClauses.push({
+        OR: [
+          { defenseYear: filters.year },
+          { publishedAt: { gte: start, lt: end } },
+        ],
+      });
+    }
+
+    if (filters?.instrumentType) {
+      andClauses.push({ instrumentType: filters.instrumentType });
+    }
+
+    if (filters?.hasInstrument) {
+      andClauses.push({ instrumentStorageKey: { not: null } });
+    }
+
+    const orderBy =
+      filters?.sort === "oldest"
+        ? { publishedAt: "asc" as const }
+        : filters?.sort === "title"
+          ? { title: "asc" as const }
+          : { publishedAt: "desc" as const };
+
     return prisma.eLibrary.findMany({
       where: {
         isPublic: true,
-        ...(searchQuery
-          ? {
-              OR: [
-                { title: { contains: searchQuery } },
-                { keywords: { contains: searchQuery } },
-                {
-                  thesis: {
-                    student: {
-                      user: {
-                        OR: [
-                          { firstName: { contains: searchQuery } },
-                          { lastName: { contains: searchQuery } },
-                        ],
-                      },
-                    },
-                  },
-                },
-                {
-                  thesis: {
-                    student: {
-                      program: { programName: { contains: searchQuery } },
-                    },
-                  },
-                },
-              ],
-            }
-          : {}),
+        ...(andClauses.length > 0 ? { AND: andClauses } : {}),
       },
       select: PUBLISHED_SELECT,
-      orderBy: { publishedAt: "desc" },
+      orderBy,
     });
   }
 
@@ -195,14 +473,22 @@ export class RepositoryPublicationRepository {
   async getPublicationState(id: string): Promise<PublicationState | null> {
     return prisma.eLibrary.findUnique({
       where: { id },
-      select: { id: true, isPublic: true },
+      select: {
+        id: true,
+        isPublic: true,
+        reviewStatus: true,
+        title: true,
+        thesis: {
+          select: {
+            student: { select: { userId: true } },
+          },
+        },
+      },
     });
   }
 
   /**
-   * Conditional private -> public transition. Returns the number of rows
-   * changed (0 when the row is missing or already public), which the service
-   * maps to a controlled 404/409. Only publication fields are written.
+   * Conditional private -> public transition.
    */
   async publishIfPrivate(
     id: string,
@@ -215,40 +501,192 @@ export class RepositoryPublicationRepository {
         isPublic: true,
         publishedAt,
         approvedById: adminId,
+        reviewStatus: RepositoryReviewStatus.PUBLISHED,
+        reviewRemarks: null,
+        reviewedById: adminId,
+        reviewedAt: publishedAt,
       },
     });
     return result.count;
   }
 
   /**
-   * Conditional public -> private transition. Unpublish removes the entry from
-   * the Repository only; the private archive row and any files are untouched.
+   * Conditional public -> private transition.
    */
   async unpublishIfPublic(id: string): Promise<number> {
     const result = await prisma.eLibrary.updateMany({
       where: { id, isPublic: true },
-      data: { isPublic: false },
+      data: {
+        isPublic: false,
+        reviewStatus: RepositoryReviewStatus.APPROVED_PRIVATE,
+      },
     });
     return result.count;
   }
 
   /**
-   * Admin updates metadata (title, abstract, keywords) for a databank / repository entry.
+   * Admin approves a submission as Verified Private Archive (without publishing yet).
+   */
+  async markApprovedPrivate(
+    id: string,
+    adminId: string,
+    reviewedAt: Date,
+  ): Promise<AdminEntryRow | null> {
+    await prisma.eLibrary.update({
+      where: { id },
+      data: {
+        isPublic: false,
+        reviewStatus: RepositoryReviewStatus.APPROVED_PRIVATE,
+        reviewRemarks: null,
+        reviewedById: adminId,
+        reviewedAt,
+      },
+    });
+    return this.findAdminById(id);
+  }
+
+  /**
+   * Admin returns a student submission with required revision remarks.
+   */
+  async markRevisionRequired(
+    id: string,
+    adminId: string,
+    remarks: string,
+    reviewedAt: Date,
+  ): Promise<AdminEntryRow | null> {
+    await prisma.eLibrary.update({
+      where: { id },
+      data: {
+        isPublic: false,
+        reviewStatus: RepositoryReviewStatus.REVISION_REQUIRED,
+        reviewRemarks: remarks,
+        reviewedById: adminId,
+        reviewedAt,
+      },
+    });
+    return this.findAdminById(id);
+  }
+
+  /**
+   * Admin direct catalog creation for historical approved theses / standalone instruments.
+   */
+  async createAdminCatalogEntry(
+    input: AdminCreateEntryInput,
+  ): Promise<AdminEntryRow> {
+    const now = new Date();
+    const created = await prisma.eLibrary.create({
+      data: {
+        thesisId: null,
+        title: input.title,
+        authorName: input.authorName,
+        adviserName: input.adviserName,
+        programId: input.programId,
+        academicYear: input.academicYear,
+        defenseYear: input.defenseYear,
+        abstract: input.abstract,
+        keywords: input.keywords,
+        instrumentTitle: input.instrumentTitle,
+        instrumentType: input.instrumentType,
+        fullPaperPath: input.fullPaperPath ?? null,
+        respondentDataPath: input.respondentDataPath ?? null,
+        manuscriptStorageKey: input.manuscriptMeta?.storageKey ?? null,
+        manuscriptFilename: input.manuscriptMeta?.filename ?? null,
+        manuscriptMimeType: input.manuscriptMeta?.mimeType ?? null,
+        manuscriptSizeBytes: input.manuscriptMeta?.sizeBytes ?? null,
+        instrumentStorageKey: input.instrumentMeta?.storageKey ?? null,
+        instrumentFilename: input.instrumentMeta?.filename ?? null,
+        instrumentMimeType: input.instrumentMeta?.mimeType ?? null,
+        instrumentSizeBytes: input.instrumentMeta?.sizeBytes ?? null,
+        certificationStorageKey: input.certificationMeta?.storageKey ?? null,
+        certificationFilename: input.certificationMeta?.filename ?? null,
+        certificationMimeType: input.certificationMeta?.mimeType ?? null,
+        certificationSizeBytes: input.certificationMeta?.sizeBytes ?? null,
+        respondentDataStorageKey: input.respondentDataMeta?.storageKey ?? null,
+        respondentDataFilename: input.respondentDataMeta?.filename ?? null,
+        respondentDataMimeType: input.respondentDataMeta?.mimeType ?? null,
+        respondentDataSizeBytes: input.respondentDataMeta?.sizeBytes ?? null,
+        isPublic: input.publishImmediately,
+        publishedAt: input.publishImmediately ? now : null,
+        approvedById: input.publishImmediately ? input.adminId : null,
+        reviewStatus: input.publishImmediately
+          ? RepositoryReviewStatus.PUBLISHED
+          : RepositoryReviewStatus.APPROVED_PRIVATE,
+        reviewedById: input.adminId,
+        reviewedAt: now,
+      },
+      select: ADMIN_SELECT,
+    });
+    return created;
+  }
+
+  /**
+   * Admin updates metadata and optionally attaches/replaces archival artifacts.
    */
   async updateMetadata(
     id: string,
-    data: {
-      title?: string;
-      abstract?: string | null;
-      keywords?: string | null;
-    },
+    data: AdminUpdateEntryInput,
   ): Promise<AdminEntryRow | null> {
     await prisma.eLibrary.update({
       where: { id },
       data: {
         ...(data.title !== undefined ? { title: data.title } : {}),
+        ...(data.authorName !== undefined ? { authorName: data.authorName } : {}),
+        ...(data.adviserName !== undefined
+          ? { adviserName: data.adviserName }
+          : {}),
+        ...(data.programId !== undefined ? { programId: data.programId } : {}),
+        ...(data.academicYear !== undefined
+          ? { academicYear: data.academicYear }
+          : {}),
+        ...(data.defenseYear !== undefined
+          ? { defenseYear: data.defenseYear }
+          : {}),
         ...(data.abstract !== undefined ? { abstract: data.abstract } : {}),
         ...(data.keywords !== undefined ? { keywords: data.keywords } : {}),
+        ...(data.instrumentTitle !== undefined
+          ? { instrumentTitle: data.instrumentTitle }
+          : {}),
+        ...(data.instrumentType !== undefined
+          ? { instrumentType: data.instrumentType }
+          : {}),
+        ...(data.fullPaperPath !== undefined
+          ? { fullPaperPath: data.fullPaperPath }
+          : {}),
+        ...(data.respondentDataPath !== undefined
+          ? { respondentDataPath: data.respondentDataPath }
+          : {}),
+        ...(data.manuscriptMeta
+          ? {
+              manuscriptStorageKey: data.manuscriptMeta.storageKey,
+              manuscriptFilename: data.manuscriptMeta.filename,
+              manuscriptMimeType: data.manuscriptMeta.mimeType,
+              manuscriptSizeBytes: data.manuscriptMeta.sizeBytes,
+            }
+          : {}),
+        ...(data.instrumentMeta
+          ? {
+              instrumentStorageKey: data.instrumentMeta.storageKey,
+              instrumentFilename: data.instrumentMeta.filename,
+              instrumentMimeType: data.instrumentMeta.mimeType,
+              instrumentSizeBytes: data.instrumentMeta.sizeBytes,
+            }
+          : {}),
+        ...(data.certificationMeta
+          ? {
+              certificationStorageKey: data.certificationMeta.storageKey,
+              certificationFilename: data.certificationMeta.filename,
+              certificationMimeType: data.certificationMeta.mimeType,
+              certificationSizeBytes: data.certificationMeta.sizeBytes,
+            }
+          : {}),
+        ...(data.respondentDataMeta
+          ? {
+              respondentDataStorageKey: data.respondentDataMeta.storageKey,
+              respondentDataFilename: data.respondentDataMeta.filename,
+              respondentDataMimeType: data.respondentDataMeta.mimeType,
+              respondentDataSizeBytes: data.respondentDataMeta.sizeBytes,
+            }
+          : {}),
       },
     });
     return this.findAdminById(id);

@@ -25,6 +25,7 @@ function makeRepo() {
     getPassedTitleAuthoritiesForThesis: vi.fn(),
     getArchiveByThesisId: vi.fn(),
     createArchive: vi.fn(),
+    updateArchiveForRevision: vi.fn(),
   };
 }
 
@@ -332,6 +333,7 @@ describe("DL-9 private archive registration", () => {
       title: "Server Official Title",
       abstract: "My abstract",
       keywords: "ai, education",
+      defenseYear: 2026,
       fullPaperPath: null,
       respondentDataPath: null,
       documents: [],
@@ -374,6 +376,7 @@ describe("DL-9 private archive registration", () => {
       [
         "abstract",
         "certificationsPath",
+        "defenseYear",
         "documents",
         "fullPaperPath",
         "keywords",
@@ -503,5 +506,51 @@ describe("DL-9 archive DTO privacy + existing archive", () => {
     ]) {
       expect(json).not.toContain(forbidden);
     }
+  });
+});
+
+describe("Objective 4 student revision resubmission", () => {
+  it("blocks resubmission with 409 when archive is not in REVISION_REQUIRED", async () => {
+    const repo = makeRepo();
+    eligibleRepo(repo);
+    repo.getArchiveByThesisId.mockResolvedValue(
+      archiveRow({ reviewStatus: "PENDING_REVIEW" }),
+    );
+    const svc = new DatabankArchiveService(repo as never);
+
+    await expect(
+      svc.resubmitArchive("user-1", { abstract: "Updated" }),
+    ).rejects.toMatchObject({ statusCode: 409 });
+    expect(repo.updateArchiveForRevision).not.toHaveBeenCalled();
+  });
+
+  it("resubmits when REVISION_REQUIRED and resets status to PENDING_REVIEW", async () => {
+    const repo = makeRepo();
+    eligibleRepo(repo);
+    repo.getArchiveByThesisId.mockResolvedValue(
+      archiveRow({ reviewStatus: "REVISION_REQUIRED", reviewRemarks: "Fix abstract" }),
+    );
+    repo.updateArchiveForRevision.mockResolvedValue(
+      archiveRow({ reviewStatus: "PENDING_REVIEW", reviewRemarks: null, abstract: "Revised abstract" }),
+    );
+    const svc = new DatabankArchiveService(repo as never);
+
+    const dto = await svc.resubmitArchive("user-1", {
+      abstract: "Revised abstract",
+      instrumentType: "SURVEY_QUESTIONNAIRE",
+      instrumentTitle: "Graduate Survey",
+    });
+
+    expect(repo.updateArchiveForRevision).toHaveBeenCalledWith(
+      "elib-1",
+      "thesis-1",
+      expect.objectContaining({
+        abstract: "Revised abstract",
+        instrumentType: "SURVEY_QUESTIONNAIRE",
+        instrumentTitle: "Graduate Survey",
+      }),
+    );
+    expect(dto.reviewStatus).toBe("PENDING_REVIEW");
+    expect(dto.reviewRemarks).toBeNull();
   });
 });

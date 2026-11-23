@@ -492,6 +492,21 @@ export interface AuditLogItem {
  * publication artifact (full text/download) is an OPEN institutional policy, so
  * it is always unavailable and unresolved.
  */
+export type RepositoryReviewStatus =
+  | "PENDING_REVIEW"
+  | "REVISION_REQUIRED"
+  | "APPROVED_PRIVATE"
+  | "PUBLISHED";
+
+export type ResearchInstrumentType =
+  | "SURVEY_QUESTIONNAIRE"
+  | "INTERVIEW_GUIDE"
+  | "ASSESSMENT_TOOL"
+  | "OBSERVATION_CHECKLIST"
+  | "EVALUATION_RUBRIC"
+  | "OTHER"
+  | "NOT_APPLICABLE";
+
 export interface RepositoryArtifactPolicy {
   available: false;
   policyResolved: false;
@@ -501,31 +516,70 @@ export interface RepositoryPublication {
   id: string;
   title: string;
   author: string | null;
+  adviser?: string | null;
   program: string | null;
+  degreeLevel?: "MASTERS" | "DOCTORAL" | null;
+  academicYear?: string | null;
+  year?: number | null;
   abstract: string | null;
   keywords: string[];
   publishedAt: string | null;
   hasManuscript?: boolean;
+  manuscriptFilename?: string | null;
+  hasInstrument?: boolean;
+  instrumentTitle?: string | null;
+  instrumentType?: ResearchInstrumentType | null;
+  instrumentFilename?: string | null;
+  instrumentMimeType?: string | null;
   hasRespondentData?: boolean;
   downloadUrl?: string | null;
+  instrumentDownloadUrl?: string | null;
   respondentDataUrl?: string | null;
   canDownloadManuscript?: boolean;
+  canDownloadInstrument?: boolean;
   canDownloadRespondentData?: boolean;
   artifact: RepositoryArtifactPolicy;
+}
+
+export interface AdminArchivalSlot {
+  available: boolean;
+  filename: string | null;
+  mimeType: string | null;
+  sizeBytes: number | null;
+  url: string | null;
 }
 
 /** ADMIN-only publication queue read model (no raw paths/files). */
 export interface RepositoryAdminEntry {
   id: string;
+  source?: "STUDENT_SUBMISSION" | "ADMIN_CATALOG";
   title: string;
   author: string | null;
+  adviser?: string | null;
   studentNumber: string | null;
+  programId?: string | null;
   program: string | null;
+  degreeLevel?: "MASTERS" | "DOCTORAL" | null;
+  academicYear?: string | null;
+  year?: number | null;
   abstract: string | null;
   keywords: string[];
   archiveRegisteredAt: string;
+  reviewStatus: RepositoryReviewStatus;
+  reviewRemarks: string | null;
+  reviewedAt: string | null;
+  instrumentTitle?: string | null;
+  instrumentType?: ResearchInstrumentType | null;
   hasManuscript?: boolean;
+  hasInstrument?: boolean;
+  hasCertification?: boolean;
   hasRespondentData?: boolean;
+  archivalFiles?: {
+    manuscript: AdminArchivalSlot;
+    instrument: AdminArchivalSlot;
+    certification: AdminArchivalSlot;
+    respondentData: AdminArchivalSlot;
+  };
   documents?: Array<{
     id: string;
     docType: string;
