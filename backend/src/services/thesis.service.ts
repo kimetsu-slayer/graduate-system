@@ -728,7 +728,10 @@ export class ThesisService {
       throw new AppError('Invalid defense type.', 400);
     }
 
-    const gates = await getFinalOptionalGatesFromDb();
+    const gates =
+      defenseType === "FINAL_DEFENSE"
+        ? await getFinalOptionalGatesFromDb()
+        : undefined;
     this.eligibility.assertEligible(
       this.eligibility.evaluateSchedule(snap, defenseType, gates),
     );

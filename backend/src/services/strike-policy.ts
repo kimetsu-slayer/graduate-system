@@ -94,32 +94,47 @@ export function getFinalOptionalGates(): FinalOptionalGateFlags {
   };
 }
 
+function shouldQuerySystemSettings(): boolean {
+  // CI runs Vitest unit suites without a live MySQL service (placeholder DATABASE_URL).
+  // Under Vitest, only call Prisma if the test explicitly mocked/spied systemSetting.findMany;
+  // otherwise fall back immediately to env/default without waiting on a TCP connect timeout.
+  if (process.env.VITEST === "true") {
+    const fn = prisma?.systemSetting?.findMany as
+      | (typeof prisma.systemSetting.findMany & { mock?: unknown })
+      | undefined;
+    return Boolean(fn && typeof fn === "function" && fn.mock !== undefined);
+  }
+  return true;
+}
+
 /**
  * Loads authoritative STRIKE configuration from `SystemSetting` with env &
- * default fallbacks. Safe to call in tests where DB may be mocked.
+ * default fallbacks. Safe to call in tests where DB may be mocked or absent.
  */
 export async function loadStrikeConfigFromDb(): Promise<StrikeConfig> {
   let settingMap = new Map<string, string>();
-  try {
-    const rows = await prisma.systemSetting.findMany({
-      where: {
-        settingKey: {
-          in: [
-            STRIKE_SETTING_KEYS.BEFORE_FINAL_REQUIRED,
-            STRIKE_SETTING_KEYS.SIMILARITY_THRESHOLD,
-            STRIKE_SETTING_KEYS.AI_ADVISORY_THRESHOLD,
-          ],
+  if (shouldQuerySystemSettings()) {
+    try {
+      const rows = await prisma.systemSetting.findMany({
+        where: {
+          settingKey: {
+            in: [
+              STRIKE_SETTING_KEYS.BEFORE_FINAL_REQUIRED,
+              STRIKE_SETTING_KEYS.SIMILARITY_THRESHOLD,
+              STRIKE_SETTING_KEYS.AI_ADVISORY_THRESHOLD,
+            ],
+          },
         },
-      },
-      select: { settingKey: true, settingValue: true },
-    });
-    settingMap = new Map(
-      rows
-        .filter((r): r is { settingKey: string; settingValue: string } => typeof r.settingValue === "string")
-        .map((r) => [r.settingKey, r.settingValue]),
-    );
-  } catch {
-    // Graceful fallback when running unit tests without DB connection
+        select: { settingKey: true, settingValue: true },
+      });
+      settingMap = new Map(
+        rows
+          .filter((r): r is { settingKey: string; settingValue: string } => typeof r.settingValue === "string")
+          .map((r) => [r.settingKey, r.settingValue]),
+      );
+    } catch {
+      // Graceful fallback when running unit tests without DB connection
+    }
   }
 
   const dbRequired = parseBooleanSetting(
