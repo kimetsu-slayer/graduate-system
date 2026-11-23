@@ -436,7 +436,13 @@ export default function AdminRepositoryPage() {
     null;
 
   const formatDate = (value: string | null) =>
-    value ? new Date(value).toLocaleDateString() : null;
+    value
+      ? new Date(value).toLocaleDateString("en-US", {
+          month: "short",
+          day: "numeric",
+          year: "numeric",
+        })
+      : null;
 
   if (isLoading) {
     return (
@@ -1154,14 +1160,15 @@ export default function AdminRepositoryPage() {
               </CardContent>
             </Card>
 
-            {/* Clean 4-Slot Archival Payload Verification */}
+            {/* Manual & Objective 4 Archival Files Verification */}
             <Card>
               <CardHeader className="pb-3">
                 <CardTitle className="text-sm font-bold text-[#333333]">
-                  Archival Files Verification
+                  Submitted Files Verification
                 </CardTitle>
                 <p className="text-xs text-gray-500">
-                  Inspect submitted manuscript, validated research instrument, internal clearances, and DPA-protected respondent data.
+                  Inspect the approved final manuscript PDF and optional research
+                  instrument before validating or publishing.
                 </p>
               </CardHeader>
               <CardContent className="space-y-3">
@@ -1174,7 +1181,7 @@ export default function AdminRepositoryPage() {
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="text-sm font-semibold text-[#333333]">
-                          1. Approved Final Manuscript (Ch. 1–5)
+                          Approved Final Manuscript (PDF)
                         </p>
                         <Badge
                           className={
@@ -1229,37 +1236,63 @@ export default function AdminRepositoryPage() {
                   )}
                 </div>
 
-                {/* 2. Research Instrument */}
-                <div className="flex flex-col justify-between gap-3 rounded-lg border border-purple-200 bg-purple-50/30 p-3.5 sm:flex-row sm:items-center">
+                {/* 2. Research Instrument (Optional · Objective 4) */}
+                <div
+                  className={cn(
+                    "flex flex-col justify-between gap-3 rounded-lg border p-3.5 sm:flex-row sm:items-center",
+                    selectedEntry.archivalFiles?.instrument.available
+                      ? "border-purple-200 bg-purple-50/30"
+                      : "border-gray-200 bg-gray-50/50",
+                  )}
+                >
                   <div className="flex items-start gap-3">
-                    <div className="rounded-lg bg-purple-100 p-2 text-purple-700">
+                    <div
+                      className={cn(
+                        "rounded-lg p-2",
+                        selectedEntry.archivalFiles?.instrument.available
+                          ? "bg-purple-100 text-purple-700"
+                          : "bg-gray-100 text-gray-500",
+                      )}
+                    >
                       <ClipboardList className="h-5 w-5" />
                     </div>
                     <div>
                       <div className="flex flex-wrap items-center gap-2">
                         <p className="text-sm font-semibold text-[#333333]">
-                          2. Research Instrument
+                          Research Instrument
                         </p>
-                        {selectedEntry.instrumentType && (
-                          <Badge
-                            variant="outline"
-                            className="border-purple-200 bg-white text-[10px] text-purple-700"
-                          >
-                            {formatInstrumentType(selectedEntry.instrumentType)}
-                          </Badge>
-                        )}
+                        <Badge
+                          variant="outline"
+                          className="text-[10px] font-normal text-gray-500"
+                        >
+                          Optional
+                        </Badge>
+                        {selectedEntry.archivalFiles?.instrument.available &&
+                          selectedEntry.instrumentType &&
+                          selectedEntry.instrumentType !== "NOT_APPLICABLE" && (
+                            <Badge
+                              variant="outline"
+                              className="border-purple-200 bg-white text-[10px] text-purple-700"
+                            >
+                              {formatInstrumentType(selectedEntry.instrumentType)}
+                            </Badge>
+                          )}
                       </div>
                       <p className="text-xs text-gray-600">
-                        {selectedEntry.instrumentTitle
-                          ? `${selectedEntry.instrumentTitle} — `
-                          : ""}
-                        {selectedEntry.archivalFiles?.instrument.filename ??
-                          (selectedEntry.instrumentType === "NOT_APPLICABLE"
-                            ? "Marked non-empirical / no instrument."
-                            : "No instrument file attached.")}
-                        {selectedEntry.archivalFiles?.instrument.sizeBytes
-                          ? ` · ${formatFileSize(selectedEntry.archivalFiles.instrument.sizeBytes)}`
-                          : ""}
+                        {selectedEntry.archivalFiles?.instrument.available ? (
+                          <>
+                            {selectedEntry.instrumentTitle
+                              ? `${selectedEntry.instrumentTitle} — `
+                              : ""}
+                            {selectedEntry.archivalFiles.instrument.filename ??
+                              "Research Instrument"}
+                            {selectedEntry.archivalFiles.instrument.sizeBytes
+                              ? ` · ${formatFileSize(selectedEntry.archivalFiles.instrument.sizeBytes)}`
+                              : ""}
+                          </>
+                        ) : (
+                          "No separate instrument attached (included in manuscript appendix or not applicable)."
+                        )}
                       </p>
                     </div>
                   </div>
@@ -1298,94 +1331,100 @@ export default function AdminRepositoryPage() {
                   )}
                 </div>
 
-                {/* 3. Post-Defense Clearances / Certifications (Internal Admin Only) */}
-                <div className="flex flex-col justify-between gap-3 rounded-lg border border-gray-200 bg-white p-3.5 sm:flex-row sm:items-center">
-                  <div className="flex items-start gap-3">
-                    <div className="rounded-lg bg-emerald-50 p-2 text-emerald-700">
-                      <FileCheck className="h-5 w-5" />
-                    </div>
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="text-sm font-semibold text-[#333333]">
-                          3. Post-Defense Clearances / Certifications
-                        </p>
-                        <Badge variant="outline" className="text-[10px] text-gray-500">
-                          Internal Only
-                        </Badge>
+                {/* Legacy supplemental files shown ONLY if an older record actually has them */}
+                {selectedEntry.archivalFiles?.certification.available && (
+                  <div className="flex flex-col justify-between gap-3 rounded-lg border border-gray-200 bg-white p-3.5 sm:flex-row sm:items-center">
+                    <div className="flex items-start gap-3">
+                      <div className="rounded-lg bg-emerald-50 p-2 text-emerald-700">
+                        <FileCheck className="h-5 w-5" />
                       </div>
-                      <p className="text-xs text-gray-500">
-                        {selectedEntry.archivalFiles?.certification.filename ??
-                          "Not attached (optional)."}
-                      </p>
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="text-sm font-semibold text-[#333333]">
+                            Supplemental Clearance / Certification
+                          </p>
+                          <Badge
+                            variant="outline"
+                            className="text-[10px] text-gray-500"
+                          >
+                            Internal Only
+                          </Badge>
+                        </div>
+                        <p className="text-xs text-gray-500">
+                          {selectedEntry.archivalFiles.certification.filename ??
+                            "Certification.pdf"}
+                        </p>
+                      </div>
                     </div>
+                    {selectedEntry.archivalFiles.certification.url && (
+                      <div className="flex shrink-0 items-center gap-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="h-8 text-xs"
+                          onClick={() =>
+                            handleOpenViewer(
+                              selectedEntry.archivalFiles!.certification.url!,
+                              `Clearances — ${selectedEntry.title}`,
+                            )
+                          }
+                        >
+                          <Eye className="mr-1.5 h-3.5 w-3.5" />
+                          Preview
+                        </Button>
+                        <a
+                          href={selectedEntry.archivalFiles.certification.url}
+                          download
+                          className={cn(
+                            buttonVariants({ variant: "outline", size: "sm" }),
+                            "inline-flex h-8 items-center text-xs",
+                          )}
+                        >
+                          <Download className="mr-1.5 h-3.5 w-3.5" />
+                          Download
+                        </a>
+                      </div>
+                    )}
                   </div>
-                  {selectedEntry.archivalFiles?.certification.url && (
-                    <div className="flex shrink-0 items-center gap-2">
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        className="h-8 text-xs"
-                        onClick={() =>
-                          handleOpenViewer(
-                            selectedEntry.archivalFiles!.certification.url!,
-                            `Clearances — ${selectedEntry.title}`,
-                          )
-                        }
-                      >
-                        <Eye className="mr-1.5 h-3.5 w-3.5" />
-                        Preview
-                      </Button>
+                )}
+
+                {selectedEntry.archivalFiles?.respondentData.available && (
+                  <div className="flex flex-col justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50/50 p-3.5 sm:flex-row sm:items-center">
+                    <div className="flex items-start gap-3">
+                      <div className="rounded-lg bg-amber-100 p-2 text-amber-800">
+                        <FileSpreadsheet className="h-5 w-5" />
+                      </div>
+                      <div>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <p className="text-sm font-semibold text-amber-950">
+                            Supplemental Respondent Dataset
+                          </p>
+                          <Badge className="bg-amber-100 text-amber-900 hover:bg-amber-100 text-[10px]">
+                            <Lock className="mr-1 h-3 w-3" /> Restricted
+                          </Badge>
+                        </div>
+                        <p className="text-xs text-amber-800">
+                          {selectedEntry.archivalFiles.respondentData.filename ??
+                            "Respondent Dataset"}
+                        </p>
+                      </div>
+                    </div>
+                    {selectedEntry.archivalFiles.respondentData.url && (
                       <a
-                        href={selectedEntry.archivalFiles.certification.url}
+                        href={selectedEntry.archivalFiles.respondentData.url}
                         download
                         className={cn(
                           buttonVariants({ variant: "outline", size: "sm" }),
-                          "inline-flex h-8 items-center text-xs",
+                          "inline-flex h-8 shrink-0 items-center border-amber-300 bg-white text-xs text-amber-900 hover:bg-amber-100",
                         )}
                       >
                         <Download className="mr-1.5 h-3.5 w-3.5" />
-                        Download
+                        Download Dataset
                       </a>
-                    </div>
-                  )}
-                </div>
-
-                {/* 4. DPA Respondent Data */}
-                <div className="flex flex-col justify-between gap-3 rounded-lg border border-amber-200 bg-amber-50/50 p-3.5 sm:flex-row sm:items-center">
-                  <div className="flex items-start gap-3">
-                    <div className="rounded-lg bg-amber-100 p-2 text-amber-800">
-                      <FileSpreadsheet className="h-5 w-5" />
-                    </div>
-                    <div>
-                      <div className="flex flex-wrap items-center gap-2">
-                        <p className="text-sm font-semibold text-amber-950">
-                          4. Raw Respondent Dataset
-                        </p>
-                        <Badge className="bg-amber-100 text-amber-900 hover:bg-amber-100 text-[10px]">
-                          <Lock className="mr-1 h-3 w-3" /> RA 10173 Restricted
-                        </Badge>
-                      </div>
-                      <p className="text-xs text-amber-800">
-                        {selectedEntry.archivalFiles?.respondentData.filename ??
-                          "No raw respondent dataset uploaded."}
-                      </p>
-                    </div>
+                    )}
                   </div>
-                  {selectedEntry.archivalFiles?.respondentData.url && (
-                    <a
-                      href={selectedEntry.archivalFiles.respondentData.url}
-                      download
-                      className={cn(
-                        buttonVariants({ variant: "outline", size: "sm" }),
-                        "inline-flex h-8 shrink-0 items-center border-amber-300 bg-white text-xs text-amber-900 hover:bg-amber-100",
-                      )}
-                    >
-                      <Download className="mr-1.5 h-3.5 w-3.5" />
-                      Download Dataset
-                    </a>
-                  )}
-                </div>
+                )}
               </CardContent>
             </Card>
           </div>
@@ -1400,8 +1439,8 @@ export default function AdminRepositoryPage() {
                   Select a Repository Record
                 </h3>
                 <p className="mx-auto mt-1 max-w-md text-sm text-gray-500">
-                  Choose any entry on the left to inspect its manuscript,
-                  research instrument, certifications, and validate or publish
+                  Choose any entry on the left to inspect its approved
+                  manuscript and research instrument, then validate or publish
                   it to the catalog.
                 </p>
               </CardContent>
@@ -1515,7 +1554,7 @@ export default function AdminRepositoryPage() {
                 <select
                   value={editingProgramId}
                   onChange={(e) => setEditingProgramId(e.target.value)}
-                  className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-[#333333] outline-none"
+                  className="h-9 w-full rounded-lg border border-gray-200 bg-white px-3 text-sm text-[#333333] outline-none focus:border-[#e02b20] focus:ring-3 focus:ring-[#e02b20]/15"
                 >
                   <option value="">Keep existing program</option>
                   {programs.map((p) => (
@@ -1547,7 +1586,7 @@ export default function AdminRepositoryPage() {
                       e.target.value as ResearchInstrumentType | "",
                     )
                   }
-                  className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-[#333333] outline-none"
+                  className="h-9 w-full rounded-lg border border-gray-200 bg-white px-3 text-sm text-[#333333] outline-none focus:border-[#e02b20] focus:ring-3 focus:ring-[#e02b20]/15"
                 >
                   <option value="">Unspecified</option>
                   {INSTRUMENT_TYPE_OPTIONS.map((opt) => (
@@ -1691,7 +1730,7 @@ export default function AdminRepositoryPage() {
                 <select
                   value={newProgramId}
                   onChange={(e) => setNewProgramId(e.target.value)}
-                  className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-[#333333] outline-none"
+                  className="h-9 w-full rounded-lg border border-gray-200 bg-white px-3 text-sm text-[#333333] outline-none focus:border-[#e02b20] focus:ring-3 focus:ring-[#e02b20]/15"
                 >
                   <option value="">Select Program...</option>
                   {programs.map((p) => (
@@ -1742,7 +1781,7 @@ export default function AdminRepositoryPage() {
                   onChange={(e) =>
                     setNewInstrumentType(e.target.value as ResearchInstrumentType)
                   }
-                  className="w-full rounded-lg border border-gray-200 bg-white px-3 py-2 text-sm text-[#333333] outline-none"
+                  className="h-9 w-full rounded-lg border border-gray-200 bg-white px-3 text-sm text-[#333333] outline-none focus:border-[#e02b20] focus:ring-3 focus:ring-[#e02b20]/15"
                 >
                   {INSTRUMENT_TYPE_OPTIONS.map((opt) => (
                     <option key={opt.value} value={opt.value}>
