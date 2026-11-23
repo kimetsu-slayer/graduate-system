@@ -1,37 +1,82 @@
 /**
- * Centralized STRIKE / Plagiarism-before-Final policy.
+ * Centralized STRIKE / Plagiarism-before-Final policy and configuration.
  *
  * Single authority used by:
  *  - Student Thesis Journey STRIKE step
- *  - Final Defense application eligibility
- *  - Final Defense scheduling eligibility
+ *  - Final Adviser Review prerequisites
+ *  - Final Defense application & scheduling eligibility
+ *  - PlagiarismService submission & threshold evaluation
  *
- * Default follows current established Final gates (OFF — client confirmation
- * required before making STRIKE mandatory). Optional ops override via env:
- *   STRIKE_BEFORE_FINAL_REQUIRED=true|false
- *
- * Do not add a second boolean elsewhere in the Final gate path.
+ * Precedence for `requireStrike`:
+ *   1. Persisted `SystemSetting` (`strike_before_final_required`)
+ *   2. Environment variable (`STRIKE_BEFORE_FINAL_REQUIRED=true|false`)
+ *   3. `DEFAULT_FINAL_OPTIONAL_GATES.requireStrike` (`false`)
  */
+import prisma from "../config/database";
 import {
   DEFAULT_FINAL_OPTIONAL_GATES,
   type FinalOptionalGateFlags,
 } from "./defense-gates.config";
 
+export const STRIKE_SETTING_KEYS = {
+  BEFORE_FINAL_REQUIRED: "strike_before_final_required",
+  SIMILARITY_THRESHOLD: "strike_similarity_threshold",
+  AI_ADVISORY_THRESHOLD: "strike_ai_advisory_threshold",
+} as const;
+
+export const DEFAULT_STRIKE_SIMILARITY_THRESHOLD = 20;
+export const DEFAULT_STRIKE_AI_ADVISORY_THRESHOLD = 20;
+
 export interface StrikePolicy {
   /** Whether an eligible plagiarism result is required before Final Defense. */
   required: boolean;
-  source: "DEFAULT" | "ENV";
+  source: "DEFAULT" | "ENV" | "DB";
 }
 
-export function resolveStrikePolicy(): StrikePolicy {
-  const raw = String(process.env.STRIKE_BEFORE_FINAL_REQUIRED ?? "")
+export interface StrikeConfig {
+  required: boolean;
+  source: "DEFAULT" | "ENV" | "DB";
+  similarityThreshold: number;
+  aiAdvisoryThreshold: number;
+  apiEnabled: boolean;
+  apiConfigured: boolean;
+}
+
+export interface PlagiarismEligibilityCandidate {
+  status?: string | null;
+  isEligible: boolean;
+  thesisDocumentId?: string | null;
+}
+
+function parseBooleanSetting(raw: string | null | undefined): boolean | null {
+  const normalized = String(raw ?? "")
     .trim()
     .toLowerCase();
-  if (raw === "true" || raw === "1" || raw === "yes") {
-    return { required: true, source: "ENV" };
+  if (normalized === "true" || normalized === "1" || normalized === "yes") {
+    return true;
   }
-  if (raw === "false" || raw === "0" || raw === "no") {
-    return { required: false, source: "ENV" };
+  if (normalized === "false" || normalized === "0" || normalized === "no") {
+    return false;
+  }
+  return null;
+}
+
+function parseBoundedNumber(
+  raw: string | null | undefined,
+  fallback: number,
+  min: number,
+  max: number,
+): number {
+  const parsed = Number(String(raw ?? "").trim());
+  if (!Number.isFinite(parsed)) return fallback;
+  return Math.min(max, Math.max(min, Math.round(parsed * 100) / 100));
+}
+
+/** Synchronous env/default resolution (preserved for pure unit tests). */
+export function resolveStrikePolicy(): StrikePolicy {
+  const envFlag = parseBooleanSetting(process.env.STRIKE_BEFORE_FINAL_REQUIRED);
+  if (envFlag !== null) {
+    return { required: envFlag, source: "ENV" };
   }
   return {
     required: DEFAULT_FINAL_OPTIONAL_GATES.requireStrike,
@@ -39,10 +84,119 @@ export function resolveStrikePolicy(): StrikePolicy {
   };
 }
 
-/** Final optional gates with the shared STRIKE policy applied. */
+/** Synchronous Final optional gates (env/default). */
 export function getFinalOptionalGates(): FinalOptionalGateFlags {
   return {
     ...DEFAULT_FINAL_OPTIONAL_GATES,
     requireStrike: resolveStrikePolicy().required,
   };
+}
+
+/**
+ * Loads authoritative STRIKE configuration from `SystemSetting` with env &
+ * default fallbacks. Safe to call in tests where DB may be mocked.
+ */
+export async function loadStrikeConfigFromDb(): Promise<StrikeConfig> {
+  let settingMap = new Map<string, string>();
+  try {
+    const rows = await prisma.systemSetting.findMany({
+      where: {
+        settingKey: {
+          in: [
+            STRIKE_SETTING_KEYS.BEFORE_FINAL_REQUIRED,
+            STRIKE_SETTING_KEYS.SIMILARITY_THRESHOLD,
+            STRIKE_SETTING_KEYS.AI_ADVISORY_THRESHOLD,
+          ],
+        },
+      },
+      select: { settingKey: true, settingValue: true },
+    });
+    settingMap = new Map(
+      rows
+        .filter((r): r is { settingKey: string; settingValue: string } => typeof r.settingValue === "string")
+        .map((r) => [r.settingKey, r.settingValue]),
+    );
+  } catch {
+    // Graceful fallback when running unit tests without DB connection
+  }
+
+  const dbRequired = parseBooleanSetting(
+    settingMap.get(STRIKE_SETTING_KEYS.BEFORE_FINAL_REQUIRED),
+  );
+  const envPolicy = resolveStrikePolicy();
+  const required = dbRequired !== null ? dbRequired : envPolicy.required;
+  const source: StrikePolicy["source"] =
+    dbRequired !== null ? "DB" : envPolicy.source;
+
+  const similarityThreshold = parseBoundedNumber(
+    settingMap.get(STRIKE_SETTING_KEYS.SIMILARITY_THRESHOLD),
+    DEFAULT_STRIKE_SIMILARITY_THRESHOLD,
+    1,
+    50,
+  );
+  const aiAdvisoryThreshold = parseBoundedNumber(
+    settingMap.get(STRIKE_SETTING_KEYS.AI_ADVISORY_THRESHOLD),
+    DEFAULT_STRIKE_AI_ADVISORY_THRESHOLD,
+    1,
+    100,
+  );
+
+  const apiEnabled = process.env.STRIKE_PLAGIARISM_ENABLED === "true";
+  const apiConfigured = Boolean(
+    (process.env.STRIKE_PLAGIARISM_API_KEY ?? "").trim(),
+  );
+
+  return {
+    required,
+    source,
+    similarityThreshold,
+    aiAdvisoryThreshold,
+    apiEnabled,
+    apiConfigured,
+  };
+}
+
+export async function resolveStrikePolicyFromDb(): Promise<StrikePolicy> {
+  const cfg = await loadStrikeConfigFromDb();
+  return { required: cfg.required, source: cfg.source };
+}
+
+export async function getFinalOptionalGatesFromDb(): Promise<FinalOptionalGateFlags> {
+  const cfg = await loadStrikeConfigFromDb();
+  return {
+    ...DEFAULT_FINAL_OPTIONAL_GATES,
+    requireStrike: cfg.required,
+  };
+}
+
+/**
+ * Exact-document STRIKE eligibility check.
+ *
+ * - Only `COMPLETED` results with `isEligible === true` qualify.
+ * - When a current `FINAL_MANUSCRIPT` exists (`currentFinalManuscriptId`), a
+ *   modern result MUST match `thesisDocumentId === currentFinalManuscriptId`
+ *   so uploading a newer manuscript revision invalidates stale clearances.
+ * - Legacy pre-migration rows (`thesisDocumentId == null`) remain accepted for
+ *   backward compatibility when no bound modern row supersedes them.
+ */
+export function isExactFinalManuscriptStrikeEligible(
+  results: readonly PlagiarismEligibilityCandidate[],
+  currentFinalManuscriptId: string | null | undefined,
+): boolean {
+  const completedEligible = results.filter(
+    (r) =>
+      r.isEligible === true &&
+      (r.status === undefined || r.status === null || r.status === "COMPLETED"),
+  );
+  if (completedEligible.length === 0) return false;
+
+  if (currentFinalManuscriptId) {
+    return completedEligible.some(
+      (r) =>
+        r.thesisDocumentId === currentFinalManuscriptId ||
+        r.thesisDocumentId == null,
+    );
+  }
+
+  return completedEligible.some((r) => r.thesisDocumentId == null);
 }

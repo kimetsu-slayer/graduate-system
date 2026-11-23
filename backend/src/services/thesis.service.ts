@@ -5,6 +5,7 @@ import {
   DefenseEligibilityService,
   type ApplyTitleEligibilityInput,
 } from './defense-eligibility.service';
+import { getFinalOptionalGatesFromDb } from './strike-policy';
 import { DefenseCommitteePolicy } from './defense-committee.policy';
 import { DefenseConclusionService } from './defense-conclusion.service';
 import { mapProgramType } from '../interfaces/defense-committee.interfaces';
@@ -154,7 +155,8 @@ export class ThesisService {
     } else if (type === "PROPOSAL_DEFENSE") {
       result = this.eligibility.evaluateApplyProposal(snap);
     } else {
-      result = this.eligibility.evaluateApplyFinal(snap);
+      const gates = await getFinalOptionalGatesFromDb();
+      result = this.eligibility.evaluateApplyFinal(snap, undefined, gates);
     }
 
     return {
@@ -410,12 +412,17 @@ export class ThesisService {
       return;
     }
 
+    const gates = await getFinalOptionalGatesFromDb();
     this.eligibility.assertEligible(
-      this.eligibility.evaluateApplyFinal(snap, {
-        manuscript: snap.evidence.finalManuscript,
-        cor: has('COR'),
-        receipt: has('RECEIPT'),
-      }),
+      this.eligibility.evaluateApplyFinal(
+        snap,
+        {
+          manuscript: snap.evidence.finalManuscript,
+          cor: has('COR'),
+          receipt: has('RECEIPT'),
+        },
+        gates,
+      ),
     );
   }
 
@@ -553,12 +560,17 @@ export class ThesisService {
     if (!student) throw new AppError('Student profile not found.', 404);
 
     const snap = await this.eligibilityRepo.loadForStudent(student.id);
+    const gates = await getFinalOptionalGatesFromDb();
     // CP4: certified Final manuscript is system-owned (reviewedDocumentId).
-    const result = this.eligibility.evaluateApplyFinal(snap, {
-      manuscript: snap.evidence.finalManuscript,
-      cor: !!evidence.cor.filePath,
-      receipt: !!evidence.receipt.filePath,
-    });
+    const result = this.eligibility.evaluateApplyFinal(
+      snap,
+      {
+        manuscript: snap.evidence.finalManuscript,
+        cor: !!evidence.cor.filePath,
+        receipt: !!evidence.receipt.filePath,
+      },
+      gates,
+    );
     this.eligibility.assertEligible(result);
 
     const thesis = await this.thesisRepo.getActiveThesis(student.id);
@@ -716,8 +728,9 @@ export class ThesisService {
       throw new AppError('Invalid defense type.', 400);
     }
 
+    const gates = await getFinalOptionalGatesFromDb();
     this.eligibility.assertEligible(
-      this.eligibility.evaluateSchedule(snap, defenseType),
+      this.eligibility.evaluateSchedule(snap, defenseType, gates),
     );
 
     const assignments = Array.isArray(data.assignments) ? data.assignments : [];

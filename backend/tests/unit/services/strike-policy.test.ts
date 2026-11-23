@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import {
   getFinalOptionalGates,
   resolveStrikePolicy,
@@ -6,6 +6,10 @@ import {
 import { DEFAULT_FINAL_OPTIONAL_GATES } from "../../../src/services/defense-gates.config";
 
 describe("resolveStrikePolicy", () => {
+  beforeEach(() => {
+    delete process.env.STRIKE_BEFORE_FINAL_REQUIRED;
+  });
+
   afterEach(() => {
     delete process.env.STRIKE_BEFORE_FINAL_REQUIRED;
   });

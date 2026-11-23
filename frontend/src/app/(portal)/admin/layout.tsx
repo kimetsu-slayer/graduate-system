@@ -84,6 +84,7 @@ const allNavItems = [
     icon: ClipboardList,
     children: [
       { href: "/admin/thesis/applications", label: "Applications" },
+      { href: "/admin/thesis/strike", label: "STRIKE Verification" },
       { href: "/admin/thesis/scheduling", label: "Scheduling & Panels" },
       { href: "/admin/thesis/defense-records", label: "Records" },
       { href: "/admin/thesis/advisers", label: "Adviser Requests" },

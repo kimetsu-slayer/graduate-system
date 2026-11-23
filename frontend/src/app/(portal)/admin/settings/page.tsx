@@ -20,6 +20,7 @@ import { ESignaturePad } from "@/components/defense-workspace/e-signature-pad";
 import { ProgramsSettingsTab } from "@/components/admin/settings/programs-settings-tab";
 import { CurriculaSettingsTab } from "@/components/admin/settings/curricula-settings-tab";
 import { AcademicYearCycleCard } from "@/components/admin/settings/academic-year-cycle-card";
+import { StrikeSettingsTab } from "@/components/admin/settings/strike-settings-tab";
 import { normalizeUploadedSignatureImage } from "@/lib/user-signature";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClientRequest } from "@/lib/api.client";
@@ -1408,9 +1409,13 @@ export default function AdminSettingsPage() {
           {/* Curricula Tab */}
           {activeTab === "curricula" && <CurriculaSettingsTab />}
 
+          {/* STRIKE Plagiarism & AI Policy Tab */}
+          {activeTab === "strike" && <StrikeSettingsTab />}
+
           {/* Other Tabs Placeholder */}
           {activeTab !== "programs" &&
             activeTab !== "curricula" &&
+            activeTab !== "strike" &&
             activeTab !== "academic_year" &&
             activeTab !== "audit" &&
             activeTab !== "officials" && (

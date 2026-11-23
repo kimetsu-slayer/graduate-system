@@ -24,9 +24,21 @@ export class DocumentController {
 
       // Sanitize filename to prevent Content-Disposition header issues
       const safeFilename = originalFilename.replace(/[^a-zA-Z0-9._-]/g, "_").substring(0, 255);
+      const isHtml = mimeType.toLowerCase().includes("text/html");
+      const forceDownload = req.query.download === "1" || req.query.download === "true";
 
       res.setHeader("Content-Type", mimeType);
-      res.setHeader("Content-Disposition", `inline; filename="${safeFilename}"`);
+      res.setHeader("X-Content-Type-Options", "nosniff");
+      if (isHtml) {
+        // Never execute third-party HTML inline under our own origin (Stored XSS defense)
+        res.setHeader("Content-Security-Policy", "sandbox");
+        res.setHeader("Content-Disposition", `attachment; filename="${safeFilename}"`);
+      } else {
+        res.setHeader(
+          "Content-Disposition",
+          `${forceDownload ? "attachment" : "inline"}; filename="${safeFilename}"`,
+        );
+      }
       res.setHeader("Cache-Control", "private, no-store");
 
       const stream = fs.createReadStream(filePath);

@@ -24,6 +24,7 @@ import {
 } from "@/components/ui/dialog";
 import { DocumentViewer } from "@/components/ui/document-viewer";
 import { AdviserCertificationRecords } from "@/components/shared/adviser-certification-records";
+import { StrikeClearanceCard } from "@/components/thesis/strike-clearance-card";
 import type { DefenseApplicationDto } from "@/components/admin/defense-applications/application-row";
 import {
   STAGE_LABELS,
@@ -725,6 +726,20 @@ export default function DefenseApplicationDetailPage() {
               </p>
             )}
           </div>
+
+          {/* STRIKE Plagiarism & AI Verification (Final stage) */}
+          {app.stage === "FINAL" && thesisId && (
+            <StrikeClearanceCard
+              thesisId={thesisId}
+              allowAdminRecheck
+              compact
+              onStatusChanged={() => {
+                void queryClient.invalidateQueries({
+                  queryKey: ["defenseApplicationDetail", thesisId],
+                });
+              }}
+            />
+          )}
 
           {/* Admin Decision (pending) */}
           {canDecide && (

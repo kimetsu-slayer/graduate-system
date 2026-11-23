@@ -282,7 +282,10 @@ export function getRequiredCapabilityForAdminPath(
     return ADMIN_CAPABILITIES.EXAMS_COR;
   }
 
-  if (pathname.startsWith("/admin/thesis/applications")) {
+  if (
+    pathname.startsWith("/admin/thesis/applications") ||
+    pathname.startsWith("/admin/thesis/strike")
+  ) {
     return ADMIN_CAPABILITIES.THESIS_APPLICATIONS;
   }
   if (pathname.startsWith("/admin/thesis/scheduling")) {

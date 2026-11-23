@@ -40,6 +40,15 @@ export type FinalAdviserReview = {
   strikeRequired: boolean;
   strikeEligible: boolean;
   proposalStageComplete: boolean;
+  currentFinalManuscript?: {
+    documentId: string;
+    manuscriptTitle: string | null;
+    originalFilename: string | null;
+    uploadedAt: string | null;
+    verifiedMimeType: string | null;
+    sizeBytes: number | null;
+    isBoundToReview: boolean;
+  } | null;
 };
 
 export const finalAdviserReviewQueryKey = ["student", "final-adviser-review"] as const;
@@ -117,6 +126,35 @@ export function FinalAdviserReviewPanel() {
           ? ` ${e.missing.map((m) => m.message).join(" ")}`
           : "";
       const fullError = (e.message || "Failed to submit Final manuscript") + extra;
+      setError(fullError);
+      toast.error(fullError);
+    },
+  });
+
+  const submitCurrentManuscript = useMutation({
+    mutationFn: async () =>
+      apiClientRequest("/thesis/final-adviser-review/submit-current", {
+        method: "POST",
+        body: JSON.stringify({
+          manuscriptTitle:
+            manuscriptTitle.trim() ||
+            data?.currentFinalManuscript?.manuscriptTitle ||
+            undefined,
+        }),
+      }),
+    onSuccess: async () => {
+      setError(null);
+      toast.success(
+        "Your STRIKE-cleared Final manuscript has been sent to your Adviser for review.",
+      );
+      await queryClient.invalidateQueries({ queryKey: reviewQueryKey });
+      await queryClient.invalidateQueries({
+        queryKey: studentThesisJourneyQueryKey,
+      });
+    },
+    onError: (e: Error) => {
+      const fullError =
+        e.message || "Failed to send current Final manuscript for review.";
       setError(fullError);
       toast.error(fullError);
     },
@@ -238,6 +276,47 @@ export function FinalAdviserReviewPanel() {
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         )}
+
+        {canUpload &&
+          !blockedByProposal &&
+          !blockedByStrike &&
+          data?.currentFinalManuscript &&
+          !data.currentFinalManuscript.isBoundToReview && (
+            <div className="space-y-2.5 rounded-xl border border-emerald-200 bg-emerald-50/70 p-4">
+              <div className="flex items-start justify-between gap-3">
+                <div className="space-y-0.5">
+                  <p className="text-xs font-bold text-emerald-950">
+                    {data.strikeEligible
+                      ? "STRIKE-Cleared Final Manuscript Ready"
+                      : "Existing Final Manuscript Available from Step 4"}
+                  </p>
+                  <p className="text-xs text-emerald-900">
+                    {data.currentFinalManuscript.originalFilename ||
+                      "Final Manuscript PDF"}
+                    {data.currentFinalManuscript.manuscriptTitle
+                      ? ` — ${data.currentFinalManuscript.manuscriptTitle}`
+                      : ""}
+                  </p>
+                  <p className="text-[11px] text-emerald-800">
+                    Send this exact verified PDF directly to your Adviser
+                    without re-uploading so your STRIKE clearance stays valid.
+                  </p>
+                </div>
+              </div>
+              <Button
+                type="button"
+                size="sm"
+                className="bg-[#e02b20] text-white hover:bg-[#c82319]"
+                disabled={submitCurrentManuscript.isPending}
+                onClick={() => submitCurrentManuscript.mutate()}
+              >
+                <Send className="mr-1.5 h-3.5 w-3.5" />
+                {submitCurrentManuscript.isPending
+                  ? "Sending to Adviser…"
+                  : "Send Current Manuscript to Adviser"}
+              </Button>
+            </div>
+          )}
 
         {canUpload && !blockedByProposal && !blockedByStrike && (
           <div className="space-y-3">
