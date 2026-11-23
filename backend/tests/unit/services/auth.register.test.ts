@@ -41,6 +41,8 @@ const BASE_INPUT = {
   cellphone: "09171234567",
   programId: "prog-1",
   password: "StrongPassword123!",
+  acceptedTerms: true,
+  termsVersion: "1.0",
 };
 
 beforeEach(() => {
@@ -68,6 +70,8 @@ describe("AuthService.register (WAIVER-CLEANUP-1)", () => {
       email: "maria.santos@gmail.com",
       role: "APPLICANT",
       mustChangePassword: false,
+      hasAcceptedTerms: true,
+      termsVersion: "1.0",
     });
     expect(repo.registerApplicant).toHaveBeenCalledTimes(1);
     const [userData, studentData] = repo.registerApplicant.mock.calls[0];
@@ -76,7 +80,10 @@ describe("AuthService.register (WAIVER-CLEANUP-1)", () => {
       firstName: "Maria",
       lastName: "Santos",
       role: "APPLICANT",
+      hasAcceptedTerms: true,
+      termsVersion: "1.0",
     });
+    expect(userData.termsAcceptedAt).toBeInstanceOf(Date);
     expect(studentData).toEqual({
       cellphone: "09171234567",
       pinnacleApplicantId: "APP-2026-001",
@@ -131,5 +138,31 @@ describe("AuthService.register (WAIVER-CLEANUP-1)", () => {
     await expect(
       new AuthService().register({ ...BASE_INPUT, cellphone: "+638171234567" }),
     ).rejects.toMatchObject({ statusCode: 400 });
+  });
+
+  it("rejects registration when Terms & Conditions consent is missing or false", async () => {
+    await expect(
+      new AuthService().register({ ...BASE_INPUT, acceptedTerms: false }),
+    ).rejects.toMatchObject({
+      statusCode: 400,
+      message:
+        "You must agree to the Terms and Conditions and Data Privacy Notice to register.",
+    });
+
+    await expect(
+      new AuthService().register({ ...BASE_INPUT, acceptedTerms: undefined }),
+    ).rejects.toMatchObject({ statusCode: 400 });
+    expect(repo.registerApplicant).not.toHaveBeenCalled();
+  });
+
+  it("rejects registration with an outdated termsVersion", async () => {
+    await expect(
+      new AuthService().register({ ...BASE_INPUT, termsVersion: "0.9" }),
+    ).rejects.toMatchObject({
+      statusCode: 400,
+      message:
+        "Terms and Conditions have been updated. Please refresh and review the latest version.",
+    });
+    expect(repo.registerApplicant).not.toHaveBeenCalled();
   });
 });

@@ -9,6 +9,8 @@ export interface RegisterInput {
   programId: string;
   password: string;
   programType?: string;
+  acceptedTerms?: boolean;
+  termsVersion?: string;
 }
 
 export interface LoginInput {
@@ -32,6 +34,9 @@ export interface UserResponse {
   suffix?: string | null;
   role: UserRole;
   mustChangePassword: boolean;
+  hasAcceptedTerms?: boolean;
+  termsAcceptedAt?: Date | null;
+  termsVersion?: string | null;
   adminAccessLevel?: "FULL" | "RESTRICTED" | null;
   adminCapabilities?: string[];
   facultyProfile?: {

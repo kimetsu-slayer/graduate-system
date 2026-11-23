@@ -20,6 +20,8 @@ import {
   SelectTrigger,
 } from "@/components/ui/select";
 import { getClientBackendBaseUrl } from "@/lib/backend-origin.client";
+import { TermsModal } from "@/components/common/terms-modal";
+import { CURRENT_TERMS_VERSION } from "@/content/terms-content";
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -65,6 +67,8 @@ export default function RegisterPage() {
   const [isSubmitted, setIsSubmitted] = useState(false);
   const [error, setError] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [agreedToTerms, setAgreedToTerms] = useState(false);
+  const [showTermsModal, setShowTermsModal] = useState(false);
   const [formData, setFormData] = useState({
     applicantId: "",
     firstName: "",
@@ -194,6 +198,12 @@ export default function RegisterPage() {
           setError("Passwords do not match.");
           return false;
         }
+        if (!agreedToTerms) {
+          setError(
+            "You must agree to the Terms and Conditions and Data Privacy Notice to proceed.",
+          );
+          return false;
+        }
         break;
     }
     return true;
@@ -214,7 +224,11 @@ export default function RegisterPage() {
       const res = await fetch(`${apiUrl}/api/auth/register`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(formData),
+        body: JSON.stringify({
+          ...formData,
+          acceptedTerms: agreedToTerms,
+          termsVersion: CURRENT_TERMS_VERSION,
+        }),
       });
 
       const data = await res.json();
@@ -710,6 +724,33 @@ export default function RegisterPage() {
                       </button>
                     </div>
                   </div>
+                  <div className="pt-2">
+                    <label className="flex cursor-pointer items-start gap-2.5">
+                      <input
+                        id="register-agree-terms"
+                        type="checkbox"
+                        checked={agreedToTerms}
+                        onChange={(e) => {
+                          setAgreedToTerms(e.target.checked);
+                          if (error.includes("Terms and Conditions")) {
+                            setError("");
+                          }
+                        }}
+                        className="mt-0.5 h-4 w-4 rounded border-gray-300 text-[#e02b20] focus:ring-[#e02b20]"
+                      />
+                      <span className="text-xs leading-normal text-gray-600">
+                        I have read, understood, and agree to the{" "}
+                        <button
+                          type="button"
+                          onClick={() => setShowTermsModal(true)}
+                          className="font-semibold text-[#8b1a1a] underline decoration-[#8b1a1a]/40 underline-offset-2 transition-colors hover:text-[#e02b20]"
+                        >
+                          Terms &amp; Conditions and Data Privacy Notice
+                        </button>
+                        . <span className="text-red-500">*</span>
+                      </span>
+                    </label>
+                  </div>
                 </div>
               )}
 
@@ -748,7 +789,7 @@ export default function RegisterPage() {
                 ) : (
                   <Button
                     type="submit"
-                    disabled={isSubmitting}
+                    disabled={isSubmitting || !agreedToTerms}
                     className="h-10 bg-[#e02b20] px-5 font-semibold text-white shadow-xs hover:bg-[#b71c1c] disabled:opacity-70"
                   >
                     {isSubmitting ? "Creating Account..." : "Create Exam Account"}
@@ -784,6 +825,8 @@ export default function RegisterPage() {
           </Link>
         </div>
       </div>
+
+      <TermsModal open={showTermsModal} onOpenChange={setShowTermsModal} />
     </div>
   );
 }

@@ -74,6 +74,17 @@ export class AuthRepository {
         });
     }
 
+    async acceptTerms(userId: string, termsVersion: string): Promise<User> {
+        return prisma.user.update({
+            where: { id: userId },
+            data: {
+                hasAcceptedTerms: true,
+                termsAcceptedAt: new Date(),
+                termsVersion,
+            },
+        });
+    }
+
     async findUserById(userId: string) {
         return prisma.user.findUnique({
             where: { id: userId },

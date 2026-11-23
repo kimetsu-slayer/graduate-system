@@ -5,6 +5,7 @@ import { RegisterInput, LoginInput, UserResponse, LoginResponse } from '../inter
 import { Prisma, UserRole, AdmissionStatus } from '@prisma/client';
 import { AppError } from '../utils/AppError';
 import { sanitizeAdminCapabilities } from '../config/admin-capabilities';
+import { CURRENT_TERMS_VERSION, hasAcceptedCurrentTerms } from '../config/terms.config';
 import { disconnectUserDefenseSockets } from '../realtime/defense-realtime.registry';
 import { EmailLifecycle } from './email-lifecycle.helper';
 
@@ -42,6 +43,13 @@ export class AuthService {
             throw new AppError("Invalid cellphone number. Please provide a valid Philippine mobile number (e.g., +639171234567).", 400);
         }
 
+        if (data.acceptedTerms !== true) {
+            throw new AppError("You must agree to the Terms and Conditions and Data Privacy Notice to register.", 400);
+        }
+        if (data.termsVersion && data.termsVersion !== CURRENT_TERMS_VERSION) {
+            throw new AppError("Terms and Conditions have been updated. Please refresh and review the latest version.", 400);
+        }
+
         // 1. Check existing records
         const existingUser = await this.authRepository.findUserByEmail(data.email);
         if (existingUser) {
@@ -66,12 +74,16 @@ export class AuthService {
         const hashedPassword = await bcrypt.hash(data.password, 10);
 
         // 4. Construct payloads
+        const acceptedAt = new Date();
         const userData: Prisma.UserCreateInput = {
             email: data.email,
             passwordHash: hashedPassword,
             firstName: data.firstName,
             lastName: data.lastName,
-            role: UserRole.APPLICANT
+            role: UserRole.APPLICANT,
+            hasAcceptedTerms: true,
+            termsAcceptedAt: acceptedAt,
+            termsVersion: CURRENT_TERMS_VERSION,
         };
 
         const studentData: Prisma.StudentCreateWithoutUserInput = {
@@ -92,7 +104,14 @@ export class AuthService {
             programName: intendedProgram.programName,
         });
 
-        return { id: newUser.id, email: newUser.email, role: newUser.role, mustChangePassword: false }
+        return {
+            id: newUser.id,
+            email: newUser.email,
+            role: newUser.role,
+            mustChangePassword: false,
+            hasAcceptedTerms: true,
+            termsVersion: CURRENT_TERMS_VERSION,
+        };
     }
 
     async login(data: LoginInput): Promise<LoginResponse> {
@@ -183,6 +202,9 @@ export class AuthService {
                 suffix: user.suffix,
                 role: effectiveRole,
                 mustChangePassword: user.mustChangePassword,
+                hasAcceptedTerms: hasAcceptedCurrentTerms(user),
+                termsAcceptedAt: user.termsAcceptedAt ?? null,
+                termsVersion: user.termsVersion ?? null,
                 adminAccessLevel: effectiveRole === UserRole.ADMIN ? (user.adminAccessLevel ?? "FULL") : null,
                 adminCapabilities:
                     effectiveRole === UserRole.ADMIN
@@ -223,6 +245,9 @@ export class AuthService {
             suffix: user.suffix,
             role: effectiveRole,
             mustChangePassword: user.mustChangePassword,
+            hasAcceptedTerms: hasAcceptedCurrentTerms(user),
+            termsAcceptedAt: user.termsAcceptedAt ?? null,
+            termsVersion: user.termsVersion ?? null,
             adminAccessLevel: effectiveRole === UserRole.ADMIN ? (user.adminAccessLevel ?? "FULL") : null,
             adminCapabilities:
                 effectiveRole === UserRole.ADMIN
@@ -275,5 +300,30 @@ export class AuthService {
         void disconnectUserDefenseSockets(user.id, "SESSION_INVALIDATED");
 
         return { token };
+    }
+
+    async acceptTerms(
+        userId: string,
+        submittedVersion?: string
+    ): Promise<{ success: boolean; hasAcceptedTerms: boolean; termsVersion: string; termsAcceptedAt: Date }> {
+        if (submittedVersion && submittedVersion !== CURRENT_TERMS_VERSION) {
+            throw new AppError(
+                "Terms and Conditions have been updated. Please refresh and review the latest version.",
+                400
+            );
+        }
+
+        const user = await this.authRepository.findUserById(userId);
+        if (!user || user.isActive === false) {
+            throw new AppError("Account not found or inactive.", 404);
+        }
+
+        const updated = await this.authRepository.acceptTerms(userId, CURRENT_TERMS_VERSION);
+        return {
+            success: true,
+            hasAcceptedTerms: true,
+            termsVersion: updated.termsVersion ?? CURRENT_TERMS_VERSION,
+            termsAcceptedAt: updated.termsAcceptedAt ?? new Date(),
+        };
     }
 }

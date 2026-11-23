@@ -66,10 +66,22 @@ beforeEach(() => {
   queryResult = { data: { execution: execution(), receivedAt: 100 }, refetch }; refetch.mockResolvedValue({ isError: false });
 });
 describe("B4 Applicant server execution UI", () => {
-  it("pre-start displays the scheduled examination and available Start without fetching protected content", () => {
-    const tree = render(); expect(text(tree)).toContain("Scheduled Examination"); expect(text(tree)).toContain("9:00 AM"); expect(button(tree, "Start Examination").props.disabled).toBe(false); expect(queries[1].enabled).toBe(false);
-    expect(renderToStaticMarkup(tree)).toContain("You may start your examination now.");
-    expect(text(tree)).not.toMatch(/Original appointment|Examination not started|authorization|Refreshing restores|server-owned/);
+  it("pre-start displays the scheduled examination and requires Honor Code pledge before enabling Start without fetching protected content", () => {
+    const initialTree = render();
+    expect(text(initialTree)).toContain("Scheduled Examination");
+    expect(text(initialTree)).toContain("9:00 AM");
+    expect(text(initialTree)).toContain("Academic Honor Code");
+    expect(button(initialTree, "Start Examination").props.disabled).toBe(true);
+    expect(queries[1].enabled).toBe(false);
+    expect(renderToStaticMarkup(initialTree)).toContain("You may start your examination now.");
+    expect(text(initialTree)).not.toMatch(/Original appointment|Examination not started|authorization|Refreshing restores|server-owned/);
+
+    const pledgeCheckbox = nodes(initialTree).find((n) => n.props?.type === "checkbox");
+    expect(pledgeCheckbox).toBeDefined();
+    pledgeCheckbox.props.onChange({ target: { checked: true } });
+
+    const agreedTree = render();
+    expect(button(agreedTree, "Start Examination").props.disabled).toBe(false);
   });
   it("does not unlock from device time when the server blocks early entry", () => {
     queryResult.data.execution = execution({ state: "BLOCKED", canStart: false, reason: "Your scheduled start time has not arrived. Start Now authorization is required for early entry." });
