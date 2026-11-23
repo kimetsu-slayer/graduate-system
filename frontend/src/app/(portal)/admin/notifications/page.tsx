@@ -1,12 +1,11 @@
-import { PageHeader } from "@/components/ui/page-header";
+import { NotificationsCenter } from "@/components/notifications/notifications-center";
 
 export default function AdminNotifications() {
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title="Notifications"
-        description="View all system notifications and alerts."
-      />
-    </div>
+    <NotificationsCenter
+      roleScope="ADMIN"
+      title="Notifications"
+      description="View system notifications, repository alerts, and Graduate School office updates."
+    />
   );
 }

@@ -2,6 +2,8 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const prismaMock = vi.hoisted(() => ({
   auditLog: { create: vi.fn() },
+  notification: { create: vi.fn() },
+  program: { findUnique: vi.fn() },
 }));
 
 vi.mock("../../../src/config/database", () => ({ default: prismaMock }));
@@ -25,6 +27,10 @@ function makeRepo() {
     getPublicationState: vi.fn(),
     publishIfPrivate: vi.fn(),
     unpublishIfPublic: vi.fn(),
+    markApprovedPrivate: vi.fn(),
+    markRevisionRequired: vi.fn(),
+    createAdminCatalogEntry: vi.fn(),
+    updateMetadata: vi.fn(),
   };
 }
 
@@ -82,15 +88,27 @@ describe("DL-10 public projection", () => {
       id: "elib-1",
       title: "Impact of AI",
       author: "Jane Doe",
+      adviser: null,
       program: "MS Computer Science",
+      degreeLevel: null,
+      academicYear: null,
+      year: 2026,
       abstract: "An abstract",
       keywords: ["ai", "education", "machine learning"],
       publishedAt: "2026-05-01T00:00:00.000Z",
       hasManuscript: false,
+      manuscriptFilename: null,
+      hasInstrument: false,
+      instrumentTitle: null,
+      instrumentType: null,
+      instrumentFilename: null,
+      instrumentMimeType: null,
       hasRespondentData: false,
       downloadUrl: null,
+      instrumentDownloadUrl: null,
       respondentDataUrl: null,
       canDownloadManuscript: false,
+      canDownloadInstrument: false,
       canDownloadRespondentData: false,
       artifact: { available: false, policyResolved: false },
     });
@@ -202,15 +220,36 @@ describe("DL-10 admin publication list", () => {
 
     expect(dto).toEqual({
       id: "elib-1",
+      source: "ADMIN_CATALOG",
       title: "Impact of AI",
+      defendedTitle: null,
+      titleRevised: false,
       author: "Jane Doe",
+      adviser: null,
       studentNumber: "2026-0001",
+      programId: null,
       program: "MS Computer Science",
+      degreeLevel: null,
+      academicYear: null,
+      year: null,
       abstract: "An abstract",
       keywords: ["ai", "education"],
       archiveRegisteredAt: "2026-04-01T00:00:00.000Z",
+      reviewStatus: "PENDING_REVIEW",
+      reviewRemarks: null,
+      reviewedAt: null,
+      instrumentTitle: null,
+      instrumentType: null,
       hasManuscript: false,
+      hasInstrument: false,
+      hasCertification: false,
       hasRespondentData: false,
+      archivalFiles: {
+        manuscript: { available: false, filename: null, mimeType: null, sizeBytes: null, url: null },
+        instrument: { available: false, filename: null, mimeType: null, sizeBytes: null, url: null },
+        certification: { available: false, filename: null, mimeType: null, sizeBytes: null, url: null },
+        respondentData: { available: false, filename: null, mimeType: null, sizeBytes: null, url: null },
+      },
       publication: { isPublished: false, publishedAt: null },
       artifact: { available: false, policyResolved: false },
     });
@@ -321,5 +360,226 @@ describe("DL-10 unpublish transition", () => {
     await expect(svc.unpublishMetadata("elib-1")).rejects.toMatchObject({
       statusCode: 409,
     });
+  });
+});
+
+describe("Objective 4 instruments access gating & Admin validation lifecycle", () => {
+  it("hides manuscript & instrument download URLs from public guests, but unlocks both for signed-in users", async () => {
+    const repo = makeRepo();
+    repo.searchPublished.mockResolvedValue([
+      publishedRow({
+        manuscriptStorageKey: "databank/ms-1",
+        manuscriptFilename: "Final_Thesis.pdf",
+        instrumentTitle: "Teacher Readiness Survey",
+        instrumentType: "SURVEY_QUESTIONNAIRE",
+        instrumentStorageKey: "databank/inst-1",
+        instrumentFilename: "Survey_Tool.pdf",
+        respondentDataStorageKey: "databank/resp-1",
+        thesis: {
+          student: {
+            userId: "owner-1",
+            user: { firstName: "Jane", lastName: "Doe" },
+            program: { programName: "MAEd", programType: "MASTERS" },
+          },
+        },
+      }),
+    ]);
+    const svc = new RepositoryPublicationService(repo as never);
+
+    // 1. Public guest
+    const [guestDto] = await svc.listPublished();
+    expect(guestDto.hasManuscript).toBe(true);
+    expect(guestDto.hasInstrument).toBe(true);
+    expect(guestDto.instrumentTitle).toBe("Teacher Readiness Survey");
+    expect(guestDto.canDownloadManuscript).toBe(false);
+    expect(guestDto.canDownloadInstrument).toBe(false);
+    expect(guestDto.downloadUrl).toBeNull();
+    expect(guestDto.instrumentDownloadUrl).toBeNull();
+    expect(guestDto.respondentDataUrl).toBeNull();
+
+    // 2. Peer signed-in Student (cannot access respondent dataset)
+    const [peerDto] = await svc.listPublished(undefined, {
+      userId: "other-student",
+      role: "STUDENT",
+    });
+    expect(peerDto.canDownloadManuscript).toBe(true);
+    expect(peerDto.canDownloadInstrument).toBe(true);
+    expect(peerDto.downloadUrl).toBe("/api/documents/elibrary-manuscript/elib-1/file");
+    expect(peerDto.instrumentDownloadUrl).toBe("/api/documents/elibrary-instrument/elib-1/file");
+    expect(peerDto.canDownloadRespondentData).toBe(false);
+    expect(peerDto.respondentDataUrl).toBeNull();
+
+    // 3. Authoring Student (owner can also access own respondent dataset)
+    const [ownerDto] = await svc.listPublished(undefined, {
+      userId: "owner-1",
+      role: "STUDENT",
+    });
+    expect(ownerDto.canDownloadRespondentData).toBe(true);
+    expect(ownerDto.respondentDataUrl).toBe("/api/documents/elibrary-respondent-data/elib-1/file");
+  });
+
+  it("requestRevision requires remarks, sets REVISION_REQUIRED, and notifies the student author", async () => {
+    const repo = makeRepo();
+    repo.findAdminById.mockResolvedValue(
+      adminRow({
+        thesisId: "thesis-1",
+        thesis: {
+          id: "thesis-1",
+          student: {
+            userId: "student-user-1",
+            studentNumber: "2026-0001",
+            user: { firstName: "Jane", lastName: "Doe" },
+            program: { programName: "MS Computer Science" },
+          },
+        },
+      }),
+    );
+    repo.markRevisionRequired.mockResolvedValue(
+      adminRow({
+        thesisId: "thesis-1",
+        reviewStatus: "REVISION_REQUIRED",
+        reviewRemarks: "Please attach signed approval sheet.",
+        thesis: {
+          id: "thesis-1",
+          student: {
+            userId: "student-user-1",
+            studentNumber: "2026-0001",
+            user: { firstName: "Jane", lastName: "Doe" },
+            program: { programName: "MS Computer Science" },
+          },
+        },
+      }),
+    );
+    const svc = new RepositoryPublicationService(repo as never);
+
+    await expect(
+      svc.requestRevision("elib-1", "admin-1", "   "),
+    ).rejects.toMatchObject({ statusCode: 400 });
+
+    const dto = await svc.requestRevision(
+      "elib-1",
+      "admin-1",
+      "Please attach signed approval sheet.",
+    );
+    expect(dto.reviewStatus).toBe("REVISION_REQUIRED");
+    expect(dto.reviewRemarks).toBe("Please attach signed approval sheet.");
+    expect(prismaMock.notification.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          userId: "student-user-1",
+          relatedRecordType: "ELIBRARY",
+          relatedRecordId: "elib-1",
+        }),
+      }),
+    );
+  });
+
+  it("flags titleRevised when a student submits a revised post-defense title", async () => {
+    const repo = makeRepo();
+    repo.findAllForAdmin.mockResolvedValue([
+      adminRow({
+        thesisId: "thesis-1",
+        title: "Refined Post-Defense Title for Graduate Analytics",
+        thesis: {
+          id: "thesis-1",
+          student: {
+            studentNumber: "2026-0001",
+            user: { firstName: "Jane", lastName: "Doe" },
+            program: { programName: "MS Computer Science" },
+          },
+          thesisDocuments: [
+            {
+              id: "doc-1",
+              docType: "FINAL_MANUSCRIPT",
+              defenseStage: "FINAL",
+              filePath: "/srv/final.pdf",
+              manuscriptTitle: "Original Defended Title",
+              originalFilename: "final.pdf",
+              verifiedMimeType: "application/pdf",
+              sizeBytes: 1024,
+            },
+          ],
+        },
+      }),
+    ]);
+    const svc = new RepositoryPublicationService(repo as never);
+
+    const [dto] = await svc.listAdminEntries();
+    expect(dto.defendedTitle).toBe("Original Defended Title");
+    expect(dto.titleRevised).toBe(true);
+  });
+
+  it("lists awaiting Final Defense passers and sends reminders with audit log", async () => {
+    const repo = {
+      ...makeRepo(),
+      findAwaitingSubmissionTheses: vi.fn().mockResolvedValue([
+        {
+          id: "thesis-awaiting",
+          student: {
+            userId: "user-awaiting",
+            studentNumber: "241-14212M",
+            user: { firstName: "Aries", lastName: "Castanas", email: "aries@earist.edu.ph" },
+            program: { id: "prog-1", programName: "MSIT", programType: "MASTERS" },
+            adviserAssignments: [],
+          },
+          assignment: null,
+          defenseSchedules: [
+            {
+              id: "sched-1",
+              conclusion: { outcome: "PASSED", concludedAt: new Date("2026-11-22T00:00:00Z") },
+              rapReports: [{ status: "FINALIZED", finalizedAt: new Date("2026-11-22T00:00:00Z"), selectedTitle: null }],
+            },
+          ],
+          thesisDocuments: [
+            {
+              docType: "FINAL_MANUSCRIPT",
+              manuscriptTitle: "AralSync Analytics",
+              storageKey: "thesis/final.pdf",
+              filePath: "/srv/final.pdf",
+            },
+          ],
+          thesisTitles: [],
+        },
+      ]),
+      findAwaitingSubmissionByThesisId: vi.fn().mockResolvedValue({
+        id: "thesis-awaiting",
+        student: {
+          userId: "user-awaiting",
+          studentNumber: "241-14212M",
+          user: { firstName: "Aries", lastName: "Castanas", email: "aries@earist.edu.ph" },
+          program: { id: "prog-1", programName: "MSIT", programType: "MASTERS" },
+          adviserAssignments: [],
+        },
+        assignment: null,
+        defenseSchedules: [],
+        thesisDocuments: [
+          {
+            docType: "FINAL_MANUSCRIPT",
+            manuscriptTitle: "AralSync Analytics",
+            storageKey: "thesis/final.pdf",
+            filePath: "/srv/final.pdf",
+          },
+        ],
+        thesisTitles: [],
+      }),
+    };
+    const svc = new RepositoryPublicationService(repo as never);
+
+    const awaiting = await svc.listAwaitingSubmissions();
+    expect(awaiting).toHaveLength(1);
+    expect(awaiting[0].defendedTitle).toBe("AralSync Analytics");
+    expect(awaiting[0].hasFinalManuscriptOnFile).toBe(true);
+
+    const res = await svc.sendSubmissionReminder("thesis-awaiting", "admin-1");
+    expect(res).toEqual({ reminded: true, studentName: "Aries Castanas" });
+    expect(prismaMock.notification.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          userId: "user-awaiting",
+          relatedRecordType: "ELIBRARY",
+          relatedRecordId: "thesis-awaiting",
+        }),
+      }),
+    );
   });
 });

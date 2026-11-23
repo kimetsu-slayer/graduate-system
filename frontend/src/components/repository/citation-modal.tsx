@@ -9,8 +9,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Check, Copy, Quote, BookOpen } from "lucide-react";
+import { Check, Copy, Quote } from "lucide-react";
 import { toast } from "sonner";
 import type { RepositoryPublication } from "@/types";
 
@@ -41,7 +40,12 @@ function parseAuthorNames(fullName: string | null | undefined): {
   return { lastName, firstName, initials };
 }
 
-function getDegreeType(program: string | null | undefined): string {
+function getDegreeType(
+  program: string | null | undefined,
+  degreeLevel?: "MASTERS" | "DOCTORAL" | null,
+): string {
+  if (degreeLevel === "DOCTORAL") return "Doctoral dissertation";
+  if (degreeLevel === "MASTERS") return "Master's thesis";
   if (!program) return "Master's thesis or Doctoral dissertation";
   const lower = program.toLowerCase();
   if (lower.includes("doctor") || lower.includes("phd") || lower.includes("edd")) {
@@ -52,10 +56,12 @@ function getDegreeType(program: string | null | undefined): string {
 
 function generateCitations(entry: RepositoryPublication): Record<CitationStyle, string> {
   const { lastName, firstName, initials } = parseAuthorNames(entry.author);
-  const year = entry.publishedAt
-    ? new Date(entry.publishedAt).getFullYear()
-    : new Date().getFullYear();
-  const degree = getDegreeType(entry.program);
+  const year =
+    entry.year ??
+    (entry.publishedAt
+      ? new Date(entry.publishedAt).getFullYear()
+      : new Date().getFullYear());
+  const degree = getDegreeType(entry.program, entry.degreeLevel);
   const title = entry.title;
   const authorDisplay = entry.author ?? "Unknown Author";
 

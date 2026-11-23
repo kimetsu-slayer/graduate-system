@@ -1,37 +1,51 @@
 "use client";
 
-import { useState, useRef } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  AlertTriangle,
+  ArrowLeft,
+  CheckCircle2,
+  ClipboardList,
+  Clock,
+  Download,
+  Eye,
+  FileCheck,
+  FileText,
+  Globe,
+  Info,
+  Loader2,
+  RotateCcw,
+  ShieldCheck,
+  Trash2,
+  Upload,
+} from "lucide-react";
 import {
   Card,
   CardContent,
+  CardDescription,
   CardHeader,
   CardTitle,
-  CardDescription,
 } from "@/components/ui/card";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { Label } from "@/components/ui/label";
-import {
-  CheckCircle2,
-  AlertTriangle,
-  Database,
-  ArrowLeft,
-  ShieldCheck,
-  Upload,
-  FileText,
-  FileSpreadsheet,
-  Trash2,
-  Lock,
-  Download,
-  AlertCircle,
-  HelpCircle,
-} from "lucide-react";
+import { DocumentViewer } from "@/components/ui/document-viewer";
 import { apiClientRequest } from "@/lib/api.client";
+import { cn } from "@/lib/utils";
 import { toast } from "sonner";
+import {
+  countWords,
+  formatDegreeLevel,
+  formatFileSize,
+  formatInstrumentType,
+  INSTRUMENT_TYPE_OPTIONS,
+  REVIEW_STATUS_META,
+} from "@/lib/repository";
+import type { RepositoryReviewStatus, ResearchInstrumentType } from "@/types";
 
 type EligibilityReason =
   | "FINAL_DEFENSE_NOT_PASSED"
@@ -47,17 +61,41 @@ interface DatabankArchiveContext {
   researchContext: {
     thesisId: string;
     officialTitle: string;
+    programName: string | null;
+    degreeLevel: "MASTERS" | "DOCTORAL" | null;
+    adviserName: string | null;
     finalDefenseConcludedAt: string | null;
     finalRapFinalizedAt: string | null;
+    finalDefenseManuscript?: {
+      available: boolean;
+      filename: string | null;
+      sizeBytes: number | null;
+      uploadedAt: string | null;
+    } | null;
   } | null;
   archive: {
     id: string;
     officialTitle: string;
+    submittedTitle?: string;
+    titleRevised?: boolean;
     abstract: string | null;
     keywords: string | null;
     registeredAt: string;
-    hasManuscript?: boolean;
-    hasRespondentData?: boolean;
+    updatedAt: string | null;
+    reviewStatus: RepositoryReviewStatus;
+    reviewRemarks: string | null;
+    isPublic: boolean;
+    publishedAt: string | null;
+    instrumentTitle: string | null;
+    instrumentType: ResearchInstrumentType | null;
+    hasManuscript: boolean;
+    manuscriptFilename: string | null;
+    hasInstrument: boolean;
+    instrumentFilename: string | null;
+    hasCertification: boolean;
+    certificationFilename: string | null;
+    hasRespondentData: boolean;
+    respondentDataFilename: string | null;
   } | null;
   artifactPolicy: { archivalArtifactLinked: boolean; policyResolved: boolean };
 }
@@ -68,80 +106,86 @@ const REASON_MESSAGES: Record<string, string> = {
   FINAL_RAP_NOT_FINALIZED:
     "The Final Defense Rapporteur Report is not yet finalized and signed.",
   OFFICIAL_TITLE_MISSING:
-    "The official research title is not yet recorded from the Title Defense.",
+    "Your official research title is not yet recorded in your defense records.",
   RESEARCH_CONTEXT_MISSING:
     "No completed Final Defense research context was found for your account.",
   RESEARCH_CONTEXT_AMBIGUOUS:
     "More than one completed research context was found. Please contact the Graduate School to reconcile your records.",
 };
 
+const ATTACHABLE_INSTRUMENT_OPTIONS = INSTRUMENT_TYPE_OPTIONS.filter(
+  (opt) => opt.value !== "NOT_APPLICABLE",
+);
+
 function reasonMessage(reason: string): string {
   return REASON_MESSAGES[reason] ?? "The requirement is not yet satisfied.";
 }
 
-function formatDate(value: string | null): string {
+function formatReadableDate(value: string | null): string {
   if (!value) return "—";
   const d = new Date(value);
-  return Number.isNaN(d.getTime()) ? "—" : d.toLocaleDateString();
+  if (Number.isNaN(d.getTime())) return "—";
+  return d.toLocaleDateString("en-US", {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+  });
 }
 
-function formatFileSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-}
-
-interface UploadSlotProps {
+interface FileDropzoneProps {
   id: string;
-  title: string;
-  description: string;
   accept: string;
   acceptLabel: string;
   file: File | null;
+  existingFilename?: string | null;
   onFileSelect: (f: File | null) => void;
-  required?: boolean;
-  isPrivate?: boolean;
 }
 
-function UploadSlot({
+function FileDropzone({
   id,
-  title,
-  description,
   accept,
   acceptLabel,
   file,
+  existingFilename,
   onFileSelect,
-  required = true,
-  isPrivate = false,
-}: UploadSlotProps) {
+}: FileDropzoneProps) {
   const inputRef = useRef<HTMLInputElement>(null);
 
   return (
-    <div className="rounded-lg border border-(--earist-border-gray) p-4 space-y-2 bg-white">
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <Label htmlFor={id} className="text-sm font-semibold text-(--earist-primary) flex items-center gap-1.5">
-            {title}
-            {required && <span className="text-red-500 font-bold">*</span>}
-            {isPrivate && (
-              <Badge variant="outline" className="text-xs bg-amber-50 text-amber-800 border-amber-300 gap-1 ml-1">
-                <Lock className="h-3 w-3" /> Data Privacy Restricted
-              </Badge>
-            )}
-          </Label>
-          <p className="text-xs text-(--earist-body-text) mt-0.5">{description}</p>
+    <div className="space-y-2.5">
+      {existingFilename && !file && (
+        <div className="flex items-center gap-2 rounded-lg border border-blue-200 bg-blue-50/60 px-3 py-2 text-xs text-blue-900">
+          <FileCheck className="h-4 w-4 shrink-0 text-blue-600" />
+          <span className="truncate">
+            Currently on file: <strong>{existingFilename}</strong> (upload below
+            only if replacing)
+          </span>
         </div>
-        <span className="text-[11px] font-mono text-(--earist-body-text)/70 uppercase">{acceptLabel}</span>
-      </div>
+      )}
 
       {!file ? (
         <label
           htmlFor={id}
-          className="flex cursor-pointer flex-col items-center justify-center rounded-md border-2 border-dashed border-(--earist-border-gray) p-4 hover:border-(--earist-primary) transition-colors bg-(--earist-surface-gray)/40"
+          className="flex cursor-pointer items-center justify-between gap-4 rounded-xl border border-dashed border-gray-300 bg-gray-50/70 px-4 py-4 transition-colors hover:border-[#e02b20] hover:bg-red-50/20"
         >
-          <Upload className="mb-1 h-5 w-5 text-(--earist-body-text)/40" />
-          <p className="text-xs font-medium text-(--earist-primary)">Click to browse or drag file here</p>
-          <p className="text-[11px] text-(--earist-body-text)">Max file size: 50 MB</p>
+          <div className="flex items-center gap-3">
+            <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-white text-[#e02b20] shadow-2xs ring-1 ring-gray-200">
+              <Upload className="h-4 w-4" />
+            </div>
+            <div>
+              <p className="text-sm font-semibold text-[#333333]">
+                {existingFilename
+                  ? "Choose replacement file"
+                  : "Click to choose a file"}
+              </p>
+              <p className="text-xs text-gray-500">
+                Accepted: {acceptLabel} · Max 50 MB
+              </p>
+            </div>
+          </div>
+          <span className="hidden shrink-0 rounded-md border border-gray-200 bg-white px-3 py-1.5 text-xs font-medium text-[#333333] sm:inline-block">
+            Browse
+          </span>
           <input
             id={id}
             ref={inputRef}
@@ -155,25 +199,27 @@ function UploadSlot({
           />
         </label>
       ) : (
-        <div className="flex items-center justify-between rounded border border-green-200 bg-green-50/50 p-2.5">
-          <div className="flex items-center gap-2 min-w-0">
-            <CheckCircle2 className="h-4 w-4 text-green-600 shrink-0" />
+        <div className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/60 px-3.5 py-3">
+          <div className="flex min-w-0 items-center gap-2.5">
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
             <div className="min-w-0">
-              <p className="truncate text-xs font-medium text-(--earist-primary)">{file.name}</p>
-              <p className="text-[10px] text-(--earist-body-text)">{formatFileSize(file.size)}</p>
+              <p className="truncate text-sm font-semibold text-[#333333]">
+                {file.name}
+              </p>
+              <p className="text-xs text-gray-500">{formatFileSize(file.size)}</p>
             </div>
           </div>
           <Button
             type="button"
             variant="ghost"
             size="sm"
-            className="h-7 text-xs text-red-600 hover:text-red-700 hover:bg-red-50"
+            className="h-8 shrink-0 text-xs text-red-600 hover:bg-red-50 hover:text-red-700"
             onClick={() => {
               onFileSelect(null);
               if (inputRef.current) inputRef.current.value = "";
             }}
           >
-            <Trash2 className="h-3.5 w-3.5 mr-1" />
+            <Trash2 className="mr-1 h-3.5 w-3.5" />
             Remove
           </Button>
         </div>
@@ -184,14 +230,28 @@ function UploadSlot({
 
 export default function DatabankSubmitPage() {
   const queryClient = useQueryClient();
-  const [abstract, setAbstract] = useState("");
-  const [keywords, setKeywords] = useState("");
 
-  // 4 Archival Upload Elements
+  // Draft overrides (null = use authoritative server/revision value without effect setState)
+  const [finalTitleDraft, setFinalTitleDraft] = useState<string | null>(null);
+  const [abstractDraft, setAbstractDraft] = useState<string | null>(null);
+  const [keywordsDraft, setKeywordsDraft] = useState<string | null>(null);
+  const [instrumentTypeDraft, setInstrumentTypeDraft] =
+    useState<ResearchInstrumentType | null>(null);
+  const [instrumentTitleDraft, setInstrumentTitleDraft] = useState<
+    string | null
+  >(null);
+  const [manuscriptSource, setManuscriptSource] = useState<"UPLOAD" | "REUSE">(
+    "UPLOAD",
+  );
+
+  // Manual & Objective 4 Archival Uploads (Final Manuscript + Optional Instrument)
   const [manuscriptFile, setManuscriptFile] = useState<File | null>(null);
-  const [certificationsFile, setCertificationsFile] = useState<File | null>(null);
   const [instrumentsFile, setInstrumentsFile] = useState<File | null>(null);
-  const [respondentDataFile, setRespondentDataFile] = useState<File | null>(null);
+
+  // Document viewer
+  const [viewerOpen, setViewerOpen] = useState(false);
+  const [viewerUrl, setViewerUrl] = useState("");
+  const [viewerTitle, setViewerTitle] = useState("");
 
   const { data, isLoading, isError } = useQuery({
     queryKey: ["databank-archive-context"],
@@ -199,116 +259,224 @@ export default function DatabankSubmitPage() {
       (await apiClientRequest("/databank/archive/me")) as DatabankArchiveContext,
   });
 
-  const wordCount = abstract.trim() ? abstract.trim().split(/\s+/).length : 0;
-  const keywordList = keywords
-    .split(",")
-    .map((k) => k.trim())
-    .filter((k) => k.length > 0);
+  const isRevisionMode =
+    Boolean(data?.archive) &&
+    data?.archive?.reviewStatus === "REVISION_REQUIRED";
+
+  const defendedTitle = data?.researchContext?.officialTitle ?? "";
+  const seedTitle = isRevisionMode
+    ? data?.archive?.submittedTitle ?? data?.archive?.officialTitle ?? ""
+    : defendedTitle;
+
+  const finalTitle = finalTitleDraft ?? seedTitle;
+  const abstract =
+    abstractDraft ?? (isRevisionMode ? data?.archive?.abstract ?? "" : "");
+  const keywords =
+    keywordsDraft ?? (isRevisionMode ? data?.archive?.keywords ?? "" : "");
+  const instrumentType: ResearchInstrumentType =
+    instrumentTypeDraft ??
+    (isRevisionMode &&
+    data?.archive?.instrumentType &&
+    data.archive.instrumentType !== "NOT_APPLICABLE"
+      ? data.archive.instrumentType
+      : "SURVEY_QUESTIONNAIRE");
+  const instrumentTitle =
+    instrumentTitleDraft ??
+    (isRevisionMode ? data?.archive?.instrumentTitle ?? "" : "");
+
+  const setFinalTitle = (value: string) => setFinalTitleDraft(value);
+  const setAbstract = (value: string) => setAbstractDraft(value);
+  const setKeywords = (value: string) => setKeywordsDraft(value);
+  const setInstrumentType = (value: ResearchInstrumentType) =>
+    setInstrumentTypeDraft(value);
+  const setInstrumentTitle = (value: string) => setInstrumentTitleDraft(value);
+
+  const normalizedFinalTitle = finalTitle.replace(/\s+/g, " ").trim();
+  const isTitleModified = Boolean(
+    defendedTitle &&
+      normalizedFinalTitle &&
+      normalizedFinalTitle.toLowerCase() !==
+        defendedTitle.replace(/\s+/g, " ").trim().toLowerCase(),
+  );
+
+  const canReuseFinalDefenseManuscript = Boolean(
+    !isRevisionMode && data?.researchContext?.finalDefenseManuscript?.available,
+  );
+  const usingExistingFinalPdf =
+    canReuseFinalDefenseManuscript && manuscriptSource === "REUSE";
+
+  const wordCount = countWords(abstract);
+  const hasEffectiveManuscript = Boolean(
+    manuscriptFile ||
+      usingExistingFinalPdf ||
+      (isRevisionMode && data?.archive?.hasManuscript),
+  );
+  const hasInstrumentContext = Boolean(
+    instrumentsFile || (isRevisionMode && data?.archive?.hasInstrument),
+  );
 
   const isFormValid =
-    wordCount >= 150 &&
-    keywordList.length >= 3 &&
-    Boolean(manuscriptFile) &&
-    Boolean(certificationsFile) &&
-    Boolean(instrumentsFile) &&
-    Boolean(respondentDataFile);
+    normalizedFinalTitle.length > 0 &&
+    abstract.trim().length > 0 &&
+    hasEffectiveManuscript;
 
-  const registerMutation = useMutation({
+  const missingSummary: string[] = [];
+  if (normalizedFinalTitle.length === 0) missingSummary.push("research title");
+  if (abstract.trim().length === 0) missingSummary.push("abstract");
+  if (!hasEffectiveManuscript) missingSummary.push("final manuscript PDF");
+
+  const submitMutation = useMutation({
     mutationFn: async () => {
       const formData = new FormData();
+      formData.append("finalTitle", normalizedFinalTitle);
       formData.append("abstract", abstract.trim());
-      formData.append("keywords", keywords.trim());
+      if (keywords.trim()) {
+        formData.append("keywords", keywords.trim());
+      } else if (isRevisionMode) {
+        formData.append("keywords", "");
+      }
 
-      if (manuscriptFile) formData.append("manuscript", manuscriptFile);
-      if (certificationsFile) formData.append("certifications", certificationsFile);
-      if (instrumentsFile) formData.append("instruments", instrumentsFile);
-      if (respondentDataFile) formData.append("respondentData", respondentDataFile);
+      if (hasInstrumentContext) {
+        formData.append("instrumentType", instrumentType);
+        formData.append("instrumentTitle", instrumentTitle.trim());
+      } else if (!isRevisionMode) {
+        formData.append("instrumentType", "NOT_APPLICABLE");
+      }
+
+      if (manuscriptFile) {
+        formData.append("manuscript", manuscriptFile);
+      } else if (usingExistingFinalPdf) {
+        formData.append("useFinalDefenseManuscript", "true");
+      }
+      if (instrumentsFile) {
+        formData.append("instruments", instrumentsFile);
+      }
 
       return apiClientRequest("/databank/archive", {
-        method: "POST",
+        method: isRevisionMode ? "PUT" : "POST",
         body: formData,
       });
     },
     onSuccess: () => {
-      setAbstract("");
-      setKeywords("");
+      setFinalTitleDraft(null);
+      setAbstractDraft(null);
+      setKeywordsDraft(null);
+      setInstrumentTypeDraft(null);
+      setInstrumentTitleDraft(null);
       setManuscriptFile(null);
-      setCertificationsFile(null);
       setInstrumentsFile(null);
-      setRespondentDataFile(null);
+      setManuscriptSource("UPLOAD");
       queryClient.invalidateQueries({ queryKey: ["databank-archive-context"] });
-      toast.success("Research package submitted to the Databank archive.");
+      toast.success(
+        isRevisionMode
+          ? "Revised submission sent for Graduate School validation."
+          : "Manuscript submitted for Graduate School validation.",
+      );
     },
     onError: (error: Error) => {
-      toast.error(error.message || "Databank registration could not be completed.");
+      toast.error(error.message || "Submission could not be completed.");
     },
   });
 
+  const handleOpenViewer = (url: string, title: string) => {
+    setViewerUrl(url);
+    setViewerTitle(title);
+    setViewerOpen(true);
+  };
+
+  const archive = data?.archive ?? null;
+  const showForm = Boolean(data?.eligible && (!archive || isRevisionMode));
+  const showReadOnlyArchive = Boolean(
+    data?.eligible && archive && !isRevisionMode,
+  );
+
   return (
-    <div className="space-y-6">
-      <div>
+    <div className="mx-auto max-w-4xl space-y-6 pb-16">
+      {/* Page Header */}
+      <div className="space-y-1">
         <Link
           href="/student/repository"
-          className="mb-2 inline-flex items-center text-xs font-medium text-gray-500 hover:text-[#333333] hover:underline"
+          className="inline-flex items-center text-xs font-medium text-gray-500 hover:text-[#333333] hover:underline"
         >
-          <ArrowLeft className="mr-1 h-3 w-3" /> Back to Research Repository
+          <ArrowLeft className="mr-1 h-3.5 w-3.5" /> Back to Research Repository
         </Link>
         <h1 className="text-2xl font-bold tracking-tight text-[#333333]">
-          Research Databank Archive
+          {isRevisionMode
+            ? "Revise Repository Submission"
+            : "Submit to Research Repository"}
         </h1>
-        <p className="mt-1 text-sm text-gray-500">
-          Submit your post-defense revised research package to the controlled Graduate School Databank (DL-9).
-          All archival records are private by default and subject to administrator curation.
+        <p className="text-sm text-gray-500">
+          Submit your panel-approved final manuscript and optional research
+          instrument for Graduate School validation prior to publication.
         </p>
       </div>
 
       {isLoading && (
-        <p className="py-8 text-center text-sm text-(--earist-body-text)">
-          Loading your Databank archive status…
-        </p>
+        <Card>
+          <CardContent className="flex items-center justify-center gap-2 py-12 text-sm text-gray-500">
+            <Loader2 className="h-4 w-4 animate-spin text-[#e02b20]" />
+            Loading your repository submission status…
+          </CardContent>
+        </Card>
       )}
 
       {isError && (
         <Card>
-          <CardContent className="py-8 text-center text-sm text-red-600">
-            Unable to load your Databank archive status. Please try again.
+          <CardContent className="py-10 text-center text-sm text-red-600">
+            Unable to load your repository status. Please refresh and try again.
           </CardContent>
         </Card>
       )}
 
       {/* Ineligibility Banner */}
       {data && !data.eligible && (
-        <Card className="border-t-4 border-t-amber-400 shadow-md">
+        <Card className="border-t-4 border-t-amber-400">
           <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-lg text-(--earist-secondary)">
+            <CardTitle className="flex items-center gap-2 text-lg text-[#333333]">
               <AlertTriangle className="h-5 w-5 text-amber-500" />
-              Not yet eligible for Databank registration
+              Not Yet Eligible for Repository Submission
             </CardTitle>
             <CardDescription>
-              Your research must first conclude the Final Defense and finalize the defense report.
+              You must pass your Final Defense and have your Final Rapporteur
+              Report finalized before submitting to the Research Repository.
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-3 text-sm">
-            <p className="text-(--earist-body-text)">Required completed research gates:</p>
-            <ul className="space-y-1">
-              <li className="flex items-start gap-2">
-                <Badge variant="outline">Final Defense — Passed</Badge>
-                <span className="text-xs text-(--earist-body-text)">
+          <CardContent className="space-y-4 text-sm">
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+              <div className="flex items-center justify-between rounded-lg border border-gray-200 bg-gray-50/70 px-3.5 py-2.5">
+                <span className="text-xs font-semibold text-[#333333]">
+                  Final Defense Passed
+                </span>
+                <Badge
+                  className={
+                    data.reasons.includes("FINAL_DEFENSE_NOT_PASSED")
+                      ? "bg-amber-100 text-amber-800 hover:bg-amber-100"
+                      : "bg-emerald-100 text-emerald-800 hover:bg-emerald-100"
+                  }
+                >
                   {data.reasons.includes("FINAL_DEFENSE_NOT_PASSED")
-                    ? "Not yet recorded."
-                    : "Recorded."}
+                    ? "Pending"
+                    : "Completed"}
+                </Badge>
+              </div>
+              <div className="flex items-center justify-between rounded-lg border border-gray-200 bg-gray-50/70 px-3.5 py-2.5">
+                <span className="text-xs font-semibold text-[#333333]">
+                  Final Rapporteur Report
                 </span>
-              </li>
-              <li className="flex items-start gap-2">
-                <Badge variant="outline">Final Rapporteur Report — Finalized</Badge>
-                <span className="text-xs text-(--earist-body-text)">
+                <Badge
+                  className={
+                    data.reasons.includes("FINAL_RAP_NOT_FINALIZED")
+                      ? "bg-amber-100 text-amber-800 hover:bg-amber-100"
+                      : "bg-emerald-100 text-emerald-800 hover:bg-emerald-100"
+                  }
+                >
                   {data.reasons.includes("FINAL_RAP_NOT_FINALIZED")
-                    ? "Not yet finalized (pending committee signatures)."
-                    : "Finalized."}
-                </span>
-              </li>
-            </ul>
-            <ul className="list-disc space-y-1 pl-5 text-xs text-amber-700">
+                    ? "Awaiting Signatures"
+                    : "Finalized"}
+                </Badge>
+              </div>
+            </div>
+            <ul className="list-disc space-y-1 pl-5 text-xs text-amber-800">
               {data.reasons.map((reason) => (
                 <li key={reason}>{reasonMessage(reason)}</li>
               ))}
@@ -317,280 +485,602 @@ export default function DatabankSubmitPage() {
         </Card>
       )}
 
-      {/* Active Submission Form */}
-      {data && data.eligible && !data.archive && (
+      {/* Initial Submission OR Revision Resubmission Form */}
+      {showForm && data?.researchContext && (
         <>
-          <Card className="border-t-4 border-t-(--earist-primary) shadow-md">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-lg text-(--earist-secondary)">
-                <ShieldCheck className="h-5 w-5" />
-                Completed Research Context
-              </CardTitle>
-              <CardDescription>
-                Authoritative research parameters confirmed from institutional defense records.
-              </CardDescription>
-            </CardHeader>
-            <CardContent className="space-y-3 text-sm">
-              <div>
-                <p className="text-xs font-semibold text-(--earist-secondary)">Official Research Title</p>
-                <p className="break-words font-medium text-base text-(--earist-primary)">
-                  {data.researchContext?.officialTitle}
+          {isRevisionMode && archive?.reviewRemarks && (
+            <Card className="border-amber-300 bg-amber-50/70">
+              <CardContent className="flex items-start gap-3 p-4">
+                <AlertTriangle className="mt-0.5 h-5 w-5 shrink-0 text-amber-600" />
+                <div className="space-y-1">
+                  <p className="text-sm font-bold text-amber-950">
+                    Revision Requested by Graduate School Administrator
+                  </p>
+                  <p className="text-xs leading-relaxed text-amber-900 whitespace-pre-wrap">
+                    {archive.reviewRemarks}
+                  </p>
+                  <p className="text-[11px] text-amber-700">
+                    Update the details below or upload replacement files only
+                    for the items that need correction, then click Resubmit.
+                  </p>
+                </div>
+              </CardContent>
+            </Card>
+          )}
+
+          {/* Compact Verified Defense Summary Strip */}
+          <Card className="border-l-4 border-l-emerald-500">
+            <CardContent className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
+              <div className="space-y-1">
+                <p className="flex items-center gap-1.5 text-xs font-semibold text-emerald-800 uppercase">
+                  <ShieldCheck className="h-4 w-4 text-emerald-600" />
+                  Defense Clearance Verified
                 </p>
+                <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-gray-600">
+                  {data.researchContext.programName && (
+                    <span>
+                      Program:{" "}
+                      <strong className="font-semibold text-[#333333]">
+                        {data.researchContext.programName}
+                      </strong>
+                      {formatDegreeLevel(data.researchContext.degreeLevel)
+                        ? ` (${formatDegreeLevel(data.researchContext.degreeLevel)})`
+                        : ""}
+                    </span>
+                  )}
+                  {data.researchContext.adviserName && (
+                    <span>
+                      Adviser:{" "}
+                      <strong className="font-semibold text-[#333333]">
+                        {data.researchContext.adviserName}
+                      </strong>
+                    </span>
+                  )}
+                </div>
               </div>
               <div className="flex flex-wrap gap-2">
-                <Badge className="bg-green-100 text-green-800 border-green-300">
-                  <CheckCircle2 className="mr-1 h-3 w-3" /> Final Defense — Passed
+                <Badge className="bg-emerald-50 text-[11px] font-medium text-emerald-800 ring-1 ring-emerald-200 hover:bg-emerald-50">
+                  <CheckCircle2 className="mr-1 h-3 w-3 text-emerald-600" />
+                  Final Defense Passed ·{" "}
+                  {formatReadableDate(
+                    data.researchContext.finalDefenseConcludedAt,
+                  )}
                 </Badge>
-                <Badge className="bg-green-100 text-green-800 border-green-300">
-                  <CheckCircle2 className="mr-1 h-3 w-3" /> Final Rapporteur Report — Finalized
+                <Badge className="bg-emerald-50 text-[11px] font-medium text-emerald-800 ring-1 ring-emerald-200 hover:bg-emerald-50">
+                  <CheckCircle2 className="mr-1 h-3 w-3 text-emerald-600" />
+                  Rapporteur Report Finalized ·{" "}
+                  {formatReadableDate(data.researchContext.finalRapFinalizedAt)}
                 </Badge>
               </div>
-              <p className="text-xs text-(--earist-body-text)">
-                Final Defense concluded {formatDate(data.researchContext?.finalDefenseConcludedAt ?? null)} ·
-                Final Rapporteur Report finalized {formatDate(data.researchContext?.finalRapFinalizedAt ?? null)}
-              </p>
             </CardContent>
           </Card>
 
-          <Card className="shadow-md">
-            <CardHeader>
-              <CardTitle className="flex items-center gap-2 text-lg text-(--earist-secondary)">
-                <Database className="h-5 w-5" />
-                Archival Submission Form
+          {/* Main Submission Card */}
+          <Card>
+            <CardHeader className="border-b border-gray-100 pb-4">
+              <CardTitle className="text-base font-bold text-[#333333]">
+                {isRevisionMode
+                  ? "Revised Repository Details & Files"
+                  : "Research Details & Approved Files"}
               </CardTitle>
               <CardDescription>
-                Provide the comprehensive archival payload incorporating all panel-required post-defense revisions.
+                Provide your final approved thesis metadata and upload the
+                complete signed manuscript PDF per the Graduate School Manual of
+                Operations.
               </CardDescription>
             </CardHeader>
-            <CardContent className="space-y-6">
-              {/* Metadata Inputs */}
-              <div className="space-y-2">
-                <div className="flex justify-between items-center">
-                  <Label htmlFor="abstract" className="text-sm font-semibold text-(--earist-primary)">
+
+            <CardContent className="space-y-6 pt-5">
+              {/* 1. Final Approved Research Title */}
+              <div className="space-y-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Label
+                    htmlFor="final-title"
+                    className="text-sm font-semibold text-[#333333]"
+                  >
+                    Final Approved Research Title{" "}
+                    <span className="text-red-500">*</span>
+                  </Label>
+                  {isTitleModified && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-7 px-2 text-xs text-gray-500 hover:text-[#333333]"
+                      onClick={() => setFinalTitle(defendedTitle)}
+                    >
+                      <RotateCcw className="mr-1 h-3 w-3" />
+                      Reset to defended title
+                    </Button>
+                  )}
+                </div>
+                <Input
+                  id="final-title"
+                  placeholder="Enter your final panel-approved research title..."
+                  value={finalTitle}
+                  onChange={(e) => setFinalTitle(e.target.value)}
+                />
+                <p className="text-xs text-gray-500">
+                  Pre-filled from your Final Defense record. Edit only if your
+                  defense committee approved a revised title on your final
+                  approval sheet.
+                </p>
+                {isTitleModified && (
+                  <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50/80 px-3 py-2 text-xs text-amber-900">
+                    <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
+                    <span>
+                      <strong>Post-defense title revision noted:</strong> The
+                      Graduate School Administrator will verify this revised
+                      title against your uploaded approval sheet.
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              {/* 2. Abstract */}
+              <div className="space-y-1.5">
+                <div className="flex items-center justify-between">
+                  <Label
+                    htmlFor="abstract"
+                    className="text-sm font-semibold text-[#333333]"
+                  >
                     Abstract <span className="text-red-500">*</span>
                   </Label>
-                  <span
-                    className={`text-xs ${
-                      wordCount >= 150 ? "text-green-600 font-medium" : "text-(--earist-body-text)"
-                    }`}
-                  >
-                    {wordCount} / 150 words minimum
+                  <span className="text-xs text-gray-400">
+                    {wordCount} {wordCount === 1 ? "word" : "words"}
                   </span>
                 </div>
                 <Textarea
                   id="abstract"
-                  placeholder="Paste your comprehensive research abstract here (minimum 150 words)..."
-                  className="min-h-36 focus-visible:ring-(--earist-primary)"
+                  placeholder="Paste the official abstract from your approved final manuscript..."
+                  className="min-h-36 resize-y"
                   value={abstract}
-                  onChange={(e: React.ChangeEvent<HTMLTextAreaElement>) => setAbstract(e.target.value)}
+                  onChange={(e) => setAbstract(e.target.value)}
                 />
               </div>
 
-              <div className="space-y-2">
-                <div className="flex justify-between items-center">
-                  <Label htmlFor="keywords" className="text-sm font-semibold text-(--earist-primary)">
-                    Keywords (comma-separated) <span className="text-red-500">*</span>
-                  </Label>
-                  <span
-                    className={`text-xs ${
-                      keywordList.length >= 3 ? "text-green-600 font-medium" : "text-(--earist-body-text)"
-                    }`}
+              {/* 3. Keywords (Optional) */}
+              <div className="space-y-1.5">
+                <div className="flex items-center gap-2">
+                  <Label
+                    htmlFor="keywords"
+                    className="text-sm font-semibold text-[#333333]"
                   >
-                    {keywordList.length} / 3 keywords minimum
-                  </span>
+                    Keywords
+                  </Label>
+                  <Badge
+                    variant="outline"
+                    className="text-[10px] font-normal text-gray-500"
+                  >
+                    Optional
+                  </Badge>
                 </div>
                 <Input
                   id="keywords"
-                  placeholder="e.g. Artificial Intelligence, Natural Language Processing, Higher Education"
+                  placeholder="e.g., Educational Management, Blended Learning, Reading Assessment"
                   value={keywords}
                   onChange={(e) => setKeywords(e.target.value)}
                 />
-              </div>
-
-              {/* 4 Required File Upload Slots */}
-              <div className="space-y-3 pt-2">
-                <h4 className="text-sm font-semibold text-(--earist-secondary) flex items-center gap-1.5">
-                  <Upload className="h-4 w-4" /> Required Archival Artifacts (Chapters 1–5 & Data)
-                </h4>
-
-                <UploadSlot
-                  id="manuscript"
-                  title="1. Approved Final Manuscript (Chapters 1–5)"
-                  description="Upload the complete revised final manuscript incorporating all panel recommendations."
-                  accept=".pdf"
-                  acceptLabel="PDF"
-                  file={manuscriptFile}
-                  onFileSelect={setManuscriptFile}
-                  required
-                />
-
-                <UploadSlot
-                  id="certifications"
-                  title="2. Research Certifications"
-                  description="Upload certified Grammarian Certification and adviser endorsement clearance."
-                  accept=".pdf"
-                  acceptLabel="PDF"
-                  file={certificationsFile}
-                  onFileSelect={setCertificationsFile}
-                  required
-                />
-
-                <UploadSlot
-                  id="instruments"
-                  title="3. Research Instruments"
-                  description="Upload research questionnaires, survey tools, interview schedules, or protocols."
-                  accept=".pdf,.doc,.docx"
-                  acceptLabel="PDF / DOCX"
-                  file={instrumentsFile}
-                  onFileSelect={setInstrumentsFile}
-                  required
-                />
-
-                <UploadSlot
-                  id="respondentData"
-                  title="4. Respondent Data & Datasets"
-                  description="Upload survey questionnaires, participant forms, or raw datasets. Kept confidential under the Data Privacy Act."
-                  accept=".pdf,.zip,.xlsx,.csv"
-                  acceptLabel="PDF / ZIP / XLSX / CSV"
-                  file={respondentDataFile}
-                  onFileSelect={setRespondentDataFile}
-                  required
-                  isPrivate
-                />
-              </div>
-
-              {/* Data Privacy & Compliance Notice */}
-              <div className="rounded-lg border border-amber-200 bg-amber-50/70 p-3.5 text-xs text-amber-900 space-y-1">
-                <div className="font-semibold flex items-center gap-1.5">
-                  <Lock className="h-3.5 w-3.5 text-amber-700" />
-                  Data Privacy Act Compliance (NFR11)
-                </div>
-                <p>
-                  Raw respondent data and questionnaires are strictly restricted to the Graduate School
-                  Administrator and the original researcher. They will never be accessible publicly or to other students.
+                <p className="text-xs text-gray-500">
+                  Separate keywords with commas to improve searchability in the
+                  Research Repository.
                 </p>
               </div>
 
-              {/* Submission Button & Validation Notice */}
-              {!isFormValid && (
-                <div className="rounded-lg bg-gray-50 border border-gray-200 p-3 text-xs text-gray-600 space-y-1">
-                  <p className="font-semibold text-gray-700">Please complete all required fields:</p>
-                  <ul className="list-disc pl-4 space-y-0.5">
-                    {wordCount < 150 && <li>Abstract must contain at least 150 words (current: {wordCount})</li>}
-                    {keywordList.length < 3 && (
-                      <li>Enter at least 3 comma-separated keywords (current: {keywordList.length})</li>
-                    )}
-                    {!manuscriptFile && <li>Attach Approved Final Manuscript (.pdf)</li>}
-                    {!certificationsFile && <li>Attach Research Certifications (.pdf)</li>}
-                    {!instrumentsFile && <li>Attach Research Instruments (.pdf / .docx)</li>}
-                    {!respondentDataFile && <li>Attach Respondent Data (.pdf / .zip / .xlsx / .csv)</li>}
-                  </ul>
-                </div>
-              )}
+              <div className="border-t border-gray-100" />
 
-              <Button
-                disabled={!isFormValid || registerMutation.isPending}
-                onClick={() => registerMutation.mutate()}
-                className="w-full bg-(--earist-primary) text-white hover:bg-(--earist-primary)/90 py-5 text-sm font-semibold"
-              >
-                <ShieldCheck className="mr-2 h-4 w-4" />
-                {registerMutation.isPending
-                  ? "Uploading Archival Package..."
-                  : "Submit to Research Databank"}
-              </Button>
+              {/* 4. Approved Final Manuscript (Required · §7.18.3 & §7.25.1.3) */}
+              <div className="space-y-3">
+                <div className="space-y-0.5">
+                  <Label className="flex items-center gap-1.5 text-sm font-semibold text-[#333333]">
+                    <FileText className="h-4 w-4 text-[#e02b20]" />
+                    Approved Final Manuscript (PDF){" "}
+                    <span className="text-red-500">*</span>
+                  </Label>
+                  <p className="text-xs text-gray-500">
+                    Complete panel-signed copy including title page,
+                    certification/approval/acceptance page, abstract, chapters
+                    1–5, references, appendix, and curriculum vitae (Manual
+                    §7.18.3 &amp; §7.25.1.3).
+                  </p>
+                </div>
+
+                {canReuseFinalDefenseManuscript &&
+                  data.researchContext.finalDefenseManuscript && (
+                    <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                      <button
+                        type="button"
+                        onClick={() => setManuscriptSource("UPLOAD")}
+                        className={cn(
+                          "flex items-start gap-2.5 rounded-xl border p-3 text-left transition-colors",
+                          manuscriptSource === "UPLOAD"
+                            ? "border-[#e02b20] bg-red-50/40 ring-1 ring-[#e02b20]/20"
+                            : "border-gray-200 bg-white hover:bg-gray-50",
+                        )}
+                      >
+                        <div
+                          className={cn(
+                            "mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border",
+                            manuscriptSource === "UPLOAD"
+                              ? "border-[#e02b20] bg-[#e02b20]"
+                              : "border-gray-300 bg-white",
+                          )}
+                        >
+                          {manuscriptSource === "UPLOAD" && (
+                            <span className="h-1.5 w-1.5 rounded-full bg-white" />
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold text-[#333333]">
+                            Upload revised final PDF
+                          </p>
+                          <p className="mt-0.5 text-[11px] text-gray-500">
+                            Recommended if you applied post-defense revisions or
+                            added the signed approval sheet.
+                          </p>
+                        </div>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => {
+                          setManuscriptSource("REUSE");
+                          setManuscriptFile(null);
+                        }}
+                        className={cn(
+                          "flex items-start gap-2.5 rounded-xl border p-3 text-left transition-colors",
+                          manuscriptSource === "REUSE"
+                            ? "border-[#e02b20] bg-red-50/40 ring-1 ring-[#e02b20]/20"
+                            : "border-gray-200 bg-white hover:bg-gray-50",
+                        )}
+                      >
+                        <div
+                          className={cn(
+                            "mt-0.5 flex h-4 w-4 shrink-0 items-center justify-center rounded-full border",
+                            manuscriptSource === "REUSE"
+                              ? "border-[#e02b20] bg-[#e02b20]"
+                              : "border-gray-300 bg-white",
+                          )}
+                        >
+                          {manuscriptSource === "REUSE" && (
+                            <span className="h-1.5 w-1.5 rounded-full bg-white" />
+                          )}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="text-xs font-semibold text-[#333333]">
+                            Use Final Defense PDF on file
+                          </p>
+                          <p className="mt-0.5 truncate text-[11px] text-gray-500">
+                            {data.researchContext.finalDefenseManuscript
+                              .filename ?? "Final Defense Manuscript.pdf"}
+                            {data.researchContext.finalDefenseManuscript
+                              .sizeBytes
+                              ? ` (${formatFileSize(data.researchContext.finalDefenseManuscript.sizeBytes)})`
+                              : ""}
+                          </p>
+                        </div>
+                      </button>
+                    </div>
+                  )}
+
+                {!usingExistingFinalPdf && (
+                  <FileDropzone
+                    id="manuscript"
+                    accept=".pdf"
+                    acceptLabel="PDF"
+                    file={manuscriptFile}
+                    existingFilename={
+                      isRevisionMode ? archive?.manuscriptFilename : null
+                    }
+                    onFileSelect={setManuscriptFile}
+                  />
+                )}
+              </div>
+
+              <div className="border-t border-gray-100" />
+
+              {/* 5. Research Instrument (Optional · Objective 4) */}
+              <div className="space-y-3">
+                <div className="space-y-0.5">
+                  <Label className="flex items-center gap-2 text-sm font-semibold text-[#333333]">
+                    <ClipboardList className="h-4 w-4 text-purple-700" />
+                    Research Instrument
+                    <Badge
+                      variant="outline"
+                      className="text-[10px] font-normal text-gray-500"
+                    >
+                      Optional
+                    </Badge>
+                  </Label>
+                  <p className="text-xs text-gray-500">
+                    Attach a separate copy of your validated questionnaire,
+                    interview guide, test tool, or evaluation rubric if you want
+                    it indexed in the Research Instruments Bank (leave blank if
+                    already inside your manuscript appendix or not applicable).
+                  </p>
+                </div>
+
+                <FileDropzone
+                  id="instruments"
+                  accept=".pdf,.doc,.docx"
+                  acceptLabel="PDF / DOCX"
+                  file={instrumentsFile}
+                  existingFilename={
+                    isRevisionMode ? archive?.instrumentFilename : null
+                  }
+                  onFileSelect={setInstrumentsFile}
+                />
+
+                {hasInstrumentContext && (
+                  <div className="grid grid-cols-1 gap-4 rounded-xl border border-gray-200 bg-gray-50/70 p-4 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label
+                        htmlFor="instrument-type"
+                        className="text-xs font-semibold text-[#333333]"
+                      >
+                        Instrument Type
+                      </Label>
+                      <select
+                        id="instrument-type"
+                        value={instrumentType}
+                        onChange={(e) =>
+                          setInstrumentType(
+                            e.target.value as ResearchInstrumentType,
+                          )
+                        }
+                        className="h-9 w-full rounded-lg border border-gray-200 bg-white px-3 text-sm text-[#333333] outline-none focus:border-[#e02b20] focus:ring-3 focus:ring-[#e02b20]/15"
+                      >
+                        {ATTACHABLE_INSTRUMENT_OPTIONS.map((opt) => (
+                          <option key={opt.value} value={opt.value}>
+                            {opt.label}
+                          </option>
+                        ))}
+                      </select>
+                    </div>
+
+                    <div className="space-y-1.5">
+                      <Label
+                        htmlFor="instrument-title"
+                        className="text-xs font-semibold text-[#333333]"
+                      >
+                        Instrument Title
+                      </Label>
+                      <Input
+                        id="instrument-title"
+                        placeholder="e.g., Graduate Student Research Readiness Questionnaire"
+                        value={instrumentTitle}
+                        onChange={(e) => setInstrumentTitle(e.target.value)}
+                      />
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Clean Footer Action Bar */}
+              <div className="flex flex-col-reverse gap-3 border-t border-gray-100 pt-5 sm:flex-row sm:items-center sm:justify-between">
+                <p className="text-xs text-gray-500">
+                  {missingSummary.length > 0 ? (
+                    <>
+                      Required before submitting:{" "}
+                      <span className="font-medium text-[#333333]">
+                        {missingSummary.join(", ")}
+                      </span>
+                      .
+                    </>
+                  ) : (
+                    "Your submission will be reviewed by the Graduate School Office prior to publication."
+                  )}
+                </p>
+                <div className="flex shrink-0 items-center justify-end gap-2.5">
+                  <Link
+                    href="/student/repository"
+                    className={buttonVariants({ variant: "outline" })}
+                  >
+                    Cancel
+                  </Link>
+                  <Button
+                    type="button"
+                    disabled={!isFormValid || submitMutation.isPending}
+                    onClick={() => submitMutation.mutate()}
+                    className="bg-[#e02b20] px-5 text-white hover:bg-[#b71c1c]"
+                  >
+                    {submitMutation.isPending ? (
+                      <>
+                        <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                        Submitting…
+                      </>
+                    ) : (
+                      <>
+                        <ShieldCheck className="mr-2 h-4 w-4" />
+                        {isRevisionMode
+                          ? "Resubmit for Validation"
+                          : "Submit for Validation"}
+                      </>
+                    )}
+                  </Button>
+                </div>
+              </div>
             </CardContent>
           </Card>
         </>
       )}
 
-      {/* Post-Submission Active Archive View */}
-      {data && data.eligible && data.archive && (
-        <Card className="border-t-4 border-t-green-500 shadow-md">
-          <CardHeader>
-            <div className="flex items-center justify-between">
-              <CardTitle className="flex items-center gap-2 text-lg text-(--earist-secondary)">
-                <CheckCircle2 className="h-5 w-5 text-green-600" />
-                Databank Archive Submitted
+      {/* Post-Submission Read-Only Archive Status View */}
+      {showReadOnlyArchive && archive && (
+        <Card className="border-t-4 border-t-emerald-500">
+          <CardHeader className="border-b border-gray-100 pb-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <CardTitle className="flex items-center gap-2 text-lg text-[#333333]">
+                {archive.reviewStatus === "PUBLISHED" ? (
+                  <Globe className="h-5 w-5 text-emerald-600" />
+                ) : archive.reviewStatus === "PENDING_REVIEW" ? (
+                  <Clock className="h-5 w-5 text-blue-600" />
+                ) : (
+                  <CheckCircle2 className="h-5 w-5 text-emerald-600" />
+                )}
+                Your Repository Submission
               </CardTitle>
-              <Badge className="bg-blue-100 text-blue-800 border-blue-200">
-                Private Databank (DL-9)
+              <Badge
+                variant="outline"
+                className={REVIEW_STATUS_META[archive.reviewStatus].badgeClass}
+              >
+                {REVIEW_STATUS_META[archive.reviewStatus].label}
               </Badge>
             </div>
             <CardDescription>
-              Your research is securely registered in the Graduate School Databank.
+              {archive.reviewStatus === "PENDING_REVIEW"
+                ? "Your approved manuscript has been received and is awaiting validation by the Graduate School Office."
+                : archive.reviewStatus === "PUBLISHED"
+                  ? "Validated and published in the EARIST Research Repository."
+                  : "Validated and safely archived in the Graduate School Records."}
             </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-4 text-sm">
+
+          <CardContent className="space-y-5 pt-5 text-sm">
             <div>
-              <p className="text-xs font-semibold text-(--earist-secondary)">Official Research Title</p>
-              <p className="break-words font-medium text-base text-(--earist-primary)">
-                {data.archive.officialTitle}
+              <p className="text-xs font-semibold text-gray-500 uppercase">
+                Final Submitted Research Title
+              </p>
+              <p className="mt-1 text-base font-bold text-[#333333]">
+                {archive.submittedTitle || archive.officialTitle}
+              </p>
+              {archive.titleRevised && archive.officialTitle && (
+                <p className="mt-1.5 rounded-lg border border-amber-200 bg-amber-50/70 px-3 py-1.5 text-xs text-amber-900">
+                  <strong>Defended Title (Final Defense):</strong>{" "}
+                  {archive.officialTitle}
+                </p>
+              )}
+              <p className="mt-1.5 text-xs text-gray-500">
+                Submitted {formatReadableDate(archive.registeredAt)}
+                {archive.publishedAt
+                  ? ` · Published ${formatReadableDate(archive.publishedAt)}`
+                  : ""}
               </p>
             </div>
 
-            <p className="text-xs text-(--earist-body-text)">
-              Registered at: {formatDate(data.archive.registeredAt)}
-            </p>
-
-            {data.archive.abstract && (
+            {archive.abstract && (
               <div>
-                <p className="text-xs font-semibold text-(--earist-secondary)">Abstract</p>
-                <p className="break-words text-xs text-(--earist-body-text) leading-relaxed mt-1 bg-(--earist-surface-gray)/40 p-3 rounded border">
-                  {data.archive.abstract}
+                <p className="text-xs font-semibold text-gray-500 uppercase">
+                  Abstract
+                </p>
+                <p className="mt-1.5 rounded-lg border border-gray-200 bg-gray-50/70 p-3.5 text-xs leading-relaxed text-[#333333] whitespace-pre-wrap">
+                  {archive.abstract}
                 </p>
               </div>
             )}
 
-            {data.archive.keywords && (
+            {archive.keywords && (
               <div>
-                <p className="text-xs font-semibold text-(--earist-secondary)">Keywords</p>
-                <div className="flex flex-wrap gap-1.5 mt-1">
-                  {data.archive.keywords.split(",").map((kw, i) => (
-                    <Badge key={i} variant="outline" className="text-xs">
-                      {kw.trim()}
-                    </Badge>
-                  ))}
+                <p className="text-xs font-semibold text-gray-500 uppercase">
+                  Keywords
+                </p>
+                <div className="mt-1.5 flex flex-wrap gap-1.5">
+                  {archive.keywords
+                    .split(",")
+                    .map((k) => k.trim())
+                    .filter(Boolean)
+                    .map((kw, i) => (
+                      <Badge key={i} variant="outline" className="text-xs">
+                        {kw}
+                      </Badge>
+                    ))}
                 </div>
               </div>
             )}
 
-            {/* Document Download Section for the author */}
-            <div className="pt-2 border-t space-y-2">
-              <p className="text-xs font-semibold text-(--earist-secondary)">Your Archival Files</p>
-              <div className="flex flex-wrap gap-2">
-                <a
-                  href={`/api/documents/elibrary-manuscript/${data.archive.id}/file`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <Button variant="outline" size="sm" className="text-xs gap-1.5">
-                    <Download className="h-3.5 w-3.5" />
-                    Download Final Manuscript
-                  </Button>
-                </a>
-                <a
-                  href={`/api/documents/elibrary-respondent-data/${data.archive.id}/file`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                >
-                  <Button variant="outline" size="sm" className="text-xs gap-1.5">
-                    <Download className="h-3.5 w-3.5" />
-                    Download Respondent Dataset
-                  </Button>
-                </a>
-              </div>
-            </div>
-
-            <div className="rounded-lg bg-(--earist-surface-gray) p-3 text-xs text-(--earist-body-text) space-y-1">
-              <p className="font-semibold text-(--earist-secondary)">Next Step: Institutional Publication Review</p>
-              <p>
-                The Graduate School Administrator will review your submitted archival manuscript and metadata.
-                Once approved, the publication projection will become discoverable in the public Research Repository.
+            {/* Submitted Files */}
+            <div className="space-y-2.5 border-t border-gray-100 pt-4">
+              <p className="text-xs font-semibold text-gray-500 uppercase">
+                Submitted Files
               </p>
+
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {archive.hasManuscript && (
+                  <div className="flex items-center justify-between gap-2 rounded-xl border border-gray-200 bg-white p-3.5">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <FileText className="h-4 w-4 shrink-0 text-[#e02b20]" />
+                      <div className="min-w-0">
+                        <p className="text-xs font-semibold text-[#333333]">
+                          Approved Final Manuscript
+                        </p>
+                        <p className="truncate text-[11px] text-gray-500">
+                          {archive.manuscriptFilename ?? "Final Manuscript.pdf"}
+                        </p>
+                      </div>
+                    </div>
+                    <div className="flex shrink-0 gap-1">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="h-8 px-2 text-xs"
+                        onClick={() =>
+                          handleOpenViewer(
+                            `/api/documents/elibrary-manuscript/${archive.id}/file`,
+                            "Approved Final Manuscript",
+                          )
+                        }
+                      >
+                        <Eye className="h-3.5 w-3.5" />
+                      </Button>
+                      <a
+                        href={`/api/documents/elibrary-manuscript/${archive.id}/file`}
+                        download
+                      >
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="h-8 px-2 text-xs"
+                        >
+                          <Download className="h-3.5 w-3.5" />
+                        </Button>
+                      </a>
+                    </div>
+                  </div>
+                )}
+
+                {archive.hasInstrument && (
+                  <div className="flex items-center justify-between gap-2 rounded-xl border border-purple-200 bg-purple-50/40 p-3.5">
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <ClipboardList className="h-4 w-4 shrink-0 text-purple-700" />
+                      <div className="min-w-0">
+                        <p className="truncate text-xs font-semibold text-[#333333]">
+                          {archive.instrumentTitle ||
+                            formatInstrumentType(archive.instrumentType)}
+                        </p>
+                        <p className="truncate text-[11px] text-gray-500">
+                          {archive.instrumentFilename ?? "Research Instrument"}
+                        </p>
+                      </div>
+                    </div>
+                    <a
+                      href={`/api/documents/elibrary-instrument/${archive.id}/file`}
+                      download
+                    >
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="h-8 px-2 text-xs"
+                      >
+                        <Download className="h-3.5 w-3.5" />
+                      </Button>
+                    </a>
+                  </div>
+                )}
+              </div>
             </div>
           </CardContent>
         </Card>
       )}
+
+      <DocumentViewer
+        open={viewerOpen}
+        onOpenChange={setViewerOpen}
+        fetchUrl={viewerUrl}
+        title={viewerTitle}
+      />
     </div>
   );
 }

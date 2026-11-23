@@ -7,25 +7,28 @@ function sendDatabankError(res: Response, error: any): void {
   res.status(error?.statusCode || 400).json({ error: error.message });
 }
 
+function extractArchiveFiles(req: Request) {
+  const files = req.files as
+    | { [fieldname: string]: Express.Multer.File[] }
+    | undefined;
+  return {
+    manuscript: files?.manuscript?.[0],
+    certifications: files?.certifications?.[0],
+    instruments: files?.instruments?.[0],
+    respondentData: files?.respondentData?.[0],
+  };
+}
+
 /**
- * DL-10: Databank is the private archival surface. Repository publication is a
- * separate service/API (`/repository`). The legacy public read aliases below
- * delegate to the safe Repository publication service so they can never expose
- * a private archive or vary their payload by caller role. The legacy
- * publication *mutation* routes were removed; Admin publishes through
- * `/repository/admin/entries/:id/publish|unpublish`.
+ * DL-10 + Objective 4: Databank is the private archival surface. Repository publication
+ * is a separate service/API (`/repository`).
  */
 export class DatabankController {
   private service = new DatabankService();
   private archiveService = new DatabankArchiveService();
   private publicationService = new RepositoryPublicationService();
 
-  /**
-   * DEPRECATED alias of `POST /databank/archive`.
-   * The legacy JSON contract accepted client-controlled thesisId/title/paths;
-   * those authority fields are now ignored. Only safe private metadata
-   * (abstract/keywords) is considered, and ownership comes from the JWT.
-   */
+  /** DEPRECATED alias of `POST /databank/archive`. */
   createEntry = async (req: Request, res: Response) => {
     try {
       const userId = (req as any).user?.userId;
@@ -33,19 +36,17 @@ export class DatabankController {
         res.status(401).json({ error: "Unauthorized" });
         return;
       }
-      const files = req.files as { [fieldname: string]: Express.Multer.File[] } | undefined;
       const result = await this.archiveService.registerArchive(
         userId,
         {
+          finalTitle: req.body?.finalTitle,
           abstract: req.body?.abstract,
           keywords: req.body?.keywords,
+          instrumentTitle: req.body?.instrumentTitle,
+          instrumentType: req.body?.instrumentType,
+          useFinalDefenseManuscript: req.body?.useFinalDefenseManuscript,
         },
-        {
-          manuscript: files?.manuscript?.[0],
-          certifications: files?.certifications?.[0],
-          instruments: files?.instruments?.[0],
-          respondentData: files?.respondentData?.[0],
-        },
+        extractArchiveFiles(req),
       );
       res.status(201).json(result);
     } catch (error: any) {
@@ -76,21 +77,44 @@ export class DatabankController {
         res.status(401).json({ error: "Unauthorized" });
         return;
       }
-      const files = req.files as { [fieldname: string]: Express.Multer.File[] } | undefined;
       const result = await this.archiveService.registerArchive(
         userId,
         {
+          finalTitle: req.body?.finalTitle,
           abstract: req.body?.abstract,
           keywords: req.body?.keywords,
+          instrumentTitle: req.body?.instrumentTitle,
+          instrumentType: req.body?.instrumentType,
+          useFinalDefenseManuscript: req.body?.useFinalDefenseManuscript,
         },
-        {
-          manuscript: files?.manuscript?.[0],
-          certifications: files?.certifications?.[0],
-          instruments: files?.instruments?.[0],
-          respondentData: files?.respondentData?.[0],
-        },
+        extractArchiveFiles(req),
       );
       res.status(201).json(result);
+    } catch (error: any) {
+      sendDatabankError(res, error);
+    }
+  };
+
+  /** STUDENT: revise & resubmit an archive returned with REVISION_REQUIRED. */
+  resubmitArchive = async (req: Request, res: Response) => {
+    try {
+      const userId = (req as any).user?.userId;
+      if (!userId) {
+        res.status(401).json({ error: "Unauthorized" });
+        return;
+      }
+      const result = await this.archiveService.resubmitArchive(
+        userId,
+        {
+          finalTitle: req.body?.finalTitle,
+          abstract: req.body?.abstract,
+          keywords: req.body?.keywords,
+          instrumentTitle: req.body?.instrumentTitle,
+          instrumentType: req.body?.instrumentType,
+        },
+        extractArchiveFiles(req),
+      );
+      res.json(result);
     } catch (error: any) {
       sendDatabankError(res, error);
     }
@@ -107,10 +131,7 @@ export class DatabankController {
     }
   };
 
-  /**
-   * DEPRECATED alias of `GET /repository`. Delegates to the safe publication
-   * service; the payload is identical regardless of authentication.
-   */
+  /** DEPRECATED alias of `GET /repository`. */
   searchPublic = async (req: Request, res: Response) => {
     try {
       const query = typeof req.query.q === "string" ? req.query.q : undefined;
@@ -121,10 +142,7 @@ export class DatabankController {
     }
   };
 
-  /**
-   * DEPRECATED alias of `GET /repository/:id`. A private/unpublished archive is
-   * indistinguishable from a missing one (404).
-   */
+  /** DEPRECATED alias of `GET /repository/:id`. */
   getEntryById = async (req: Request, res: Response) => {
     try {
       const id = req.params.id as string;

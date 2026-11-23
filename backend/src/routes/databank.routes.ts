@@ -13,18 +13,14 @@ const databankUpload = secureUpload("databank-archive").fields([
   { name: "respondentData", maxCount: 1 },
 ]);
 
-// 1. DEPRECATED public read aliases.
-//    These MUST delegate to the canonical /repository publication service so
-//    they can never expose a private archive or vary their payload by caller
-//    role. They no longer use optional authentication.
+// 1. DEPRECATED public read aliases -> delegate to canonical /repository service
 router.get("/public", controller.searchPublic);
 router.get("/public/:id", controller.getEntryById);
 
-// 2. Legacy ADMIN archive list. Publication mutations are NOT served here;
-//    Admin publishes through /repository/admin/entries/:id/publish|unpublish.
+// 2. Legacy ADMIN archive list
 router.get("/", authenticateJWT, requireRole(["ADMIN"]), controller.getAllEntries);
 
-// 3. Protected Student archive routes (DL-9 — private Databank registration)
+// 3. Protected Student archive routes (DL-9 + Objective 4)
 router.get(
   "/archive/me",
   authenticateJWT,
@@ -38,9 +34,15 @@ router.post(
   databankUpload,
   controller.registerArchive,
 );
+router.put(
+  "/archive",
+  authenticateJWT,
+  requireRole(["STUDENT"]),
+  databankUpload,
+  controller.resubmitArchive,
+);
 
-// DEPRECATED compatibility alias: delegates to the safe archive contract and
-// ignores any client-supplied thesisId/title/path authority fields.
+// DEPRECATED compatibility alias
 router.post(
   "/",
   authenticateJWT,

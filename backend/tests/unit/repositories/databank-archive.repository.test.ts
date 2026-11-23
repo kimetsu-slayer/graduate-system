@@ -33,17 +33,19 @@ describe("DL-9 DatabankArchiveRepository", () => {
 
     expect(prismaMock.eLibrary.create).toHaveBeenCalledWith(
       expect.objectContaining({
-        data: {
+        data: expect.objectContaining({
           thesisId: "thesis-1",
           title: "Official Title",
           abstract: "a",
           keywords: "k",
           fullPaperPath: null,
           respondentDataPath: null,
+          reviewStatus: "PENDING_REVIEW",
+          reviewRemarks: null,
           isPublic: false,
           publishedAt: null,
           approvedById: null,
-        },
+        }),
       }),
     );
   });

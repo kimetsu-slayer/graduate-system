@@ -40,6 +40,8 @@ export type IntegrityIssueSource =
   | "COR_UPLOAD"
   | "THESIS_DOCUMENT"
   | "EXAM_MEDIA"
+  | "MEMO_ATTACHMENT"
+  | "REPOSITORY_ARTIFACT"
   | "PHYSICAL_OBJECT";
 
 export interface IntegrityIssueDto {
@@ -205,15 +207,25 @@ export class StorageHealthService {
 
     try {
       const prefixes = MANAGED_STORAGE_PREFIXES;
-      const [listing, corRows, thesisRows, legacyCor, legacyThesis, examMedia] =
-        await Promise.all([
-          this.diagnostics.listManagedObjects(prefixes),
-          this.repo.listManagedCorUploads(),
-          this.repo.listManagedThesisDocuments(),
-          this.repo.listLegacyCorUploads(),
-          this.repo.listLegacyThesisDocuments(),
-          this.repo.listManagedExamMedia(),
-        ]);
+      const [
+        listing,
+        corRows,
+        thesisRows,
+        legacyCor,
+        legacyThesis,
+        examMedia,
+        memoAttachments,
+        repositoryFiles,
+      ] = await Promise.all([
+        this.diagnostics.listManagedObjects(prefixes),
+        this.repo.listManagedCorUploads(),
+        this.repo.listManagedThesisDocuments(),
+        this.repo.listLegacyCorUploads(),
+        this.repo.listLegacyThesisDocuments(),
+        this.repo.listManagedExamMedia(),
+        this.repo.listManagedMemoAttachments?.() ?? Promise.resolve([]),
+        this.repo.listManagedRepositoryFiles?.() ?? Promise.resolve([]),
+      ]);
 
       const issues: IntegrityIssueDto[] = [];
       const summary = emptySummary();
@@ -235,7 +247,14 @@ export class StorageHealthService {
 
       const inspect = async (
         row: ManagedReferenceInput,
-        source: Extract<IntegrityIssueSource, "COR_UPLOAD" | "THESIS_DOCUMENT" | "EXAM_MEDIA">,
+        source: Extract<
+          IntegrityIssueSource,
+          | "COR_UPLOAD"
+          | "THESIS_DOCUMENT"
+          | "EXAM_MEDIA"
+          | "MEMO_ATTACHMENT"
+          | "REPOSITORY_ARTIFACT"
+        >,
       ): Promise<void> => {
         const key = row.storageKey;
         if (!key) return;
@@ -317,6 +336,10 @@ export class StorageHealthService {
       for (const row of corRows) await inspect(row, "COR_UPLOAD");
       for (const row of thesisRows) await inspect(row, "THESIS_DOCUMENT");
       for (const row of examMedia) await inspect(row, "EXAM_MEDIA");
+      for (const row of memoAttachments) await inspect(row, "MEMO_ATTACHMENT");
+      for (const row of repositoryFiles) {
+        await inspect(row, "REPOSITORY_ARTIFACT");
+      }
 
       for (const [key, count] of keyUsage) {
         if (count > 1) {

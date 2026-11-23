@@ -97,6 +97,10 @@ describe("DL-10 RepositoryPublicationRepository", () => {
         isPublic: true,
         publishedAt,
         approvedById: "admin-9",
+        reviewStatus: "PUBLISHED",
+        reviewRemarks: null,
+        reviewedById: "admin-9",
+        reviewedAt: publishedAt,
       },
     });
   });
@@ -109,11 +113,14 @@ describe("DL-10 RepositoryPublicationRepository", () => {
 
     expect(prismaMock.eLibrary.updateMany).toHaveBeenCalledWith({
       where: { id: "elib-1", isPublic: true },
-      data: { isPublic: false },
+      data: {
+        isPublic: false,
+        reviewStatus: "APPROVED_PRIVATE",
+      },
     });
   });
 
-  it("getPublicationState reads only id + isPublic", async () => {
+  it("getPublicationState reads minimal publication and review state", async () => {
     prismaMock.eLibrary.findUnique.mockResolvedValue(null);
     const repo = new RepositoryPublicationRepository();
 
@@ -121,7 +128,17 @@ describe("DL-10 RepositoryPublicationRepository", () => {
 
     expect(prismaMock.eLibrary.findUnique).toHaveBeenCalledWith({
       where: { id: "elib-1" },
-      select: { id: true, isPublic: true },
+      select: {
+        id: true,
+        isPublic: true,
+        reviewStatus: true,
+        title: true,
+        thesis: {
+          select: {
+            student: { select: { userId: true } },
+          },
+        },
+      },
     });
   });
 

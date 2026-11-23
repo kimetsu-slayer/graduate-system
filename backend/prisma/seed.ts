@@ -7,6 +7,7 @@ import {
   assignMissingStudentCurriculumVersions,
   reconcileAuthoritativeCurricula,
 } from "../src/config/earist-curriculum-catalog";
+import { reconcileOfficialLandingAnnouncements } from "../src/config/official-announcements.seed";
 import {
   ensureSyntheticPdf,
   getSyntheticSignatureDataUrl,
@@ -3253,6 +3254,11 @@ async function seedEssayGradingReviewFixture(
   console.log("UIUX essay-grading review fixture ready.");
   console.log(`  Applicant : ${FIXTURE_EMAIL} (password123) -> MBA`);
   console.log(`  Pinnacle  : ${FIXTURE_PINNACLE}`);
+
+  const newsSync = await reconcileOfficialLandingAnnouncements(prisma);
+  console.log(
+    `Reconciled official EARIST landing announcements (created: ${newsSync.created}, skipped: ${newsSync.skipped}).`,
+  );
 }
 
 main()

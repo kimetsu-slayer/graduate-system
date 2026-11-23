@@ -11,7 +11,55 @@ interface ModelConfig {
     fileField: string;
     include?: Record<string, any>;
     getOwnerId: (record: any) => string | null;
-    getExtraAuthCheck?: (record: any, userId: string, userRole: string) => boolean;
+    getExtraAuthCheck?: (
+        record: any,
+        userId: string,
+        userRole: string
+    ) => boolean | Promise<boolean>;
+}
+
+async function canUserAccessMemoRecord(
+    memo: {
+        createdById?: string | null;
+        targetAudience?: string | null;
+        programId?: string | null;
+        isPublic?: boolean;
+        isArchived?: boolean;
+    } | null | undefined,
+    userId: string,
+    userRole: string,
+): Promise<boolean> {
+    if (!memo) return false;
+    if (userRole === "ADMIN" || memo.createdById === userId) return true;
+    if (memo.isArchived) return false;
+    if (memo.isPublic) return true;
+
+    if (memo.targetAudience === "ALL") {
+        return userRole === "STUDENT" || userRole === "FACULTY" || userRole === "PANELIST";
+    }
+    if (memo.targetAudience === "PANELISTS") {
+        return userRole === "FACULTY" || userRole === "PANELIST";
+    }
+    if (memo.targetAudience === "STUDENTS") {
+        if (userRole !== "STUDENT") return false;
+        const student = await prisma.student.findUnique({
+            where: { userId },
+            select: { admissionStatus: true },
+        });
+        return student?.admissionStatus === "ENROLLED";
+    }
+    if (memo.targetAudience === "PROGRAM") {
+        if (userRole !== "STUDENT" || !memo.programId) return false;
+        const student = await prisma.student.findUnique({
+            where: { userId },
+            select: { programId: true, admissionStatus: true },
+        });
+        return (
+            student?.admissionStatus === "ENROLLED" &&
+            student.programId === memo.programId
+        );
+    }
+    return false;
 }
 
 /**
@@ -344,7 +392,26 @@ const MODEL_REGISTRY: Record<string, ModelConfig> = {
         fileField: "attachmentUrl",
         include: {},
         getOwnerId: (r) => r.createdById ?? null,
-        getExtraAuthCheck: (record) => !record.isArchived,
+        getExtraAuthCheck: (record, userId, userRole) =>
+            canUserAccessMemoRecord(record, userId, userRole),
+    },
+    "memo-attachment": {
+        prismaModel: "memoAttachment",
+        fileField: "storageKey",
+        include: {
+            memo: {
+                select: {
+                    createdById: true,
+                    targetAudience: true,
+                    programId: true,
+                    isPublic: true,
+                    isArchived: true,
+                },
+            },
+        },
+        getOwnerId: (r) => r.memo?.createdById ?? null,
+        getExtraAuthCheck: (record, userId, userRole) =>
+            canUserAccessMemoRecord(record.memo, userId, userRole),
     },
     "elibrary-manuscript": {
         prismaModel: "eLibrary",
@@ -361,11 +428,61 @@ const MODEL_REGISTRY: Record<string, ModelConfig> = {
         getOwnerId: (r) => r.thesis?.student?.user?.id ?? null,
         getExtraAuthCheck: (record, _userId, userRole) => {
             // Any active authenticated student, faculty/panelist, or admin can stream a published manuscript
-            if (record.isPublic && (userRole === "STUDENT" || userRole === "FACULTY" || userRole === "PANELIST" || userRole === "ADMIN")) {
+            if (
+                record.isPublic &&
+                (userRole === "STUDENT" ||
+                    userRole === "FACULTY" ||
+                    userRole === "PANELIST" ||
+                    userRole === "ADMIN")
+            ) {
                 return true;
             }
             return false;
         },
+    },
+    "elibrary-instrument": {
+        prismaModel: "eLibrary",
+        fileField: "instrumentStorageKey",
+        include: {
+            thesis: {
+                include: {
+                    student: {
+                        include: { user: true },
+                    },
+                },
+            },
+        },
+        getOwnerId: (r) => r.thesis?.student?.user?.id ?? null,
+        getExtraAuthCheck: (record, _userId, userRole) => {
+            // Same institutional sign-in policy as approved manuscripts:
+            // published research instruments are accessible to signed-in EARIST members.
+            if (
+                record.isPublic &&
+                (userRole === "STUDENT" ||
+                    userRole === "FACULTY" ||
+                    userRole === "PANELIST" ||
+                    userRole === "ADMIN")
+            ) {
+                return true;
+            }
+            return false;
+        },
+    },
+    "elibrary-certification": {
+        prismaModel: "eLibrary",
+        fileField: "certificationStorageKey",
+        include: {
+            thesis: {
+                include: {
+                    student: {
+                        include: { user: true },
+                    },
+                },
+            },
+        },
+        getOwnerId: (r) => r.thesis?.student?.user?.id ?? null,
+        // STRICT INTERNAL VERIFICATION ONLY: Owner or Admin only
+        getExtraAuthCheck: () => false,
     },
     "elibrary-respondent-data": {
         prismaModel: "eLibrary",
@@ -380,7 +497,7 @@ const MODEL_REGISTRY: Record<string, ModelConfig> = {
             },
         },
         getOwnerId: (r) => r.thesis?.student?.user?.id ?? null,
-        // STRICT PRIVACY: only owner or Admin can stream raw respondent datasets
+        // STRICT PRIVACY (RA 10173): only owner or Admin can stream raw respondent datasets
         getExtraAuthCheck: () => false,
     },
 };
@@ -419,7 +536,9 @@ export class DocumentService {
         // Permission check: owner or authorized role
         const isOwner = config.getOwnerId(record) === userId;
         const isAdmin = userRole === "ADMIN";
-        const hasExtraAuth = config.getExtraAuthCheck?.(record, userId, userRole) ?? false;
+        const hasExtraAuth = await Promise.resolve(
+            config.getExtraAuthCheck?.(record, userId, userRole) ?? false,
+        );
 
         if (!isOwner && !isAdmin && !hasExtraAuth) {
             // Log unauthorized access attempt
@@ -443,11 +562,23 @@ export class DocumentService {
                 ? (record as any).aiReportStorageKey ?? null
                 : modelType === "plagiarism-result"
                   ? (record as any).reportStorageKey ?? (record as any).storageKey ?? null
-                  : (record as any).storageKey ?? null;
+                  : modelType === "elibrary-manuscript"
+                    ? (record as any).manuscriptStorageKey ?? null
+                    : modelType === "elibrary-instrument"
+                      ? (record as any).instrumentStorageKey ?? null
+                      : modelType === "elibrary-certification"
+                        ? (record as any).certificationStorageKey ?? null
+                        : modelType === "elibrary-respondent-data"
+                          ? (record as any).respondentDataStorageKey ?? null
+                          : (record as any).storageKey ?? null;
 
         const resolvedPath = await storageService.resolveReadPath({
             storageKey: effectiveStorageKey,
-            filePath: record[config.fileField] ?? null,
+            filePath:
+                modelType === "elibrary-instrument" ||
+                modelType === "elibrary-certification"
+                    ? null
+                    : (record[config.fileField] ?? null),
         });
 
         // Prefer stored verified MIME/original filename; fall back for legacy.
@@ -456,14 +587,38 @@ export class DocumentService {
                 ? { ...record, verifiedMimeType: (record as any).reportMimeType }
                 : modelType === "plagiarism-ai-report"
                   ? { ...record, verifiedMimeType: "application/pdf" }
-                  : record;
+                  : modelType === "elibrary-manuscript"
+                    ? {
+                          ...record,
+                          verifiedMimeType: (record as any).manuscriptMimeType ?? "application/pdf",
+                          originalFilename: (record as any).manuscriptFilename ?? null,
+                      }
+                    : modelType === "elibrary-instrument"
+                      ? {
+                            ...record,
+                            verifiedMimeType: (record as any).instrumentMimeType ?? null,
+                            originalFilename: (record as any).instrumentFilename ?? null,
+                        }
+                      : modelType === "elibrary-certification"
+                        ? {
+                              ...record,
+                              verifiedMimeType: (record as any).certificationMimeType ?? "application/pdf",
+                              originalFilename: (record as any).certificationFilename ?? null,
+                          }
+                        : modelType === "elibrary-respondent-data"
+                          ? {
+                                ...record,
+                                verifiedMimeType: (record as any).respondentDataMimeType ?? null,
+                                originalFilename: (record as any).respondentDataFilename ?? null,
+                            }
+                          : record;
         const mimeType = storageService.pickMimeType(mimeRecord, resolvedPath);
         const originalFilename =
             modelType === "plagiarism-result"
                 ? `strike-similarity-report-${id}.${mimeType.includes("html") ? "html" : "pdf"}`
                 : modelType === "plagiarism-ai-report"
                   ? `strike-ai-report-${id}.pdf`
-                  : storageService.pickOriginalFilename(record, resolvedPath);
+                  : storageService.pickOriginalFilename(mimeRecord, resolvedPath);
 
         // Log successful document view (best-effort)
         await prisma.auditLog.create({
