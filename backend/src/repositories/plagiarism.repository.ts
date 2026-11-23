@@ -222,7 +222,6 @@ export class PlagiarismRepository {
     const where: Prisma.ThesisRecordWhereInput = {
       OR: [
         { plagiarismResults: { some: {} } },
-        { thesisDocuments: { some: { docType: "FINAL_MANUSCRIPT" } } },
         { strikeAllowedChecks: { gt: 1 } },
       ],
     };

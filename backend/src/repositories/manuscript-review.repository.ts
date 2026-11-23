@@ -211,8 +211,12 @@ export async function submitManuscriptVersion(params: {
 
 /**
  * Append-only persistence for uploading/replacing a Final Manuscript directly
- * from Step 4 (STRIKE Plagiarism & AI Verification) before Final Adviser Review.
- * Fails closed if Final Adviser Certification is already ISSUED.
+ * from Step 4 (STRIKE Plagiarism & AI Verification).
+ *
+ * Because ThesisDocument is append-only and AdviserCertification remains
+ * immutably bound to its exact `reviewedDocumentId`, allowing a post-defense
+ * manuscript upload here does not mutate any issued Final Adviser Certification
+ * while still letting legacy/post-defense students complete STRIKE verification.
  */
 export async function saveFinalManuscriptForStrike(params: {
   thesisId: string;
@@ -223,18 +227,6 @@ export async function saveFinalManuscriptForStrike(params: {
 
   return prisma.$transaction(async (tx) => {
     await tx.$queryRaw`SELECT thesis_id FROM thesis_records WHERE thesis_id = ${thesisId} FOR UPDATE`;
-
-    const issued = await tx.adviserCertification.findFirst({
-      where: {
-        thesisId,
-        defenseStage: FINAL_MANUSCRIPT_BINDING.certStage,
-        status: "ISSUED",
-      },
-      select: { id: true },
-    });
-    if (issued) {
-      throw new AppError(FINAL_MANUSCRIPT_BINDING.issuedMessage, 409);
-    }
 
     const previousCurrent = await tx.thesisDocument.findFirst({
       where: {

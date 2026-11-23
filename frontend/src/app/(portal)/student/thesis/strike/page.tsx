@@ -77,7 +77,7 @@ export default function StudentStrikePage() {
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [manuscriptTitle, setManuscriptTitle] = useState("");
+  const [showReplaceUpload, setShowReplaceUpload] = useState(false);
   const [confirmSubmitOpen, setConfirmSubmitOpen] = useState(false);
   const [viewerState, setViewerState] = useState<{
     open: boolean;
@@ -139,7 +139,6 @@ export default function StudentStrikePage() {
       const fd = new FormData();
       fd.append("document", selectedFile);
       const effectiveTitle =
-        manuscriptTitle.trim() ||
         status?.currentFinalManuscript?.manuscriptTitle ||
         status?.officialTitle ||
         selectedFile.name.replace(/\.pdf$/i, "");
@@ -156,6 +155,7 @@ export default function StudentStrikePage() {
     },
     onSuccess: async () => {
       setSelectedFile(null);
+      setShowReplaceUpload(false);
       if (fileInputRef.current) fileInputRef.current.value = "";
       toast.success("Chapters 1–5 Final Manuscript PDF uploaded.");
       await refreshAll();
@@ -333,7 +333,7 @@ export default function StudentStrikePage() {
       )}
 
       {!isStepLocked && status && (
-        <div className="space-y-6">
+        <div className="space-y-6 pb-20">
           {/* Policy & Allowance Banner */}
           <Card>
             <CardHeader className="border-b border-gray-100 pb-3">
@@ -677,7 +677,7 @@ export default function StudentStrikePage() {
                       </p>
                       {status.currentFinalManuscript.manuscriptTitle && (
                         <p className="text-gray-600">
-                          Title: {status.currentFinalManuscript.manuscriptTitle}
+                          {status.currentFinalManuscript.manuscriptTitle}
                         </p>
                       )}
                       <p className="text-gray-500">
@@ -691,23 +691,38 @@ export default function StudentStrikePage() {
                       </p>
                     </div>
                   </div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    className="shrink-0 bg-white"
-                    onClick={() =>
-                      setViewerState({
-                        open: true,
-                        url: status.currentFinalManuscript!.documentUrl,
-                        title:
-                          status.currentFinalManuscript!.originalFilename ||
-                          "Current Final Manuscript",
-                      })
-                    }
-                  >
-                    View PDF
-                  </Button>
+                  <div className="flex shrink-0 flex-wrap items-center gap-2">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      className="bg-white"
+                      onClick={() =>
+                        setViewerState({
+                          open: true,
+                          url: status.currentFinalManuscript!.documentUrl,
+                          title:
+                            status.currentFinalManuscript!.originalFilename ||
+                            "Current Final Manuscript",
+                        })
+                      }
+                    >
+                      View PDF
+                    </Button>
+                    {status.canUploadManuscript &&
+                      !status.currentManuscriptCheckedAlready && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="bg-white"
+                          onClick={() => setShowReplaceUpload((prev) => !prev)}
+                        >
+                          <Upload className="mr-1.5 h-3.5 w-3.5" />
+                          {showReplaceUpload ? "Cancel Replace" : "Replace PDF"}
+                        </Button>
+                      )}
+                  </div>
                 </div>
               ) : (
                 <div className="rounded-xl border border-dashed border-gray-300 bg-gray-50/50 p-4 text-xs text-gray-600">
@@ -717,72 +732,59 @@ export default function StudentStrikePage() {
                 </div>
               )}
 
-              {/* Upload / Replace Form */}
-              {status.canUploadManuscript && (
-                <div className="space-y-3 rounded-xl border border-gray-100 bg-white p-4">
-                  <p className="text-xs font-semibold text-[#333333]">
-                    {status.currentFinalManuscript
-                      ? "Upload Revised Chapters 1–5 Final Manuscript (PDF)"
-                      : "Upload Chapters 1–5 Final Manuscript (PDF)"}
-                  </p>
-                  <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-                    <div className="space-y-1">
-                      <Label htmlFor="strike-manuscript-title" className="text-xs">
-                        Manuscript Title
+              {/* Upload / Replace Form — PDF only (no redundant title input) */}
+              {status.canUploadManuscript &&
+                (!status.currentFinalManuscript ||
+                  status.currentManuscriptCheckedAlready ||
+                  showReplaceUpload) && (
+                  <div className="space-y-3 rounded-xl border border-gray-100 bg-white p-4">
+                    <div className="space-y-1.5">
+                      <Label
+                        htmlFor="strike-manuscript-file"
+                        className="text-xs font-semibold text-[#333333]"
+                      >
+                        {status.currentFinalManuscript
+                          ? "Upload Revised Chapters 1–5 Final Manuscript (PDF)"
+                          : "Upload Chapters 1–5 Final Manuscript (PDF)"}
                       </Label>
-                      <Input
-                        id="strike-manuscript-title"
-                        value={manuscriptTitle}
-                        onChange={(e) => setManuscriptTitle(e.target.value)}
-                        placeholder={
-                          status.currentFinalManuscript?.manuscriptTitle ||
-                          status.officialTitle ||
-                          "Enter final manuscript title"
-                        }
-                      />
+                      <div className="flex flex-col gap-2.5 sm:flex-row sm:items-center">
+                        <Input
+                          ref={fileInputRef}
+                          id="strike-manuscript-file"
+                          type="file"
+                          accept="application/pdf,.pdf"
+                          onChange={(e) =>
+                            setSelectedFile(e.target.files?.[0] ?? null)
+                          }
+                          className="sm:flex-1"
+                        />
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          className="shrink-0"
+                          disabled={!selectedFile || uploadMutation.isPending}
+                          onClick={() => uploadMutation.mutate()}
+                        >
+                          {uploadMutation.isPending ? (
+                            <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                          ) : (
+                            <Upload className="mr-1.5 h-3.5 w-3.5" />
+                          )}
+                          {uploadMutation.isPending
+                            ? "Uploading…"
+                            : status.currentFinalManuscript
+                              ? "Upload Revised PDF"
+                              : "Upload PDF"}
+                        </Button>
+                      </div>
                     </div>
-                    <div className="space-y-1">
-                      <Label htmlFor="strike-manuscript-file" className="text-xs">
-                        Final Manuscript File (PDF)
-                      </Label>
-                      <Input
-                        ref={fileInputRef}
-                        id="strike-manuscript-file"
-                        type="file"
-                        accept="application/pdf,.pdf"
-                        onChange={(e) =>
-                          setSelectedFile(e.target.files?.[0] ?? null)
-                        }
-                      />
-                    </div>
-                  </div>
-
-                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <p className="text-[11px] text-gray-500">
-                      Uploading a new revision replaces the active Chapters 1–5
-                      PDF for STRIKE verification.
+                      Only PDF files are accepted. Your existing thesis title is
+                      preserved automatically.
                     </p>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={!selectedFile || uploadMutation.isPending}
-                      onClick={() => uploadMutation.mutate()}
-                    >
-                      {uploadMutation.isPending ? (
-                        <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
-                      ) : (
-                        <Upload className="mr-1.5 h-3.5 w-3.5" />
-                      )}
-                      {uploadMutation.isPending
-                        ? "Uploading…"
-                        : status.currentFinalManuscript
-                          ? "Upload Revised PDF"
-                          : "Upload Final Manuscript"}
-                    </Button>
                   </div>
-                </div>
-              )}
+                )}
 
               {/* Submit to STRIKE Action Row */}
               <div className="flex flex-col gap-3 border-t border-gray-100 pt-4 sm:flex-row sm:items-center sm:justify-between">
