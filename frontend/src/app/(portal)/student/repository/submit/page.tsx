@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
@@ -231,22 +231,18 @@ function FileDropzone({
 export default function DatabankSubmitPage() {
   const queryClient = useQueryClient();
 
-  const [finalTitle, setFinalTitle] = useState("");
-  const [initializedTitleKey, setInitializedTitleKey] = useState<string | null>(
-    null,
-  );
+  // Draft overrides (null = use authoritative server/revision value without effect setState)
+  const [finalTitleDraft, setFinalTitleDraft] = useState<string | null>(null);
+  const [abstractDraft, setAbstractDraft] = useState<string | null>(null);
+  const [keywordsDraft, setKeywordsDraft] = useState<string | null>(null);
+  const [instrumentTypeDraft, setInstrumentTypeDraft] =
+    useState<ResearchInstrumentType | null>(null);
+  const [instrumentTitleDraft, setInstrumentTitleDraft] = useState<
+    string | null
+  >(null);
   const [manuscriptSource, setManuscriptSource] = useState<"UPLOAD" | "REUSE">(
     "UPLOAD",
   );
-  const [abstract, setAbstract] = useState("");
-  const [keywords, setKeywords] = useState("");
-  const [instrumentType, setInstrumentType] = useState<ResearchInstrumentType>(
-    "SURVEY_QUESTIONNAIRE",
-  );
-  const [instrumentTitle, setInstrumentTitle] = useState("");
-  const [initializedRevisionId, setInitializedRevisionId] = useState<
-    string | null
-  >(null);
 
   // Manual & Objective 4 Archival Uploads (Final Manuscript + Optional Instrument)
   const [manuscriptFile, setManuscriptFile] = useState<File | null>(null);
@@ -267,50 +263,34 @@ export default function DatabankSubmitPage() {
     Boolean(data?.archive) &&
     data?.archive?.reviewStatus === "REVISION_REQUIRED";
 
-  // Pre-fill Final Approved Research Title from Final Defense authority (or existing revision)
-  useEffect(() => {
-    const ctx = data?.researchContext;
-    const arch = data?.archive;
-    if (!ctx) return;
-
-    const targetKey =
-      arch && arch.reviewStatus === "REVISION_REQUIRED"
-        ? `rev:${arch.id}`
-        : `ctx:${ctx.thesisId}`;
-
-    if (initializedTitleKey !== targetKey) {
-      const seedTitle =
-        arch && arch.reviewStatus === "REVISION_REQUIRED"
-          ? arch.submittedTitle ?? arch.officialTitle
-          : ctx.officialTitle;
-      setFinalTitle(seedTitle ?? "");
-      setInitializedTitleKey(targetKey);
-    }
-  }, [data?.researchContext, data?.archive, initializedTitleKey]);
-
-  // Pre-fill existing fields once when entering REVISION_REQUIRED mode
-  useEffect(() => {
-    const archive = data?.archive;
-    if (
-      archive &&
-      archive.reviewStatus === "REVISION_REQUIRED" &&
-      initializedRevisionId !== archive.id
-    ) {
-      setFinalTitle(archive.submittedTitle ?? archive.officialTitle ?? "");
-      setAbstract(archive.abstract ?? "");
-      setKeywords(archive.keywords ?? "");
-      setInstrumentType(
-        archive.instrumentType && archive.instrumentType !== "NOT_APPLICABLE"
-          ? archive.instrumentType
-          : "SURVEY_QUESTIONNAIRE",
-      );
-      setInstrumentTitle(archive.instrumentTitle ?? "");
-      setManuscriptSource("UPLOAD");
-      setInitializedRevisionId(archive.id);
-    }
-  }, [data?.archive, initializedRevisionId]);
-
   const defendedTitle = data?.researchContext?.officialTitle ?? "";
+  const seedTitle = isRevisionMode
+    ? data?.archive?.submittedTitle ?? data?.archive?.officialTitle ?? ""
+    : defendedTitle;
+
+  const finalTitle = finalTitleDraft ?? seedTitle;
+  const abstract =
+    abstractDraft ?? (isRevisionMode ? data?.archive?.abstract ?? "" : "");
+  const keywords =
+    keywordsDraft ?? (isRevisionMode ? data?.archive?.keywords ?? "" : "");
+  const instrumentType: ResearchInstrumentType =
+    instrumentTypeDraft ??
+    (isRevisionMode &&
+    data?.archive?.instrumentType &&
+    data.archive.instrumentType !== "NOT_APPLICABLE"
+      ? data.archive.instrumentType
+      : "SURVEY_QUESTIONNAIRE");
+  const instrumentTitle =
+    instrumentTitleDraft ??
+    (isRevisionMode ? data?.archive?.instrumentTitle ?? "" : "");
+
+  const setFinalTitle = (value: string) => setFinalTitleDraft(value);
+  const setAbstract = (value: string) => setAbstractDraft(value);
+  const setKeywords = (value: string) => setKeywordsDraft(value);
+  const setInstrumentType = (value: ResearchInstrumentType) =>
+    setInstrumentTypeDraft(value);
+  const setInstrumentTitle = (value: string) => setInstrumentTitleDraft(value);
+
   const normalizedFinalTitle = finalTitle.replace(/\s+/g, " ").trim();
   const isTitleModified = Boolean(
     defendedTitle &&
@@ -378,10 +358,14 @@ export default function DatabankSubmitPage() {
       });
     },
     onSuccess: () => {
+      setFinalTitleDraft(null);
+      setAbstractDraft(null);
+      setKeywordsDraft(null);
+      setInstrumentTypeDraft(null);
+      setInstrumentTitleDraft(null);
       setManuscriptFile(null);
       setInstrumentsFile(null);
       setManuscriptSource("UPLOAD");
-      setInitializedRevisionId(null);
       queryClient.invalidateQueries({ queryKey: ["databank-archive-context"] });
       toast.success(
         isRevisionMode

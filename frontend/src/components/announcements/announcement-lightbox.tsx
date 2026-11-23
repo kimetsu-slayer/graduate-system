@@ -37,21 +37,45 @@ export function AnnouncementLightbox({
   onClose,
   onPreviewCircular,
 }: AnnouncementLightboxProps) {
-  const [activeIndex, setActiveIndex] = useState(0);
+  const [selection, setSelection] = useState<{
+    memoId: string | null;
+    index: number;
+  }>({ memoId: null, index: 0 });
 
-  useEffect(() => {
-    setActiveIndex(0);
-  }, [memo?.id]);
+  const memoId = memo?.id ?? null;
+  const activeIndex = selection.memoId === memoId ? selection.index : 0;
+
+  const setActiveIndex = (next: number | ((prev: number) => number)) => {
+    setSelection((prev) => {
+      const current = prev.memoId === memoId ? prev.index : 0;
+      const resolved = typeof next === "function" ? next(current) : next;
+      return { memoId, index: resolved };
+    });
+  };
 
   useEffect(() => {
     if (!memo) return;
+    const currentMemoId = memo.id;
+    const totalImages = memo.images.length;
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
-      if (memo.images.length > 1) {
+      if (totalImages > 1) {
         if (e.key === "ArrowLeft") {
-          setActiveIndex((prev) => (prev - 1 + memo.images.length) % memo.images.length);
+          setSelection((prev) => {
+            const current = prev.memoId === currentMemoId ? prev.index : 0;
+            return {
+              memoId: currentMemoId,
+              index: (current - 1 + totalImages) % totalImages,
+            };
+          });
         } else if (e.key === "ArrowRight") {
-          setActiveIndex((prev) => (prev + 1) % memo.images.length);
+          setSelection((prev) => {
+            const current = prev.memoId === currentMemoId ? prev.index : 0;
+            return {
+              memoId: currentMemoId,
+              index: (current + 1) % totalImages,
+            };
+          });
         }
       }
     };

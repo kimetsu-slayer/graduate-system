@@ -9,8 +9,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import { Check, Copy, Quote, BookOpen } from "lucide-react";
+import { Check, Copy, Quote } from "lucide-react";
 import { toast } from "sonner";
 import type { RepositoryPublication } from "@/types";
 
