@@ -47,6 +47,11 @@ import type {
   OralExamCriterionValue,
 } from "../documents/official-defense/oral-exam-criteria/oral-exam-criteria.types";
 import { renderOralExamSummary } from "../documents/official-defense/oral-exam-summary/oral-exam-summary.renderer";
+import { renderCommitteeReport } from "../documents/official-defense/committee-report/committee-report.renderer";
+import type {
+  CommitteeReportRenderInput,
+  CommitteeReportSignatoryInput,
+} from "../documents/official-defense/committee-report/committee-report.types";
 import type {
   OralExamSummaryExaminerRow,
   OralExamSummaryRenderInput,
@@ -57,6 +62,7 @@ import type { PdfImageInput } from "../documents/official-defense/shared/pdf-lay
 import { LEGACY_POINTS_V1 } from "./oral-evaluation.institutional.rules";
 import type {
   DefenseApplicationAssignmentSource,
+  OfficialCommitteeReportDocumentSource,
   OfficialDefenseApplicationDocumentSource,
   OfficialSummaryDocumentSource,
 } from "./official-defense-record.service";
@@ -124,6 +130,13 @@ export interface OfficialDefenseDocumentDeps {
   readonly renderSummary?: (input: OralExamSummaryRenderInput) => Promise<Uint8Array>;
   readonly renderApplication?: (
     input: DefenseApplicationRenderInput,
+  ) => Promise<Uint8Array>;
+  readonly committeeReportRecords?: Pick<
+    OfficialDefenseRecordService,
+    "getCommitteeReportDocumentSource"
+  >;
+  readonly renderCommitteeReport?: (
+    input: CommitteeReportRenderInput,
   ) => Promise<Uint8Array>;
 }
 
@@ -674,6 +687,13 @@ export class OfficialDefenseDocumentService {
   private readonly renderApplication: (
     input: DefenseApplicationRenderInput,
   ) => Promise<Uint8Array>;
+  private readonly committeeReportRecords: Pick<
+    OfficialDefenseRecordService,
+    "getCommitteeReportDocumentSource"
+  >;
+  private readonly renderCommitteeReport: (
+    input: CommitteeReportRenderInput,
+  ) => Promise<Uint8Array>;
 
   constructor(deps: OfficialDefenseDocumentDeps = {}) {
     this.studentApplications = deps.studentApplications ?? new OfficialDefenseRecordService();
@@ -687,6 +707,10 @@ export class OfficialDefenseDocumentService {
     this.render = deps.render ?? renderOralExamCriteria;
     this.renderSummary = deps.renderSummary ?? renderOralExamSummary;
     this.renderApplication = deps.renderApplication ?? renderDefenseApplication;
+    this.committeeReportRecords =
+      deps.committeeReportRecords ?? new OfficialDefenseRecordService();
+    this.renderCommitteeReport =
+      deps.renderCommitteeReport ?? renderCommitteeReport;
   }
 
   async listAdviserCertifications(actor: OfficialDefenseDocumentActor, thesisId?: string, stage?: string) {
@@ -1016,4 +1040,140 @@ export class OfficialDefenseDocumentService {
       kind,
     );
   }
+
+  /**
+   * Generate the finalized Committee Report PDF (interim institutional layout)
+   * for Admin, assigned committee members, or the owning Student.
+   */
+  async generateCommitteeReportPdf(
+    scheduleId: string,
+    actor: OfficialDefenseDocumentActor,
+  ): Promise<{ pdf: Uint8Array; filename: string }> {
+    const source =
+      await this.committeeReportRecords.getCommitteeReportDocumentSource(
+        scheduleId,
+        actor,
+      );
+    const logos = await this.loadLogos();
+    const input = mapCommitteeReportSourceToRenderInput(source, logos);
+
+    try {
+      const pdf = await this.renderCommitteeReport(input);
+      const filename = officialDefenseDocumentFilename(
+        source.studentName,
+        source.defenseType,
+        "committee-report",
+      );
+      return { pdf, filename };
+    } catch (error) {
+      if (error instanceof AppError) throw error;
+      throw new AppError(
+        "The Committee Report PDF could not be generated.",
+        500,
+      );
+    }
+  }
+}
+
+const COMMITTEE_STAGE_DISPLAY: Record<string, string> = {
+  TITLE_DEFENSE: "Title Defense",
+  PROPOSAL_DEFENSE: "Proposal Defense",
+  FINAL_DEFENSE: "Final Defense",
+};
+
+const COMMITTEE_OUTCOME_DISPLAY: Record<string, string> = {
+  PASSED: "Passed",
+  REVISION_REQUIRED: "Revision Required",
+  REDEFENSE_REQUIRED: "Re-defense Required",
+  FAILED: "Failed",
+};
+
+const COMMITTEE_ROLE_DISPLAY: Record<string, string> = {
+  CHAIRMAN: "Chairman",
+  PANELIST: "Panelist",
+  ADVISER: "Adviser",
+  RAPPORTEUR: "Rapporteur",
+  FACILITATOR: "Facilitator",
+  DEAN: "Dean",
+};
+
+function safeFormatDate(value: string | null): string {
+  if (!value) return "—";
+  try {
+    return formatOfficialFormDate(value);
+  } catch {
+    return "—";
+  }
+}
+
+function safeFormatTime(value: string | null): string | null {
+  if (!value) return null;
+  try {
+    return formatOfficialFormTime(value);
+  } catch {
+    return null;
+  }
+}
+
+function safeFormatDateTime(value: string | null): string | null {
+  if (!value) return null;
+  try {
+    return formatOfficialApplicationDateTime(value) || null;
+  } catch {
+    return null;
+  }
+}
+
+function tryDecodeCommitteeSignature(signatureData: string | null): PdfImageInput | null {
+  if (!signatureData || !signatureData.trim().startsWith("data:image/")) {
+    return null;
+  }
+  try {
+    return decodeEvaluatorSignature(signatureData);
+  } catch {
+    return null;
+  }
+}
+
+export function mapCommitteeReportSourceToRenderInput(
+  source: OfficialCommitteeReportDocumentSource,
+  logos: InstitutionalLogos,
+): CommitteeReportRenderInput {
+  const stageLabel =
+    COMMITTEE_STAGE_DISPLAY[source.defenseType] ??
+    source.defenseType.replace(/_/g, " ");
+  const formalResultLabel = source.formalOutcome
+    ? (COMMITTEE_OUTCOME_DISPLAY[source.formalOutcome] ??
+      source.formalOutcome.replace(/_/g, " "))
+    : null;
+
+  const signatories: CommitteeReportSignatoryInput[] = source.signatories.map(
+    (s) => ({
+      name: s.name,
+      roleLabel:
+        COMMITTEE_ROLE_DISPLAY[s.roleAtDefense] ??
+        s.roleAtDefense.replace(/_/g, " "),
+      signature: tryDecodeCommitteeSignature(s.signatureData),
+      signedAtLabel: safeFormatDateTime(s.signedAt),
+    }),
+  );
+
+  return {
+    logos,
+    stageLabel,
+    studentName: source.studentName,
+    studentNumber: source.studentNumber,
+    programName: source.programName,
+    defenseDate: safeFormatDate(source.defenseDate),
+    defenseTime: safeFormatTime(source.defenseTime),
+    venue: source.venue,
+    reportDate: source.reportDate ? safeFormatDate(source.reportDate) : null,
+    preparedByName: source.preparedByName,
+    formalResultLabel,
+    selectedTitle: source.selectedTitle,
+    body: source.body,
+    legacyText: source.legacyText,
+    signatories,
+    finalizedAtLabel: safeFormatDateTime(source.finalizedAt),
+  };
 }

@@ -1160,6 +1160,35 @@ export class ThesisController {
     }
   };
 
+  /** Finalized Committee Report PDF (Admin, assigned committee members, or owning Student). */
+  public getCommitteeReportPdf = async (
+    req: AuthenticatedRequest,
+    res: Response,
+  ): Promise<void> => {
+    try {
+      const userId = req.user?.userId;
+      const accountRole = String(req.user?.role ?? "");
+      if (!userId) {
+        res.status(401).json({ error: "Unauthorized." });
+        return;
+      }
+      const scheduleId = req.params.scheduleId as string;
+      const result = await this.thesisService.generateCommitteeReportPdf(
+        scheduleId,
+        { userId, role: accountRole },
+      );
+      sendPdfResponse(res, result.pdf, result.filename);
+    } catch (error) {
+      if (error instanceof AppError) sendEligibilityError(res, error);
+      else
+        res
+          .status(500)
+          .json({
+            error: "The Committee Report PDF could not be generated.",
+          });
+    }
+  };
+
   /** FORM-INT-3: exact-schedule GS-006/GS-007 Defense Application PDF (ADMIN-only). */
   public getDefenseApplicationPdf = async (
     req: AuthenticatedRequest,

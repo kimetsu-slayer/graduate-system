@@ -22,15 +22,19 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertCircle,
   CheckCircle2,
+  Download,
   Eye,
   FileText,
+  Loader2,
   PencilLine,
   WifiOff,
 } from "lucide-react";
+import { toast } from "sonner";
 
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ApiError, apiClientRequest } from "@/lib/api.client";
+import { downloadOfficialDefensePdf } from "@/lib/official-defense-documents.client";
 import {
   ReportAutosaveConflictError,
   ReportAutosaveController,
@@ -645,7 +649,31 @@ function ReportReadOnly({
   role: string;
 }) {
   const { liveReportPreview } = useReportRealtime();
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
+  const isFinalized =
+    report.reportStatus === "FINALIZED" ||
+    report.reportStatus === "ALL_SIGNED" ||
+    report.reportStatus === "DISTRIBUTED";
   const hasBody = report.hasCollaborativeBody && report.body;
+
+  const handleDownloadPdf = async () => {
+    if (downloadingPdf) return;
+    setDownloadingPdf(true);
+    try {
+      await downloadOfficialDefensePdf(
+        `/thesis/defense/${report.scheduleId}/records/committee-report/pdf`,
+        "Committee-Report.pdf",
+      );
+    } catch (err) {
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : "The Committee Report PDF could not be downloaded.",
+      );
+    } finally {
+      setDownloadingPdf(false);
+    }
+  };
   const legacyText =
     report.legacyContent.decisionsAndRecommendations ??
     report.legacyContent.rapporteurNotes;
@@ -663,27 +691,45 @@ function ReportReadOnly({
   return (
     <div className="h-full overflow-auto p-4">
       <div className="mx-auto w-full max-w-4xl space-y-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <h2 className="flex items-center gap-2 text-base font-bold text-(--earist-primary)">
-            <FileText className="h-5 w-5" /> Committee Report
-          </h2>
-          <StatusBadge status={report.reportStatus} />
-          <span
-            className="inline-flex min-h-5 min-w-[6.75rem] items-center"
-            aria-live="polite"
-          >
-            {livePreview && (
-              <Badge
-                className="bg-amber-100 text-amber-800"
-                title="Live preview — the Rapporteur's current unsaved wording. The saved Committee Report replaces it when available."
-              >
-                Live — unsaved
-                <span className="sr-only">
-                  {" — Rapporteur wording, not the saved Committee Report draft."}
-                </span>
-              </Badge>
-            )}
-          </span>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <h2 className="flex items-center gap-2 text-base font-bold text-(--earist-primary)">
+              <FileText className="h-5 w-5" /> Committee Report
+            </h2>
+            <StatusBadge status={report.reportStatus} />
+            <span
+              className="inline-flex min-h-5 min-w-[6.75rem] items-center"
+              aria-live="polite"
+            >
+              {livePreview && (
+                <Badge
+                  className="bg-amber-100 text-amber-800"
+                  title="Live preview — the Rapporteur's current unsaved wording. The saved Committee Report replaces it when available."
+                >
+                  Live — unsaved
+                  <span className="sr-only">
+                    {" — Rapporteur wording, not the saved Committee Report draft."}
+                  </span>
+                </Badge>
+              )}
+            </span>
+          </div>
+          {isFinalized && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={downloadingPdf}
+              onClick={() => void handleDownloadPdf()}
+            >
+              {downloadingPdf ? (
+                <Loader2 className="mr-1.5 h-4 w-4 animate-spin" aria-hidden="true" />
+              ) : (
+                <Download className="mr-1.5 h-4 w-4" aria-hidden="true" />
+              )}
+              {downloadingPdf ? "Preparing PDF..." : "Download PDF"}
+            </Button>
+          )}
         </div>
 
         <ReportContextBlock report={report} />

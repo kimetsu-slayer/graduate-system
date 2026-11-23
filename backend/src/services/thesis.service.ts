@@ -66,6 +66,10 @@ export class ThesisService {
   generateStudentDefenseApplicationPdf(scheduleId: string, actor: { userId: string; role: string }) {
     return this.officialDocuments.generateStudentDefenseApplicationPdf(scheduleId, actor);
   }
+
+  generateCommitteeReportPdf(scheduleId: string, actor: { userId: string; role: string }) {
+    return this.officialDocuments.generateCommitteeReportPdf(scheduleId, actor);
+  }
   private thesisRepo = new ThesisRepository();
   private oralEvaluation = new OralEvaluationService();
   private defenseAppsRepo = new DefenseApplicationsRepository();
