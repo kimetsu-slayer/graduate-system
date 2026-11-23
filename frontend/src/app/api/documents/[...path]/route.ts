@@ -8,6 +8,7 @@ const ALLOWED_MODEL_TYPES = [
   "rap-report",
   "student-requirement",
   "plagiarism-result",
+  "plagiarism-ai-report",
   "elibrary-manuscript",
   "elibrary-respondent-data",
 ] as const;
@@ -60,13 +61,28 @@ export async function GET(
 
     // For successful responses, stream the body and apply safe document headers
     const contentType = response.headers.get("Content-Type") || "application/octet-stream";
+    const backendDisposition = response.headers.get("Content-Disposition");
+    const backendCsp = response.headers.get("Content-Security-Policy");
+    const isHtml = contentType.toLowerCase().includes("text/html");
+
+    const headers: Record<string, string> = {
+      ...DOCUMENT_HEADERS,
+      "Content-Type": contentType,
+    };
+    if (backendDisposition) {
+      headers["Content-Disposition"] = backendDisposition;
+    } else if (isHtml) {
+      headers["Content-Disposition"] = "attachment";
+    }
+    if (backendCsp) {
+      headers["Content-Security-Policy"] = backendCsp;
+    } else if (isHtml) {
+      headers["Content-Security-Policy"] = "sandbox";
+    }
 
     return new Response(response.body, {
       status: response.status,
-      headers: {
-        ...DOCUMENT_HEADERS,
-        "Content-Type": contentType,
-      },
+      headers,
     });
   } catch {
     return Response.json(

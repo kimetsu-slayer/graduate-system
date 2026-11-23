@@ -304,6 +304,9 @@ describe("PlagiarismService — Strict 1-to-1 Policy, IDOR Defense, and Webhook 
       "PANELIST",
     );
     expect(adviserView.thesisId).toBe("thesis-1");
+    expect(adviserView.currentFinalManuscript?.documentUrl).toBe(
+      "/api/documents/thesis-document/doc-final-1/file",
+    );
 
     // Assigned adviser CANNOT grant re-check (Admin only)
     await expect(

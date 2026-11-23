@@ -344,11 +344,11 @@ export class PlagiarismService {
       hasSimilarityReport,
       reportMimeType: row.reportMimeType,
       similarityReportUrl: hasSimilarityReport
-        ? `/api/documents/plagiarism-result/${row.id}`
+        ? `/api/documents/plagiarism-result/${row.id}/file`
         : null,
       hasAiReport,
       aiReportUrl: hasAiReport
-        ? `/api/documents/plagiarism-ai-report/${row.id}`
+        ? `/api/documents/plagiarism-ai-report/${row.id}/file`
         : null,
       canOpenInteractiveReport:
         row.status === PlagiarismCheckStatus.COMPLETED &&
@@ -479,7 +479,7 @@ export class PlagiarismService {
               : null,
             sizeBytes: currentFinalDoc.sizeBytes,
             checksum: currentFinalDoc.checksum,
-            documentUrl: `/api/documents/thesis-document/${currentFinalDoc.id}`,
+            documentUrl: `/api/documents/thesis-document/${currentFinalDoc.id}/file`,
           }
         : null,
       allowance: {
