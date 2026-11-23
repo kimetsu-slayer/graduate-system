@@ -4,6 +4,7 @@ import {
   AuthenticatedRequest,
   authenticateJWT,
   requireAdminCapability,
+  requireAnyAdminCapability,
   requireRole,
 } from "../middlewares/auth.middleware";
 import { secureUpload } from "../middlewares/upload.middleware";
@@ -69,7 +70,7 @@ export function createPlagiarismRouter(controller = new PlagiarismController()):
     "/health",
     authenticateJWT,
     requireRole(["ADMIN"]),
-    requireAdminCapability("settings.manage"),
+    requireAnyAdminCapability(["defense.applications.manage", "settings.manage"]),
     controller.getHealth,
   );
 
@@ -78,7 +79,7 @@ export function createPlagiarismRouter(controller = new PlagiarismController()):
     "/settings",
     authenticateJWT,
     requireRole(["ADMIN"]),
-    requireAdminCapability("settings.manage"),
+    requireAnyAdminCapability(["defense.applications.manage", "settings.manage"]),
     controller.getSettings,
   );
 
@@ -86,7 +87,7 @@ export function createPlagiarismRouter(controller = new PlagiarismController()):
     "/settings",
     authenticateJWT,
     requireRole(["ADMIN"]),
-    requireAdminCapability("settings.manage"),
+    requireAnyAdminCapability(["defense.applications.manage", "settings.manage"]),
     controller.updateSettings,
   );
 

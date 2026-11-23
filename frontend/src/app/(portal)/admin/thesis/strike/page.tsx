@@ -2,7 +2,12 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  keepPreviousData,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { toast } from "sonner";
 import { apiClientRequest } from "@/lib/api.client";
 import {
@@ -20,6 +25,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { DocumentViewer } from "@/components/ui/document-viewer";
+import { StrikePolicySettingsModal } from "@/components/thesis/strike-policy-settings-modal";
 import {
   Dialog,
   DialogContent,
@@ -47,6 +53,7 @@ import {
   RefreshCw,
   RotateCcw,
   Search,
+  Settings2,
   ShieldCheck,
   XCircle,
 } from "lucide-react";
@@ -71,6 +78,7 @@ export default function AdminStrikeVerificationPage() {
   const [filter, setFilter] = useState<FilterKey>("ALL");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
+  const [policyModalOpen, setPolicyModalOpen] = useState(false);
 
   const [recheckTarget, setRecheckTarget] =
     useState<AdminStrikeQueueItem | null>(null);
@@ -81,7 +89,7 @@ export default function AdminStrikeVerificationPage() {
     title: string;
   }>({ open: false, url: "", title: "" });
 
-  const { data, isLoading, isError, refetch } =
+  const { data, isLoading, isFetching, isError, refetch } =
     useQuery<AdminStrikeQueueResponse>({
       queryKey: [...strikeAdminQueueQueryKey, filter, search, page],
       queryFn: async () => {
@@ -95,6 +103,7 @@ export default function AdminStrikeVerificationPage() {
           `/thesis/plagiarism/admin/queue?${qs.toString()}`,
         )) as AdminStrikeQueueResponse;
       },
+      placeholderData: keepPreviousData,
       refetchInterval: (q) => {
         const d = q.state.data as AdminStrikeQueueResponse | undefined;
         return (d?.summary.processing ?? 0) > 0 ? 20_000 : false;
@@ -170,87 +179,139 @@ export default function AdminStrikeVerificationPage() {
     recheckGranted: 0,
   };
 
+  const selectFilter = (next: FilterKey) => {
+    setFilter(next);
+    setPage(1);
+  };
+
   return (
     <div className="space-y-6">
       <PageHeader
         title="STRIKE Plagiarism & AI Verification"
-        description="Monitor Final Manuscript similarity scores, AI-generated content indicators, and approve audited re-check grants under the strict 1-to-1 student policy."
+        description="Monitor Final Manuscript similarity scores, AI-generated content reports, and approve audited re-check grants under the strict 1-to-1 student policy."
         actions={
           <div className="flex items-center gap-2">
-            <Link
-              href="/admin/settings"
-              className="inline-flex items-center rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-semibold text-[#333333] hover:bg-gray-50"
-            >
-              STRIKE Policy Settings
-            </Link>
             <Button
               type="button"
               variant="outline"
               size="sm"
+              onClick={() => setPolicyModalOpen(true)}
+            >
+              <Settings2 className="mr-1.5 h-3.5 w-3.5 text-[#e02b20]" />
+              STRIKE Policy Settings
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={isFetching}
               onClick={() => void refetch()}
             >
-              <RefreshCw className="mr-1.5 h-3.5 w-3.5" />
+              <RefreshCw
+                className={`mr-1.5 h-3.5 w-3.5 ${isFetching ? "animate-spin" : ""}`}
+              />
               Refresh
             </Button>
           </div>
         }
       />
 
-      {/* KPI Row */}
+      {/* KPI Row — stable across tab switches via keepPreviousData */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
-        <Card>
-          <CardContent className="p-4">
-            <p className="text-xs font-medium text-gray-500">Total Tracked</p>
-            <p className="mt-1 text-2xl font-bold text-[#333333]">
-              {summary.total}
-            </p>
-            <p className="text-[11px] text-gray-500">
-              Threshold: &lt; {data?.policy.similarityThreshold ?? 20}%
-            </p>
-          </CardContent>
-        </Card>
+        <button
+          type="button"
+          onClick={() => selectFilter("ALL")}
+          className="text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02b20] rounded-xl"
+        >
+          <Card
+            className={`transition-colors hover:border-gray-300 ${
+              filter === "ALL" ? "border-gray-300" : ""
+            }`}
+          >
+            <CardContent className="p-4">
+              <p className="text-xs font-medium text-gray-500">Total Tracked</p>
+              <p className="mt-1 text-2xl font-bold text-[#333333]">
+                {summary.total}
+              </p>
+              <p className="text-[11px] text-gray-500">
+                Threshold: &lt; {data?.policy.similarityThreshold ?? 20}% ·{" "}
+                {data?.policy.required ? "Required" : "Optional"}
+              </p>
+            </CardContent>
+          </Card>
+        </button>
 
-        <Card>
-          <CardContent className="p-4">
-            <p className="text-xs font-medium text-emerald-700">
-              Cleared for Final Defense
-            </p>
-            <p className="mt-1 text-2xl font-bold text-emerald-700">
-              {summary.cleared}
-            </p>
-            <p className="text-[11px] text-gray-500">
-              Exact current PDF verified
-            </p>
-          </CardContent>
-        </Card>
+        <button
+          type="button"
+          onClick={() => selectFilter("CLEARED")}
+          className="text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02b20] rounded-xl"
+        >
+          <Card
+            className={`transition-colors hover:border-emerald-300 ${
+              filter === "CLEARED" ? "border-emerald-300" : ""
+            }`}
+          >
+            <CardContent className="p-4">
+              <p className="text-xs font-medium text-emerald-700">
+                Cleared for Final Defense
+              </p>
+              <p className="mt-1 text-2xl font-bold text-emerald-700">
+                {summary.cleared}
+              </p>
+              <p className="text-[11px] text-gray-500">
+                Exact current PDF verified
+              </p>
+            </CardContent>
+          </Card>
+        </button>
 
-        <Card>
-          <CardContent className="p-4">
-            <p className="text-xs font-medium text-red-700">
-              Above Threshold (Needs Revision)
-            </p>
-            <p className="mt-1 text-2xl font-bold text-red-700">
-              {summary.aboveThreshold}
-            </p>
-            <p className="text-[11px] text-gray-500">
-              May request Admin Re-Check (+1)
-            </p>
-          </CardContent>
-        </Card>
+        <button
+          type="button"
+          onClick={() => selectFilter("ABOVE_THRESHOLD")}
+          className="text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02b20] rounded-xl"
+        >
+          <Card
+            className={`transition-colors hover:border-red-300 ${
+              filter === "ABOVE_THRESHOLD" ? "border-red-300" : ""
+            }`}
+          >
+            <CardContent className="p-4">
+              <p className="text-xs font-medium text-red-700">
+                Above Threshold (Needs Revision)
+              </p>
+              <p className="mt-1 text-2xl font-bold text-red-700">
+                {summary.aboveThreshold}
+              </p>
+              <p className="text-[11px] text-gray-500">
+                May request Admin Re-Check (+1)
+              </p>
+            </CardContent>
+          </Card>
+        </button>
 
-        <Card>
-          <CardContent className="p-4">
-            <p className="text-xs font-medium text-amber-700">
-              Currently Processing
-            </p>
-            <p className="mt-1 text-2xl font-bold text-amber-700">
-              {summary.processing}
-            </p>
-            <p className="text-[11px] text-gray-500">
-              Re-check granted: {summary.recheckGranted}
-            </p>
-          </CardContent>
-        </Card>
+        <button
+          type="button"
+          onClick={() => selectFilter("PROCESSING")}
+          className="text-left focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#e02b20] rounded-xl"
+        >
+          <Card
+            className={`transition-colors hover:border-amber-300 ${
+              filter === "PROCESSING" ? "border-amber-300" : ""
+            }`}
+          >
+            <CardContent className="p-4">
+              <p className="text-xs font-medium text-amber-700">
+                Currently Processing
+              </p>
+              <p className="mt-1 text-2xl font-bold text-amber-700">
+                {summary.processing}
+              </p>
+              <p className="text-[11px] text-gray-500">
+                Re-check granted: {summary.recheckGranted}
+              </p>
+            </CardContent>
+          </Card>
+        </button>
       </div>
 
       {/* Filter Tabs & Search */}
@@ -262,10 +323,7 @@ export default function AdminStrikeVerificationPage() {
                 <button
                   key={tab.key}
                   type="button"
-                  onClick={() => {
-                    setFilter(tab.key);
-                    setPage(1);
-                  }}
+                  onClick={() => selectFilter(tab.key)}
                   className={`rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors ${
                     filter === tab.key
                       ? "bg-[#e02b20] text-white"
@@ -291,12 +349,12 @@ export default function AdminStrikeVerificationPage() {
             </div>
           </div>
 
-          {isLoading ? (
+          {isLoading && !data ? (
             <div className="flex items-center justify-center gap-2 py-12 text-sm text-gray-500">
               <Loader2 className="h-4 w-4 animate-spin text-[#e02b20]" />
               Loading STRIKE verification queue…
             </div>
-          ) : isError ? (
+          ) : isError && !data ? (
             <div className="py-10 text-center text-sm text-red-600">
               Failed to load STRIKE monitoring queue.
             </div>
@@ -306,14 +364,16 @@ export default function AdminStrikeVerificationPage() {
               No STRIKE verification records match the selected filter.
             </div>
           ) : (
-            <div className="overflow-x-auto">
+            <div
+              className={`overflow-x-auto transition-opacity ${
+                isFetching ? "opacity-70" : "opacity-100"
+              }`}
+            >
               <Table>
                 <TableHeader>
                   <TableRow>
                     <TableHead>Student &amp; Program</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Similarity</TableHead>
-                    <TableHead>AI Indicator</TableHead>
+                    <TableHead>Verification Result</TableHead>
                     <TableHead>1:1 Allowance</TableHead>
                     <TableHead>Reports</TableHead>
                     <TableHead className="text-right">Actions</TableHead>
@@ -326,6 +386,12 @@ export default function AdminStrikeVerificationPage() {
                       latest?.aiContentPercentage ??
                       latest?.aiDetectionPercentage ??
                       null;
+                    const hasReports = Boolean(
+                      (latest?.hasSimilarityReport &&
+                        latest.similarityReportUrl) ||
+                        (latest?.hasAiReport && latest.aiReportUrl) ||
+                        latest?.canOpenInteractiveReport,
+                    );
 
                     return (
                       <TableRow key={item.thesisId}>
@@ -352,91 +418,113 @@ export default function AdminStrikeVerificationPage() {
                         </TableCell>
 
                         <TableCell>
-                          {item.statusBadge === "CLEARED" && (
-                            <Badge className="border-emerald-200 bg-emerald-50 text-emerald-700">
-                              <CheckCircle2 className="mr-1 h-3 w-3" />
-                              Cleared
-                            </Badge>
-                          )}
-                          {item.statusBadge === "ABOVE_THRESHOLD" && (
-                            <Badge className="border-red-200 bg-red-50 text-red-700">
-                              <XCircle className="mr-1 h-3 w-3" />
-                              Above Threshold
-                            </Badge>
-                          )}
-                          {item.statusBadge === "PROCESSING" && (
-                            <Badge className="border-amber-200 bg-amber-50 text-amber-800">
-                              <Clock className="mr-1 h-3 w-3" />
-                              Processing
-                            </Badge>
-                          )}
-                          {item.statusBadge === "NOT_CHECKED" && (
-                            <Badge variant="outline" className="text-gray-600">
-                              Not Checked
-                            </Badge>
-                          )}
-                        </TableCell>
-
-                        <TableCell>
-                          <span
-                            className={`text-sm font-bold ${
-                              latest?.status === "COMPLETED"
-                                ? latest.isEligible
-                                  ? "text-emerald-700"
-                                  : "text-red-700"
-                                : "text-gray-500"
-                            }`}
-                          >
-                            {latest?.status === "COMPLETED"
-                              ? formatStrikePercent(latest.similarityPercentage)
-                              : "—"}
-                          </span>
-                          {latest?.completedAt && (
-                            <p className="text-[10px] text-gray-400">
-                              {formatStrikeDateTime(latest.completedAt)}
-                            </p>
-                          )}
-                        </TableCell>
-
-                        <TableCell>
-                          {latest?.status === "COMPLETED" ? (
-                            <span
-                              className={`inline-flex items-center gap-1 text-xs font-semibold ${
-                                latest.aiAdvisoryFlagged
-                                  ? "text-amber-700"
-                                  : "text-gray-700"
-                              }`}
-                            >
-                              {latest.aiAdvisoryFlagged && (
-                                <AlertTriangle className="h-3.5 w-3.5" />
+                          <div className="space-y-1">
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              {item.statusBadge === "CLEARED" && (
+                                <Badge className="border-emerald-200 bg-emerald-50 text-emerald-700">
+                                  <CheckCircle2 className="mr-1 h-3 w-3" />
+                                  Cleared ·{" "}
+                                  {formatStrikePercent(
+                                    latest?.similarityPercentage,
+                                  )}
+                                </Badge>
                               )}
-                              {aiPct !== null
-                                ? formatStrikePercent(aiPct)
-                                : "See Report"}
-                            </span>
-                          ) : (
-                            <span className="text-xs text-gray-400">—</span>
-                          )}
+                              {item.statusBadge === "ABOVE_THRESHOLD" && (
+                                <Badge className="border-red-200 bg-red-50 text-red-700">
+                                  <XCircle className="mr-1 h-3 w-3" />
+                                  Above Threshold ·{" "}
+                                  {formatStrikePercent(
+                                    latest?.similarityPercentage,
+                                  )}
+                                </Badge>
+                              )}
+                              {item.statusBadge === "PROCESSING" && (
+                                <Badge className="border-amber-200 bg-amber-50 text-amber-800">
+                                  <Clock className="mr-1 h-3 w-3" />
+                                  Processing…
+                                </Badge>
+                              )}
+                              {item.statusBadge === "NOT_CHECKED" && (
+                                <Badge
+                                  variant="outline"
+                                  className="text-gray-600"
+                                >
+                                  Not Checked
+                                </Badge>
+                              )}
+
+                              {latest?.status === "COMPLETED" &&
+                                aiPct !== null && (
+                                  <Badge
+                                    variant="outline"
+                                    className={
+                                      latest.aiAdvisoryFlagged
+                                        ? "border-amber-300 bg-amber-50 text-amber-800"
+                                        : "border-gray-200 bg-gray-50 text-gray-700"
+                                    }
+                                  >
+                                    {latest.aiAdvisoryFlagged ? (
+                                      <AlertTriangle className="mr-1 h-3 w-3" />
+                                    ) : (
+                                      <Bot className="mr-1 h-3 w-3" />
+                                    )}
+                                    AI: {formatStrikePercent(aiPct)}
+                                  </Badge>
+                                )}
+                            </div>
+
+                            {latest?.completedAt && (
+                              <p className="text-[11px] text-gray-400">
+                                Checked {formatStrikeDateTime(latest.completedAt)}
+                              </p>
+                            )}
+                          </div>
                         </TableCell>
 
                         <TableCell>
-                          <Badge
-                            variant="outline"
-                            className={
-                              item.allowance.remainingChecks > 0
-                                ? "border-emerald-200 text-emerald-700"
-                                : "border-gray-300 text-gray-600"
-                            }
-                          >
-                            {item.allowance.completedChecks} /{" "}
-                            {item.allowance.allowedChecks}
-                          </Badge>
+                          <div className="space-y-0.5">
+                            <Badge
+                              variant="outline"
+                              className={
+                                item.allowance.remainingChecks > 0
+                                  ? "border-emerald-200 text-emerald-700"
+                                  : "border-gray-300 text-gray-600"
+                              }
+                            >
+                              {item.allowance.completedChecks} /{" "}
+                              {item.allowance.allowedChecks}
+                            </Badge>
+                            {item.allowance.allowedChecks > 1 && (
+                              <p className="text-[10px] text-gray-500">
+                                Re-check granted
+                              </p>
+                            )}
+                          </div>
                         </TableCell>
 
                         <TableCell>
-                          <div className="flex flex-wrap gap-1">
-                            {latest?.hasSimilarityReport &&
-                              latest.similarityReportUrl && (
+                          {hasReports ? (
+                            <div className="flex flex-wrap gap-1.5">
+                              {latest?.hasSimilarityReport &&
+                                latest.similarityReportUrl && (
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    className="h-7 px-2 text-xs"
+                                    onClick={() =>
+                                      setViewerState({
+                                        open: true,
+                                        url: latest.similarityReportUrl!,
+                                        title: `${item.student.name} — STRIKE Similarity Report`,
+                                      })
+                                    }
+                                  >
+                                    <FileText className="mr-1 h-3 w-3" />
+                                    PDF
+                                  </Button>
+                                )}
+                              {latest?.hasAiReport && latest.aiReportUrl && (
                                 <Button
                                   type="button"
                                   variant="outline"
@@ -445,51 +533,36 @@ export default function AdminStrikeVerificationPage() {
                                   onClick={() =>
                                     setViewerState({
                                       open: true,
-                                      url: latest.similarityReportUrl!,
-                                      title: `${item.student.name} — STRIKE Similarity Report`,
+                                      url: latest.aiReportUrl!,
+                                      title: `${item.student.name} — STRIKE AI Report`,
                                     })
                                   }
                                 >
-                                  <FileText className="mr-1 h-3 w-3" />
-                                  PDF
+                                  <Bot className="mr-1 h-3 w-3" />
+                                  AI PDF
                                 </Button>
                               )}
-                            {latest?.hasAiReport && latest.aiReportUrl && (
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                className="h-7 px-2 text-xs"
-                                onClick={() =>
-                                  setViewerState({
-                                    open: true,
-                                    url: latest.aiReportUrl!,
-                                    title: `${item.student.name} — STRIKE AI Report`,
-                                  })
-                                }
-                              >
-                                <Bot className="mr-1 h-3 w-3" />
-                                AI
-                              </Button>
-                            )}
-                            {latest?.canOpenInteractiveReport && (
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                className="h-7 px-2 text-xs"
-                                onClick={() =>
-                                  interactiveMutation.mutate({
-                                    thesisId: item.thesisId,
-                                    resultId: latest.id,
-                                  })
-                                }
-                              >
-                                <ExternalLink className="mr-1 h-3 w-3" />
-                                View
-                              </Button>
-                            )}
-                          </div>
+                              {latest?.canOpenInteractiveReport && (
+                                <Button
+                                  type="button"
+                                  variant="outline"
+                                  size="sm"
+                                  className="h-7 px-2 text-xs"
+                                  onClick={() =>
+                                    interactiveMutation.mutate({
+                                      thesisId: item.thesisId,
+                                      resultId: latest.id,
+                                    })
+                                  }
+                                >
+                                  <ExternalLink className="mr-1 h-3 w-3" />
+                                  Interactive
+                                </Button>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="text-xs text-gray-400">—</span>
+                          )}
                         </TableCell>
 
                         <TableCell className="text-right">
@@ -510,18 +583,36 @@ export default function AdminStrikeVerificationPage() {
                               </Button>
                             )}
 
-                            <Button
-                              type="button"
-                              size="sm"
-                              className="h-7 bg-[#e02b20] px-2.5 text-xs text-white hover:bg-[#c82319]"
-                              onClick={() => {
-                                setRecheckTarget(item);
-                                setRecheckReason("");
-                              }}
-                            >
-                              <RotateCcw className="mr-1 h-3 w-3" />
-                              Grant Re-Check (+1)
-                            </Button>
+                            {item.allowance.isLocked ? (
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant={
+                                  item.statusBadge === "ABOVE_THRESHOLD"
+                                    ? "default"
+                                    : "outline"
+                                }
+                                className={
+                                  item.statusBadge === "ABOVE_THRESHOLD"
+                                    ? "h-7 bg-[#e02b20] px-2.5 text-xs text-white hover:bg-[#c82319]"
+                                    : "h-7 px-2.5 text-xs"
+                                }
+                                onClick={() => {
+                                  setRecheckTarget(item);
+                                  setRecheckReason("");
+                                }}
+                              >
+                                <RotateCcw className="mr-1 h-3 w-3" />
+                                Grant Re-Check (+1)
+                              </Button>
+                            ) : (
+                              <Link
+                                href={`/admin/thesis/applications/${item.thesisId}`}
+                                className="inline-flex h-7 items-center rounded-md border border-gray-200 bg-white px-2.5 text-xs font-medium text-gray-600 hover:bg-gray-50 hover:text-[#333333]"
+                              >
+                                View Thesis
+                              </Link>
+                            )}
                           </div>
                         </TableCell>
                       </TableRow>
@@ -564,6 +655,12 @@ export default function AdminStrikeVerificationPage() {
         </CardContent>
       </Card>
 
+      {/* STRIKE Policy Settings Modal */}
+      <StrikePolicySettingsModal
+        open={policyModalOpen}
+        onOpenChange={setPolicyModalOpen}
+      />
+
       {/* Audited Grant Re-Check Dialog */}
       <Dialog
         open={Boolean(recheckTarget)}
@@ -595,7 +692,7 @@ export default function AdminStrikeVerificationPage() {
               rows={3}
               value={recheckReason}
               onChange={(e) => setRecheckReason(e.target.value)}
-              placeholder="e.g., Approved re-check after student revised Chapters 2–4 to address 24.5% similarity per Adviser endorsement."
+              placeholder="e.g., Approved re-check after student revised Chapters 2–4 to address similarity per Adviser endorsement."
             />
             {recheckTarget && (
               <p className="text-[11px] text-gray-500">

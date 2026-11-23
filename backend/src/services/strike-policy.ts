@@ -67,7 +67,9 @@ function parseBoundedNumber(
   min: number,
   max: number,
 ): number {
-  const parsed = Number(String(raw ?? "").trim());
+  const trimmed = String(raw ?? "").trim();
+  if (trimmed.length === 0) return fallback;
+  const parsed = Number(trimmed);
   if (!Number.isFinite(parsed)) return fallback;
   return Math.min(max, Math.max(min, Math.round(parsed * 100) / 100));
 }

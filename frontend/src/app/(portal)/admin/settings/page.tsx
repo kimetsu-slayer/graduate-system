@@ -20,7 +20,6 @@ import { ESignaturePad } from "@/components/defense-workspace/e-signature-pad";
 import { ProgramsSettingsTab } from "@/components/admin/settings/programs-settings-tab";
 import { CurriculaSettingsTab } from "@/components/admin/settings/curricula-settings-tab";
 import { AcademicYearCycleCard } from "@/components/admin/settings/academic-year-cycle-card";
-import { StrikeSettingsTab } from "@/components/admin/settings/strike-settings-tab";
 import { normalizeUploadedSignatureImage } from "@/lib/user-signature";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { apiClientRequest } from "@/lib/api.client";
@@ -40,7 +39,6 @@ import {
   CheckCircle2,
   BookOpen,
   GraduationCap,
-  Shield,
   FileText,
   Lock,
   Search,
@@ -161,7 +159,6 @@ export default function AdminSettingsPage() {
     { id: "programs", label: "Programs", icon: BookOpen },
     { id: "curricula", label: "Curricula", icon: ListChecks },
     { id: "chatbot", label: "AI Chatbot FAQ", icon: GraduationCap },
-    { id: "strike", label: "STRIKE Settings", icon: Shield },
     { id: "academic_year", label: "Academic Year", icon: Calendar },
     { id: "officials", label: "Institutional Officials", icon: Award },
     { id: "session", label: "Session & Security", icon: Lock },
@@ -1409,13 +1406,9 @@ export default function AdminSettingsPage() {
           {/* Curricula Tab */}
           {activeTab === "curricula" && <CurriculaSettingsTab />}
 
-          {/* STRIKE Plagiarism & AI Policy Tab */}
-          {activeTab === "strike" && <StrikeSettingsTab />}
-
           {/* Other Tabs Placeholder */}
           {activeTab !== "programs" &&
             activeTab !== "curricula" &&
-            activeTab !== "strike" &&
             activeTab !== "academic_year" &&
             activeTab !== "audit" &&
             activeTab !== "officials" && (

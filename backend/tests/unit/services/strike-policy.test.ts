@@ -1,9 +1,13 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
+  DEFAULT_STRIKE_AI_ADVISORY_THRESHOLD,
+  DEFAULT_STRIKE_SIMILARITY_THRESHOLD,
   getFinalOptionalGates,
+  loadStrikeConfigFromDb,
   resolveStrikePolicy,
 } from "../../../src/services/strike-policy";
 import { DEFAULT_FINAL_OPTIONAL_GATES } from "../../../src/services/defense-gates.config";
+import prisma from "../../../src/config/database";
 
 describe("resolveStrikePolicy", () => {
   beforeEach(() => {
@@ -33,5 +37,18 @@ describe("resolveStrikePolicy", () => {
     expect(getFinalOptionalGates().requireStrike).toBe(true);
     process.env.STRIKE_BEFORE_FINAL_REQUIRED = "false";
     expect(getFinalOptionalGates().requireStrike).toBe(false);
+  });
+
+  it("loadStrikeConfigFromDb falls back to 20% thresholds when DB rows are absent", async () => {
+    const spy = vi.spyOn(prisma.systemSetting, "findMany").mockResolvedValue([] as any);
+    try {
+      const cfg = await loadStrikeConfigFromDb();
+      expect(cfg.similarityThreshold).toBe(DEFAULT_STRIKE_SIMILARITY_THRESHOLD);
+      expect(cfg.similarityThreshold).toBe(20);
+      expect(cfg.aiAdvisoryThreshold).toBe(DEFAULT_STRIKE_AI_ADVISORY_THRESHOLD);
+      expect(cfg.aiAdvisoryThreshold).toBe(20);
+    } finally {
+      spy.mockRestore();
+    }
   });
 });
