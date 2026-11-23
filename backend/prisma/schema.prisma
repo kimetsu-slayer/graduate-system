@@ -73,6 +73,7 @@ model User {
   officialTermsCreated               InstitutionalOfficialTerm[] @relation("OfficialTermCreatedBy")
   officialTermsUpdated               InstitutionalOfficialTerm[] @relation("OfficialTermUpdatedBy")
   emailLogsTriggered                 EmailLog[]                  @relation("EmailLogTriggeredBy")
+  plagiarismSubmissions              PlagiarismResult[]          @relation("PlagiarismSubmittedBy")
   passwordResetTokens                PasswordResetToken[]
   customRole                         CustomRole?                 @relation("UserCustomRole", fields: [customRoleId], references: [id])
 
@@ -623,6 +624,8 @@ model ThesisRecord {
   titleOrNumber                  String?                @map("title_or_number") @db.VarChar(64)
   proposalOrNumber               String?                @map("proposal_or_number") @db.VarChar(64)
   finalOrNumber                  String?                @map("final_or_number") @db.VarChar(64)
+  /** Strict 1-to-1 STRIKE check allowance (default 1; Admin may grant +1 via audited action). */
+  strikeAllowedChecks            Int                    @default(1) @map("strike_allowed_checks")
   adviserCertifications     AdviserCertification[]
   defenseSchedules          DefenseSchedule[]
   eLibrary                  ELibrary?
@@ -697,6 +700,7 @@ model ThesisDocument {
   supersededBy       ThesisDocument[]       @relation("ThesisDocumentSupersession")
   defenseAnnotations DefenseAnnotation[]
   schedulesAsManuscript DefenseSchedule[]  @relation("ScheduleManuscriptDocument")
+  plagiarismResults  PlagiarismResult[]
 
   @@index([thesisId], map: "thesis_documents_thesis_id_fkey")
   @@index([storageKey], map: "thesis_documents_storage_key_idx")
@@ -861,18 +865,49 @@ model OralExamSummary {
   @@map("oral_exam_summary")
 }
 
+enum PlagiarismCheckStatus {
+  SUBMITTED
+  PROCESSING
+  COMPLETED
+  FAILED
+
+  @@map("plagiarism_check_status")
+}
+
 model PlagiarismResult {
-  id                   String       @id @default(uuid()) @map("strike_id")
-  thesisId             String       @map("thesis_id")
-  filePath             String       @map("file_path")
-  similarityPercentage Decimal      @map("similarity_percentage")
-  isEligible           Boolean      @map("is_eligible")
-  submissionDeadline   DateTime?    @map("submission_deadline") @db.Date
-  submittedAt          DateTime     @map("submitted_at")
-  createdAt            DateTime     @default(now()) @map("created_at")
-  thesis               ThesisRecord @relation(fields: [thesisId], references: [id])
+  id                     String                @id @default(uuid()) @map("strike_id")
+  thesisId               String                @map("thesis_id")
+  thesisDocumentId       String?               @map("thesis_document_id")
+  documentChecksumSha256 String?               @map("document_checksum_sha256") @db.VarChar(64)
+  externalDocumentId     String?               @map("external_document_id") @db.VarChar(128)
+  status                 PlagiarismCheckStatus @default(COMPLETED)
+  filePath               String                @map("file_path")
+  reportStorageKey       String?               @map("report_storage_key") @db.VarChar(512)
+  reportMimeType         String?               @map("report_mime_type") @db.VarChar(100)
+  aiReportFilePath       String?               @map("ai_report_file_path") @db.VarChar(512)
+  aiReportStorageKey     String?               @map("ai_report_storage_key") @db.VarChar(512)
+  factor1                Decimal?              @db.Decimal(6, 4)
+  factor2                Decimal?              @db.Decimal(6, 4)
+  similarityPercentage   Decimal               @map("similarity_percentage") @db.Decimal(5, 2)
+  aiDetectionFactor      Decimal?              @map("ai_detection_factor") @db.Decimal(6, 4)
+  aiContentIndicator     Decimal?              @map("ai_content_indicator") @db.Decimal(6, 4)
+  similarityThreshold    Decimal               @default(20.00) @map("similarity_threshold") @db.Decimal(5, 2)
+  isEligible             Boolean               @map("is_eligible")
+  submittedById          String?               @map("submitted_by_id")
+  submissionDeadline     DateTime?             @map("submission_deadline") @db.Date
+  submittedAt            DateTime              @map("submitted_at")
+  completedAt            DateTime?             @map("completed_at")
+  failureReason          String?               @map("failure_reason") @db.VarChar(500)
+  createdAt              DateTime              @default(now()) @map("created_at")
+
+  thesis                 ThesisRecord          @relation(fields: [thesisId], references: [id])
+  thesisDocument         ThesisDocument?       @relation(fields: [thesisDocumentId], references: [id], onDelete: SetNull)
+  submittedBy            User?                 @relation("PlagiarismSubmittedBy", fields: [submittedById], references: [id], onDelete: SetNull)
 
   @@index([thesisId], map: "plagiarism_results_thesis_id_fkey")
+  @@index([thesisDocumentId], map: "plagiarism_results_thesis_document_id_idx")
+  @@index([externalDocumentId], map: "plagiarism_results_external_document_id_idx")
+  @@index([submittedById], map: "plagiarism_results_submitted_by_id_idx")
   @@map("plagiarism_results")
 }
 

@@ -208,3 +208,172 @@ export async function submitManuscriptVersion(params: {
     return { documentId: document.id };
   });
 }
+
+/**
+ * Append-only persistence for uploading/replacing a Final Manuscript directly
+ * from Step 4 (STRIKE Plagiarism & AI Verification).
+ *
+ * Because ThesisDocument is append-only and AdviserCertification remains
+ * immutably bound to its exact `reviewedDocumentId`, allowing a post-defense
+ * manuscript upload here does not mutate any issued Final Adviser Certification
+ * while still letting legacy/post-defense students complete STRIKE verification.
+ */
+export async function saveFinalManuscriptForStrike(params: {
+  thesisId: string;
+  manuscriptTitle: string;
+  upload: ManagedUploadInput;
+}): Promise<SubmitManuscriptVersionResult> {
+  const { thesisId, manuscriptTitle, upload } = params;
+
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT thesis_id FROM thesis_records WHERE thesis_id = ${thesisId} FOR UPDATE`;
+
+    const previousCurrent = await tx.thesisDocument.findFirst({
+      where: {
+        thesisId,
+        defenseStage: FINAL_MANUSCRIPT_BINDING.docStage,
+        docType: FINAL_MANUSCRIPT_BINDING.docType,
+        isCurrent: true,
+      },
+      orderBy: { uploadedAt: "desc" },
+      select: { id: true },
+    });
+
+    await tx.thesisDocument.updateMany({
+      where: {
+        thesisId,
+        defenseStage: FINAL_MANUSCRIPT_BINDING.docStage,
+        docType: FINAL_MANUSCRIPT_BINDING.docType,
+        isCurrent: true,
+      },
+      data: { isCurrent: false },
+    });
+
+    const document = await tx.thesisDocument.create({
+      data: {
+        thesisId,
+        docType: FINAL_MANUSCRIPT_BINDING.docType,
+        defenseStage: FINAL_MANUSCRIPT_BINDING.docStage,
+        filePath: upload.filePath,
+        manuscriptTitle,
+        storageKey: upload.storageKey,
+        storageProvider: upload.storageProvider,
+        originalFilename: upload.originalFilename,
+        verifiedMimeType: upload.verifiedMimeType,
+        sizeBytes: upload.sizeBytes,
+        checksum: upload.checksum,
+        checksumAlgorithm: upload.checksumAlgorithm,
+        uploadedById: upload.uploadedById,
+        isCurrent: true,
+        supersedesDocumentId: previousCurrent?.id ?? null,
+        uploadedAt: new Date(),
+      },
+      select: { id: true },
+    });
+
+    return { documentId: document.id };
+  });
+}
+
+/**
+ * Binds an already-uploaded current FINAL_MANUSCRIPT (e.g., cleared in Step 4
+ * STRIKE) to Final Adviser Review without creating a duplicate file version,
+ * preserving exact document-ID STRIKE clearance binding.
+ */
+export async function bindExistingManuscriptForReview(params: {
+  thesisId: string;
+  adviserId: string;
+  documentId: string;
+  manuscriptTitle?: string | null;
+  binding: ManuscriptStageBinding;
+}): Promise<SubmitManuscriptVersionResult> {
+  const { thesisId, adviserId, documentId, manuscriptTitle, binding } = params;
+
+  return prisma.$transaction(async (tx) => {
+    await tx.$queryRaw`SELECT thesis_id FROM thesis_records WHERE thesis_id = ${thesisId} FOR UPDATE`;
+
+    const issued = await tx.adviserCertification.findFirst({
+      where: {
+        thesisId,
+        defenseStage: binding.certStage,
+        status: "ISSUED",
+      },
+      select: { id: true },
+    });
+    if (issued) {
+      throw new AppError(binding.issuedMessage, 409);
+    }
+
+    const doc = await tx.thesisDocument.findUnique({
+      where: { id: documentId },
+      select: {
+        id: true,
+        thesisId: true,
+        docType: true,
+        defenseStage: true,
+        isCurrent: true,
+      },
+    });
+    if (
+      !doc ||
+      doc.thesisId !== thesisId ||
+      doc.docType !== binding.docType ||
+      doc.defenseStage !== binding.docStage ||
+      !doc.isCurrent
+    ) {
+      throw new AppError(
+        "The current Final manuscript could not be verified. Please upload your Chapters 1-5 PDF.",
+        409,
+      );
+    }
+
+    if (manuscriptTitle && manuscriptTitle.trim().length > 0) {
+      await tx.thesisDocument.update({
+        where: { id: doc.id },
+        data: { manuscriptTitle: manuscriptTitle.trim() },
+      });
+    }
+
+    const existing = await tx.adviserCertification.findFirst({
+      where: { thesisId, defenseStage: binding.certStage },
+      orderBy: { updatedAt: "desc" },
+    });
+
+    if (existing) {
+      const updated = await tx.adviserCertification.updateMany({
+        where: {
+          id: existing.id,
+          defenseStage: binding.certStage,
+          status: { not: "ISSUED" },
+        },
+        data: {
+          status: "AWAITING_REVIEW",
+          reviewRemarks:
+            existing.status === "CHANGES_REQUESTED"
+              ? existing.reviewRemarks
+              : null,
+          reviewedDocumentId: doc.id,
+          adviserId,
+          signatureData: null,
+          signedAt: null,
+          certifiedAt: null,
+        },
+      });
+      if (updated.count === 0) {
+        throw new AppError(binding.issuedMessage, 409);
+      }
+    } else {
+      await tx.adviserCertification.create({
+        data: {
+          thesisId,
+          adviserId,
+          defenseStage: binding.certStage,
+          status: "AWAITING_REVIEW",
+          reviewedDocumentId: doc.id,
+        },
+      });
+    }
+
+    return { documentId: doc.id };
+  });
+}

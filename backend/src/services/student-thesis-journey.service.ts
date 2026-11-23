@@ -9,7 +9,10 @@
 import prisma from "../config/database";
 import { AppError } from "../utils/AppError";
 import { isRapStatusComplete } from "./stage-completion";
-import { resolveStrikePolicy } from "./strike-policy";
+import {
+  isExactFinalManuscriptStrikeEligible,
+  resolveStrikePolicyFromDb,
+} from "./strike-policy";
 import { evaluateCompExamSummary } from "./comp-exam.rules";
 import {
   evaluateStudentThesisJourney,
@@ -164,6 +167,12 @@ export class StudentThesisJourneyService {
         plagiarismResults: {
           orderBy: { submittedAt: "desc" },
         },
+        thesisDocuments: {
+          where: { docType: "FINAL_MANUSCRIPT", isCurrent: true },
+          orderBy: { uploadedAt: "desc" },
+          take: 1,
+          select: { id: true },
+        },
       },
     });
 
@@ -208,12 +217,14 @@ export class StudentThesisJourneyService {
             r.adviserStatus === "CONFORMED"),
       ) ?? student.adviserRequests[0] ?? null;
 
-    // Real plagiarism evidence only (PlagiarismResult.isEligible).
-    const strikeEligible = (thesis?.plagiarismResults ?? []).some(
-      (p) => p.isEligible === true,
+    // Exact-document STRIKE eligibility (bound to current FINAL_MANUSCRIPT).
+    const currentFinalManuscriptId = thesis?.thesisDocuments?.[0]?.id ?? null;
+    const strikeEligible = isExactFinalManuscriptStrikeEligible(
+      thesis?.plagiarismResults ?? [],
+      currentFinalManuscriptId,
     );
 
-    const policy = resolveStrikePolicy();
+    const policy = await resolveStrikePolicyFromDb();
 
     // Stage-scoped admin context: ThesisRecord.stage/status only apply to the
     // matching current stage. Prior-stage status must not make a later stage

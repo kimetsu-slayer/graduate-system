@@ -288,8 +288,56 @@ const MODEL_REGISTRY: Record<string, ModelConfig> = {
     "plagiarism-result": {
         prismaModel: "plagiarismResult",
         fileField: "filePath",
-        include: { thesis: { include: { student: { include: { user: true } } } } },
+        include: {
+            thesis: {
+                include: {
+                    student: {
+                        include: {
+                            user: true,
+                            adviserAssignments: {
+                                where: { isActive: true },
+                                select: { adviserId: true },
+                            },
+                        },
+                    },
+                },
+            },
+        },
         getOwnerId: (r) => r.thesis?.student?.user?.id ?? null,
+        getExtraAuthCheck: (record, userId, userRole) => {
+            if (userRole === "FACULTY" || userRole === "PANELIST") {
+                const assignments = record.thesis?.student?.adviserAssignments ?? [];
+                return assignments.some((a: any) => a.adviserId === userId);
+            }
+            return false;
+        },
+    },
+    "plagiarism-ai-report": {
+        prismaModel: "plagiarismResult",
+        fileField: "aiReportFilePath",
+        include: {
+            thesis: {
+                include: {
+                    student: {
+                        include: {
+                            user: true,
+                            adviserAssignments: {
+                                where: { isActive: true },
+                                select: { adviserId: true },
+                            },
+                        },
+                    },
+                },
+            },
+        },
+        getOwnerId: (r) => r.thesis?.student?.user?.id ?? null,
+        getExtraAuthCheck: (record, userId, userRole) => {
+            if (userRole === "FACULTY" || userRole === "PANELIST") {
+                const assignments = record.thesis?.student?.adviserAssignments ?? [];
+                return assignments.some((a: any) => a.adviserId === userId);
+            }
+            return false;
+        },
     },
     "memo": {
         prismaModel: "memo",
@@ -390,17 +438,32 @@ export class DocumentService {
         // Resolve the file through the storage abstraction: modern storage key
         // first, legacy `filePath` fallback. Path containment + symlink safety
         // are centralized in the local provider.
+        const effectiveStorageKey =
+            modelType === "plagiarism-ai-report"
+                ? (record as any).aiReportStorageKey ?? null
+                : modelType === "plagiarism-result"
+                  ? (record as any).reportStorageKey ?? (record as any).storageKey ?? null
+                  : (record as any).storageKey ?? null;
+
         const resolvedPath = await storageService.resolveReadPath({
-            storageKey: (record as any).storageKey ?? null,
+            storageKey: effectiveStorageKey,
             filePath: record[config.fileField] ?? null,
         });
 
         // Prefer stored verified MIME/original filename; fall back for legacy.
-        const mimeType = storageService.pickMimeType(record, resolvedPath);
-        const originalFilename = storageService.pickOriginalFilename(
-            record,
-            resolvedPath,
-        );
+        const mimeRecord =
+            modelType === "plagiarism-result" && (record as any).reportMimeType
+                ? { ...record, verifiedMimeType: (record as any).reportMimeType }
+                : modelType === "plagiarism-ai-report"
+                  ? { ...record, verifiedMimeType: "application/pdf" }
+                  : record;
+        const mimeType = storageService.pickMimeType(mimeRecord, resolvedPath);
+        const originalFilename =
+            modelType === "plagiarism-result"
+                ? `strike-similarity-report-${id}.${mimeType.includes("html") ? "html" : "pdf"}`
+                : modelType === "plagiarism-ai-report"
+                  ? `strike-ai-report-${id}.pdf`
+                  : storageService.pickOriginalFilename(record, resolvedPath);
 
         // Log successful document view (best-effort)
         await prisma.auditLog.create({

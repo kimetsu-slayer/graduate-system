@@ -71,6 +71,13 @@ router.post(
   thesisController.submitFinalManuscriptForReview,
 );
 
+router.post(
+  "/final-adviser-review/submit-current",
+  authenticateJWT,
+  requireRole(["STUDENT"]),
+  thesisController.submitCurrentFinalManuscriptForReview,
+);
+
 router.get(
   "/final-adviser-review/tasks",
   authenticateJWT,

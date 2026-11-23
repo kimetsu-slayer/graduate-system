@@ -37,6 +37,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Textarea } from "@/components/ui/textarea";
 import { ESignaturePad } from "@/components/defense-workspace/e-signature-pad";
 import { AdviserCertificationRecords, adviserCertificationRecordsQueryKey } from "@/components/shared/adviser-certification-records";
+import { StrikeClearanceCard } from "@/components/thesis/strike-clearance-card";
 import {
   AlertCircle,
   CheckCircle2,
@@ -273,6 +274,16 @@ export function AdviserReviewActionPanel({
                   </Badge>
                 </div>
               </div>
+
+              {stage === "FINAL" && thesisId ? (
+                <StrikeClearanceCard
+                  thesisId={thesisId}
+                  compact
+                  onStatusChanged={() => {
+                    void invalidate();
+                  }}
+                />
+              ) : null}
 
               <div className="flex flex-wrap items-center gap-3 rounded-lg border border-(--earist-border-gray) p-3">
                 <FileText

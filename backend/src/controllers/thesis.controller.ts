@@ -1638,6 +1638,28 @@ export class ThesisController {
     }
   };
 
+  submitCurrentFinalManuscriptForReview = async (
+    req: AuthenticatedRequest,
+    res: Response,
+  ): Promise<void> => {
+    try {
+      const userId = req.user?.userId;
+      if (!userId) {
+        res.status(401).json({ error: "Unauthorized" });
+        return;
+      }
+      await this.finalAdviserReview.submitCurrentManuscriptForReview(
+        userId,
+        req.body?.manuscriptTitle,
+      );
+      res
+        .status(200)
+        .json(await this.finalAdviserReview.getStudentReviewState(userId));
+    } catch (error: any) {
+      sendEligibilityError(res, error);
+    }
+  };
+
   listMyFinalAdviserReviews = async (
     req: AuthenticatedRequest,
     res: Response,

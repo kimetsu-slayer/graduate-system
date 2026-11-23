@@ -12,6 +12,7 @@ import prisma from "../config/database";
 import { AppError } from "../utils/AppError";
 import type { ManagedUploadInput } from "../storage/managed-upload";
 import {
+  bindExistingManuscriptForReview,
   FINAL_MANUSCRIPT_BINDING,
   submitManuscriptVersion,
 } from "../repositories/manuscript-review.repository";
@@ -29,7 +30,12 @@ import {
 import { isProposalStageComplete } from "./stage-completion";
 import { normalizeManuscriptTitle } from "./manuscript-title.rules";
 import { validateAdviserCertificationSignature } from "./adviser-certification-signature";
-import { getFinalOptionalGates, resolveStrikePolicy } from "./strike-policy";
+import {
+  getFinalOptionalGates,
+  getFinalOptionalGatesFromDb,
+  isExactFinalManuscriptStrikeEligible,
+  resolveStrikePolicy,
+} from "./strike-policy";
 import {
   MULTIPLE_ACTIVE_ADVISERS_MESSAGE,
   requireSingleActiveAdviser,
@@ -85,6 +91,16 @@ export interface FinalAdviserReviewDto {
   strikeRequired: boolean;
   strikeEligible: boolean;
   proposalStageComplete: boolean;
+  /** Latest current FINAL_MANUSCRIPT (e.g. uploaded in Step 4 STRIKE) ready to bind for review. */
+  currentFinalManuscript?: {
+    documentId: string;
+    manuscriptTitle: string | null;
+    uploadedAt: string | null;
+    originalFilename: string | null;
+    verifiedMimeType: string | null;
+    sizeBytes: number | null;
+    isBoundToReview: boolean;
+  } | null;
   /** Non-null when Adviser Request Changes / Certify are blocked. */
   actionBlockedReason?: string | null;
 }
@@ -171,6 +187,35 @@ export class FinalAdviserReviewService {
     return thesis;
   }
 
+  private async isStrikeEligibleForThesis(thesisId: string): Promise<boolean> {
+    if (
+      typeof prisma.thesisDocument?.findFirst === "function" &&
+      typeof prisma.plagiarismResult?.findMany === "function"
+    ) {
+      const [currentFinalDoc, plagResults] = await Promise.all([
+        prisma.thesisDocument.findFirst({
+          where: { thesisId, docType: "FINAL_MANUSCRIPT", isCurrent: true },
+          orderBy: { uploadedAt: "desc" },
+          select: { id: true },
+        }),
+        prisma.plagiarismResult.findMany({
+          where: { thesisId },
+          orderBy: { submittedAt: "desc" },
+          select: { status: true, isEligible: true, thesisDocumentId: true },
+        }),
+      ]);
+      return isExactFinalManuscriptStrikeEligible(
+        plagResults,
+        currentFinalDoc?.id ?? null,
+      );
+    }
+    return (
+      (await prisma.plagiarismResult.count({
+        where: { thesisId, isEligible: true },
+      })) > 0
+    );
+  }
+
   /**
    * CP4-FIX1: re-check Proposal completion + centralized STRIKE before
    * Adviser mutations (not only at Student upload).
@@ -183,12 +228,10 @@ export class FinalAdviserReviewService {
         400,
       );
     }
-    const gates = getFinalOptionalGates();
+    const gates = await getFinalOptionalGatesFromDb();
     if (gates.requireStrike) {
-      const eligible = await prisma.plagiarismResult.count({
-        where: { thesisId, isEligible: true },
-      });
-      if (eligible === 0) {
+      const strikeEligible = await this.isStrikeEligibleForThesis(thesisId);
+      if (!strikeEligible) {
         throw new AppError(
           "Required STRIKE / plagiarism clearance is still pending.",
           400,
@@ -273,7 +316,10 @@ export class FinalAdviserReviewService {
     const officialTitle = manuscript?.manuscriptTitle ?? null;
     const strikePolicy = getFinalOptionalGates();
     const strikeRequired = strikePolicy.requireStrike;
-    const strikeEligible = thesis.plagiarismResults.some((p) => p.isEligible);
+    const strikeEligible = isExactFinalManuscriptStrikeEligible(
+      thesis.plagiarismResults,
+      manuscript?.id ?? null,
+    );
 
     return {
       thesisId: thesis.id,
@@ -327,7 +373,7 @@ export class FinalAdviserReviewService {
     const proposalComplete = thesis
       ? await this.proposalStageCompleteFor(thesis.id)
       : false;
-    const strikePolicy = getFinalOptionalGates();
+    const strikePolicy = await getFinalOptionalGatesFromDb();
     const strikeRequired = strikePolicy.requireStrike;
 
     if (!thesis) {
@@ -352,12 +398,32 @@ export class FinalAdviserReviewService {
     }
     const full = await this.loadReviewContext(thesis.id);
     const dto = this.toDto(full, userId);
-    const strikeEligible = full.plagiarismResults.some((p) => p.isEligible);
+    const currentFinalDoc =
+      full.thesisDocuments.find((d) => d.isCurrent) ??
+      full.thesisDocuments[0] ??
+      null;
+    const strikeEligible = isExactFinalManuscriptStrikeEligible(
+      full.plagiarismResults,
+      currentFinalDoc?.id ?? dto.manuscript?.documentId ?? null,
+    );
     return {
       ...dto,
       strikeRequired,
       strikeEligible,
       proposalStageComplete: proposalComplete,
+      currentFinalManuscript: currentFinalDoc
+        ? {
+            documentId: currentFinalDoc.id,
+            manuscriptTitle: currentFinalDoc.manuscriptTitle,
+            uploadedAt: currentFinalDoc.uploadedAt
+              ? currentFinalDoc.uploadedAt.toISOString()
+              : null,
+            originalFilename: currentFinalDoc.originalFilename,
+            verifiedMimeType: currentFinalDoc.verifiedMimeType,
+            sizeBytes: currentFinalDoc.sizeBytes,
+            isBoundToReview: dto.manuscript?.documentId === currentFinalDoc.id,
+          }
+        : null,
       actionBlockedReason: !proposalComplete
         ? "Proposal Defense must be formally PASSED with a finalized Proposal RAP before Final Adviser review actions."
         : strikeRequired && !strikeEligible
@@ -393,13 +459,8 @@ export class FinalAdviserReviewService {
     const assignment = requireSingleActiveAdviser(activeAssignments);
 
     const proposalComplete = await this.proposalStageCompleteFor(thesis.id);
-    const strikePolicy = getFinalOptionalGates();
+    const strikePolicy = await getFinalOptionalGatesFromDb();
     const strikeRequired = strikePolicy.requireStrike;
-    const strikeEligible = thesis
-      ? (await prisma.plagiarismResult.count({
-          where: { thesisId: thesis.id, isEligible: true },
-        })) > 0
-      : false;
 
     if (!assignment) {
       throw new AppError(
@@ -413,11 +474,14 @@ export class FinalAdviserReviewService {
         400,
       );
     }
-    if (strikeRequired && !strikeEligible) {
-      throw new AppError(
-        "Required STRIKE / plagiarism clearance is still pending.",
-        400,
-      );
+    if (strikeRequired) {
+      const strikeEligible = await this.isStrikeEligibleForThesis(thesis.id);
+      if (!strikeEligible) {
+        throw new AppError(
+          "Required STRIKE / plagiarism clearance is still pending.",
+          400,
+        );
+      }
     }
     if (!upload?.filePath && !upload?.storageKey) {
       throw new AppError("Final manuscript is required.", 400);
@@ -441,6 +505,90 @@ export class FinalAdviserReviewService {
       adviserId: assignment.adviserId,
       manuscriptTitle,
       upload: { ...upload, uploadedById: upload.uploadedById ?? userId },
+      binding: FINAL_MANUSCRIPT_BINDING,
+    });
+  }
+
+  /**
+   * Sends the student's existing current FINAL_MANUSCRIPT (e.g., uploaded and
+   * cleared in Step 4 STRIKE) directly to Final Adviser Review without creating
+   * a duplicate file version that would break exact-document STRIKE binding.
+   */
+  async submitCurrentManuscriptForReview(
+    userId: string,
+    title?: unknown,
+  ): Promise<void> {
+    const { student, thesis } = await this.findThesisForStudent(userId);
+    if (!thesis) {
+      throw new AppError(
+        "No active Thesis Record found. Complete Title Defense first.",
+        400,
+      );
+    }
+
+    const activeAssignments = await prisma.adviserAssignment.findMany({
+      where: { studentId: student.id, isActive: true },
+    });
+    const assignment = requireSingleActiveAdviser(activeAssignments);
+    if (!assignment) {
+      throw new AppError(
+        "An active Thesis Adviser is required before submitting the Final manuscript for review.",
+        400,
+      );
+    }
+
+    const proposalComplete = await this.proposalStageCompleteFor(thesis.id);
+    if (!proposalComplete) {
+      throw new AppError(
+        "Proposal Defense must be formally PASSED with a finalized Proposal RAP before Final manuscript review.",
+        400,
+      );
+    }
+
+    const currentFinalDoc = await prisma.thesisDocument.findFirst({
+      where: {
+        thesisId: thesis.id,
+        docType: MANUSCRIPT_DOC_TYPE,
+        defenseStage: DOC_STAGE,
+        isCurrent: true,
+      },
+      orderBy: { uploadedAt: "desc" },
+      select: { id: true, manuscriptTitle: true },
+    });
+    if (!currentFinalDoc) {
+      throw new AppError(
+        "No Final manuscript uploaded yet. Upload your Chapters 1-5 PDF first.",
+        400,
+      );
+    }
+
+    const strikePolicy = await getFinalOptionalGatesFromDb();
+    if (strikePolicy.requireStrike) {
+      const plagResults = await prisma.plagiarismResult.findMany({
+        where: { thesisId: thesis.id },
+        orderBy: { submittedAt: "desc" },
+        select: { status: true, isEligible: true, thesisDocumentId: true },
+      });
+      if (!isExactFinalManuscriptStrikeEligible(plagResults, currentFinalDoc.id)) {
+        throw new AppError(
+          "Required STRIKE / plagiarism clearance is still pending for your current Final manuscript.",
+          400,
+        );
+      }
+    }
+
+    const resolvedTitle =
+      typeof title === "string" && title.trim().length > 0
+        ? normalizeManuscriptTitle(title)
+        : currentFinalDoc.manuscriptTitle
+          ? normalizeManuscriptTitle(currentFinalDoc.manuscriptTitle)
+          : normalizeManuscriptTitle(title);
+
+    await bindExistingManuscriptForReview({
+      thesisId: thesis.id,
+      adviserId: assignment.adviserId,
+      documentId: currentFinalDoc.id,
+      manuscriptTitle: resolvedTitle,
       binding: FINAL_MANUSCRIPT_BINDING,
     });
   }

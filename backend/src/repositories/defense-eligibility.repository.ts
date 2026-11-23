@@ -1,4 +1,5 @@
 import prisma from "../config/database";
+import { isExactFinalManuscriptStrikeEligible } from "../services/strike-policy";
 import type {
   EligibilitySnapshot,
   ResearchVariablesState,
@@ -281,11 +282,20 @@ export class DefenseEligibilityRepository {
         })) !== null
       : false;
 
-    const plagiarismEligible = thesisIdForDocs
-      ? (await prisma.plagiarismResult.count({
-          where: { thesisId: thesisIdForDocs, isEligible: true },
-        })) > 0
-      : false;
+    const currentFinalDoc = docs.find(
+      (d) => d.docType === "FINAL_MANUSCRIPT" && d.isCurrent !== false,
+    );
+    const plagiarismResults = thesisIdForDocs
+      ? await prisma.plagiarismResult.findMany({
+          where: { thesisId: thesisIdForDocs },
+          orderBy: { submittedAt: "desc" },
+          select: { status: true, isEligible: true, thesisDocumentId: true },
+        })
+      : [];
+    const plagiarismEligible = isExactFinalManuscriptStrikeEligible(
+      plagiarismResults,
+      (currentFinalDoc as { id?: string } | undefined)?.id ?? null,
+    );
 
     return {
       studentId: student?.id ?? studentId,
