@@ -42,6 +42,11 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
             role: data.user.role,
             accessToken: data.token,
             mustChangePassword: data.user.mustChangePassword,
+            hasAcceptedTerms: Boolean(data.user.hasAcceptedTerms),
+            termsVersion:
+              typeof data.user.termsVersion === "string"
+                ? data.user.termsVersion
+                : null,
             adminAccessLevel: data.user.adminAccessLevel ?? null,
             adminCapabilities: Array.isArray(data.user.adminCapabilities)
               ? data.user.adminCapabilities
@@ -61,16 +66,39 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
     }),
   ],
   callbacks: {
-    jwt({ token, user }: { token: JWT; user?: User }) {
+    jwt({
+      token,
+      user,
+      trigger,
+      session,
+    }: {
+      token: JWT;
+      user?: User;
+      trigger?: string;
+      session?: { hasAcceptedTerms?: boolean; termsVersion?: string | null };
+    }) {
       if (user) {
         token.id = user.id!;
         const rawRole = user.role?.toLowerCase() ?? "";
         token.role = rawRole === "panelist" ? "faculty" : rawRole;
         token.accessToken = user.accessToken ?? "";
         token.mustChangePassword = user.mustChangePassword ?? false;
+        token.hasAcceptedTerms = user.hasAcceptedTerms ?? false;
+        token.termsVersion = user.termsVersion ?? null;
         token.adminAccessLevel = user.adminAccessLevel ?? null;
         token.adminCapabilities = user.adminCapabilities ?? null;
         token.facultyProfile = user.facultyProfile ?? null;
+      }
+      if (trigger === "update" && session) {
+        if (typeof session.hasAcceptedTerms === "boolean") {
+          token.hasAcceptedTerms = session.hasAcceptedTerms;
+        }
+        if (
+          typeof session.termsVersion === "string" ||
+          session.termsVersion === null
+        ) {
+          token.termsVersion = session.termsVersion;
+        }
       }
       return token;
     },
@@ -80,6 +108,8 @@ export const { handlers, signIn, signOut, auth } = NextAuth({
         session.user.role = token.role;
         session.user.accessToken = token.accessToken;
         session.user.mustChangePassword = token.mustChangePassword;
+        session.user.hasAcceptedTerms = token.hasAcceptedTerms;
+        session.user.termsVersion = token.termsVersion ?? null;
         session.user.adminAccessLevel = token.adminAccessLevel ?? null;
         session.user.adminCapabilities = token.adminCapabilities ?? null;
         session.user.facultyProfile = token.facultyProfile ?? null;
