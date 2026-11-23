@@ -54,6 +54,18 @@ router.get(
   requireAdminCapability("repository.manage"),
   controller.listAdmin,
 );
+router.get(
+  "/admin/awaiting-submissions",
+  authenticateJWT,
+  requireAdminCapability("repository.manage"),
+  controller.listAwaitingSubmissions,
+);
+router.post(
+  "/admin/awaiting-submissions/:thesisId/remind",
+  authenticateJWT,
+  requireAdminCapability("repository.manage"),
+  controller.remindAwaitingSubmission,
+);
 router.post(
   "/admin/entries",
   authenticateJWT,

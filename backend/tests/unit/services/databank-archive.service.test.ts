@@ -553,4 +553,83 @@ describe("Objective 4 student revision resubmission", () => {
     expect(dto.reviewStatus).toBe("PENDING_REVIEW");
     expect(dto.reviewRemarks).toBeNull();
   });
+
+  it("resolves eligibility via modern FINAL_MANUSCRIPT title when legacy selectedTitleId is absent", async () => {
+    const repo = {
+      ...makeRepo(),
+      getModernOfficialTitleForThesis: vi
+        .fn()
+        .mockResolvedValue("AralSync: Learning Recovery Analytics"),
+      getCurrentFinalManuscriptForThesis: vi.fn().mockResolvedValue({
+        id: "doc-final-1",
+        filePath: "/srv/final.pdf",
+        storageKey: "thesis/final-1.pdf",
+        originalFilename: "Final_Manuscript.pdf",
+        verifiedMimeType: "application/pdf",
+        sizeBytes: 204800,
+        uploadedAt: new Date("2026-11-20T00:00:00Z"),
+      }),
+    };
+    eligibleRepo(repo);
+    repo.getPassedTitleAuthoritiesForThesis.mockResolvedValue([]);
+    const svc = new DatabankArchiveService(repo as never);
+
+    const dto = await svc.getArchiveContext("user-1");
+    expect(dto.eligible).toBe(true);
+    expect(dto.researchContext?.officialTitle).toBe(
+      "AralSync: Learning Recovery Analytics",
+    );
+    expect(dto.researchContext?.finalDefenseManuscript).toEqual({
+      available: true,
+      filename: "Final_Manuscript.pdf",
+      sizeBytes: 204800,
+      uploadedAt: "2026-11-20T00:00:00.000Z",
+    });
+  });
+
+  it("supports student post-defense finalTitle revision and reusing Final Defense manuscript PDF", async () => {
+    const repo = {
+      ...makeRepo(),
+      getCurrentFinalManuscriptForThesis: vi.fn().mockResolvedValue({
+        id: "doc-final-1",
+        filePath: "/srv/final.pdf",
+        storageKey: "thesis/final-1.pdf",
+        originalFilename: "Final_Defense_Copy.pdf",
+        verifiedMimeType: "application/pdf",
+        sizeBytes: 512000,
+        uploadedAt: new Date("2026-11-20T00:00:00Z"),
+      }),
+    };
+    eligibleRepo(repo);
+    repo.createArchive.mockImplementation(async (data: any) =>
+      archiveRow({
+        title: data.title,
+        abstract: data.abstract,
+        keywords: data.keywords,
+        manuscriptStorageKey: data.manuscriptMeta?.storageKey ?? null,
+        manuscriptFilename: data.manuscriptMeta?.filename ?? null,
+      }),
+    );
+    const svc = new DatabankArchiveService(repo as never);
+
+    const dto = await svc.registerArchive("user-1", {
+      finalTitle: "Refined Approved Title After Final Defense",
+      abstract: "Detailed abstract.",
+      keywords: "analytics, reading, assessment",
+      useFinalDefenseManuscript: "true",
+    });
+
+    const payload = repo.createArchive.mock.calls[0][0];
+    expect(payload.title).toBe("Refined Approved Title After Final Defense");
+    expect(payload.manuscriptMeta).toEqual({
+      storageKey: "thesis/final-1.pdf",
+      filename: "Final_Defense_Copy.pdf",
+      mimeType: "application/pdf",
+      sizeBytes: 512000,
+    });
+    expect(dto.officialTitle).toBe("Server Official Title");
+    expect(dto.submittedTitle).toBe("Refined Approved Title After Final Defense");
+    expect(dto.titleRevised).toBe(true);
+    expect(dto.hasManuscript).toBe(true);
+  });
 });

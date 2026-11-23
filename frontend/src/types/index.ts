@@ -554,6 +554,8 @@ export interface RepositoryAdminEntry {
   id: string;
   source?: "STUDENT_SUBMISSION" | "ADMIN_CATALOG";
   title: string;
+  defendedTitle?: string | null;
+  titleRevised?: boolean;
   author: string | null;
   adviser?: string | null;
   studentNumber: string | null;
@@ -593,6 +595,21 @@ export interface RepositoryAdminEntry {
     publishedAt: string | null;
   };
   artifact: RepositoryArtifactPolicy;
+}
+
+/** ADMIN tracker for Final Defense passers who have not yet submitted to the Repository. */
+export interface RepositoryAwaitingStudent {
+  thesisId: string;
+  studentName: string;
+  studentNumber: string | null;
+  email: string | null;
+  program: string | null;
+  degreeLevel: "MASTERS" | "DOCTORAL" | null;
+  adviser: string | null;
+  defendedTitle: string | null;
+  finalDefensePassedAt: string | null;
+  finalRapFinalizedAt: string | null;
+  hasFinalManuscriptOnFile: boolean;
 }
 
 export interface NotificationItem {

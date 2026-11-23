@@ -149,11 +149,67 @@ export interface AdminEntryRow {
       docType: string;
       defenseStage: string | null;
       filePath: string;
+      manuscriptTitle?: string | null;
       originalFilename: string | null;
       verifiedMimeType: string | null;
       sizeBytes: number | null;
     }>;
+    rapReports?: Array<{
+      selectedTitle: string | null;
+    }>;
+    thesisTitles?: Array<{
+      titleText: string;
+    }>;
   } | null;
+}
+
+export interface AwaitingSubmissionRow {
+  id: string;
+  student: {
+    userId: string;
+    studentNumber: string | null;
+    user: { firstName: string; lastName: string; email: string } | null;
+    program: {
+      id: string;
+      programName: string;
+      programType: ProgramType;
+    } | null;
+    adviserAssignments: Array<{
+      adviser: {
+        title: string | null;
+        firstName: string;
+        lastName: string;
+      } | null;
+    }>;
+  } | null;
+  assignment: {
+    adviser: {
+      title: string | null;
+      firstName: string;
+      lastName: string;
+    } | null;
+  } | null;
+  defenseSchedules: Array<{
+    id: string;
+    conclusion: {
+      outcome: string;
+      concludedAt: Date | null;
+    } | null;
+    rapReports: Array<{
+      status: string;
+      finalizedAt: Date | null;
+      selectedTitle: string | null;
+    }>;
+  }>;
+  thesisDocuments: Array<{
+    docType: string;
+    manuscriptTitle: string | null;
+    storageKey: string | null;
+    filePath: string;
+  }>;
+  thesisTitles: Array<{
+    titleText: string;
+  }>;
 }
 
 export interface PublicationState {
@@ -338,12 +394,104 @@ const ADMIN_SELECT = {
           docType: true,
           defenseStage: true,
           filePath: true,
+          manuscriptTitle: true,
           originalFilename: true,
           verifiedMimeType: true,
           sizeBytes: true,
         },
       },
+      rapReports: {
+        where: {
+          defenseType: "FINAL_DEFENSE",
+          status: "FINALIZED",
+        },
+        take: 1,
+        select: {
+          selectedTitle: true,
+        },
+      },
+      thesisTitles: {
+        where: { isSelected: true },
+        take: 1,
+        select: {
+          titleText: true,
+        },
+      },
     },
+  },
+} as const;
+
+const AWAITING_SUBMISSION_SELECT = {
+  id: true,
+  student: {
+    select: {
+      userId: true,
+      studentNumber: true,
+      user: { select: { firstName: true, lastName: true, email: true } },
+      program: { select: { id: true, programName: true, programType: true } },
+      adviserAssignments: {
+        where: { isActive: true },
+        take: 1,
+        select: {
+          adviser: { select: { title: true, firstName: true, lastName: true } },
+        },
+      },
+    },
+  },
+  assignment: {
+    select: {
+      adviser: { select: { title: true, firstName: true, lastName: true } },
+    },
+  },
+  defenseSchedules: {
+    where: {
+      defenseType: "FINAL_DEFENSE",
+      conclusion: { outcome: "PASSED" },
+      rapReports: {
+        some: {
+          defenseType: "FINAL_DEFENSE",
+          status: "FINALIZED",
+        },
+      },
+    },
+    select: {
+      id: true,
+      conclusion: {
+        select: {
+          outcome: true,
+          concludedAt: true,
+        },
+      },
+      rapReports: {
+        where: {
+          defenseType: "FINAL_DEFENSE",
+          status: "FINALIZED",
+        },
+        take: 1,
+        select: {
+          status: true,
+          finalizedAt: true,
+          selectedTitle: true,
+        },
+      },
+    },
+  },
+  thesisDocuments: {
+    where: {
+      isCurrent: true,
+      docType: { in: ["FINAL_MANUSCRIPT", "PROPOSAL_CHAPTERS"] as any },
+    },
+    select: {
+      docType: true,
+      manuscriptTitle: true,
+      storageKey: true,
+      filePath: true,
+    },
+  },
+  thesisTitles: {
+    where: { isSelected: true },
+    take: 1,
+    select: { titleText: true },
   },
 } as const;
 
@@ -467,6 +615,56 @@ export class RepositoryPublicationRepository {
       where: { id },
       select: ADMIN_SELECT,
     });
+  }
+
+  /**
+   * ADMIN tracker: students who passed Final Defense + Finalized Final RAP
+   * but have not yet submitted an archival package to the Research Repository.
+   */
+  async findAwaitingSubmissionTheses(): Promise<AwaitingSubmissionRow[]> {
+    return prisma.thesisRecord.findMany({
+      where: {
+        eLibrary: null,
+        defenseSchedules: {
+          some: {
+            defenseType: "FINAL_DEFENSE",
+            conclusion: { outcome: "PASSED" },
+            rapReports: {
+              some: {
+                defenseType: "FINAL_DEFENSE",
+                status: "FINALIZED",
+              },
+            },
+          },
+        },
+      },
+      select: AWAITING_SUBMISSION_SELECT,
+      orderBy: { createdAt: "desc" },
+    }) as Promise<AwaitingSubmissionRow[]>;
+  }
+
+  async findAwaitingSubmissionByThesisId(
+    thesisId: string,
+  ): Promise<AwaitingSubmissionRow | null> {
+    return prisma.thesisRecord.findFirst({
+      where: {
+        id: thesisId,
+        eLibrary: null,
+        defenseSchedules: {
+          some: {
+            defenseType: "FINAL_DEFENSE",
+            conclusion: { outcome: "PASSED" },
+            rapReports: {
+              some: {
+                defenseType: "FINAL_DEFENSE",
+                status: "FINALIZED",
+              },
+            },
+          },
+        },
+      },
+      select: AWAITING_SUBMISSION_SELECT,
+    }) as Promise<AwaitingSubmissionRow | null>;
   }
 
   /** Minimal state probe for publish/unpublish conflict detection. */

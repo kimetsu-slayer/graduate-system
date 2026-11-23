@@ -88,6 +88,7 @@ export interface CreateArchiveInput {
 }
 
 export interface UpdateArchiveRevisionInput {
+  title?: string;
   abstract?: string | null;
   keywords?: string | null;
   instrumentTitle?: string | null;
@@ -101,6 +102,22 @@ export interface UpdateArchiveRevisionInput {
   clearInstrumentFile?: boolean;
   documents?: CreateArchiveInput["documents"];
   certificationsPath?: string | null;
+}
+
+export interface FinalDefenseManuscriptRef {
+  id: string;
+  filePath: string;
+  storageKey: string | null;
+  originalFilename: string | null;
+  verifiedMimeType: string | null;
+  sizeBytes: number | null;
+  uploadedAt: Date;
+}
+
+function normalizeTitleText(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const cleaned = raw.replace(/\s+/g, " ").trim();
+  return cleaned.length > 0 ? cleaned : null;
 }
 
 export interface ThesisResearchMeta {
@@ -271,6 +288,90 @@ export class DatabankArchiveRepository {
     });
   }
 
+  /**
+   * Modern official defended title resolution for theses that completed
+   * Title/Proposal/Final Defense without a legacy Title Defense selectedTitleId.
+   *
+   * Precedence:
+   *   1. Current FINAL_MANUSCRIPT ThesisDocument.manuscriptTitle
+   *   2. Finalized Final RAP Report.selectedTitle (for the exact Final schedule)
+   *   3. Current PROPOSAL_CHAPTERS ThesisDocument.manuscriptTitle
+   *   4. ThesisTitle marked isSelected = true
+   */
+  async getModernOfficialTitleForThesis(
+    thesisId: string,
+    finalScheduleId?: string,
+  ): Promise<string | null> {
+    const finalDoc = await prisma.thesisDocument.findFirst({
+      where: {
+        thesisId,
+        docType: "FINAL_MANUSCRIPT",
+        isCurrent: true,
+      },
+      orderBy: { uploadedAt: "desc" },
+      select: { manuscriptTitle: true },
+    });
+    const fromFinalDoc = normalizeTitleText(finalDoc?.manuscriptTitle);
+    if (fromFinalDoc) return fromFinalDoc;
+
+    if (finalScheduleId) {
+      const finalRap = await prisma.rapReport.findFirst({
+        where: {
+          scheduleId: finalScheduleId,
+          defenseType: "FINAL_DEFENSE",
+          status: "FINALIZED",
+        },
+        select: { selectedTitle: true },
+      });
+      const fromFinalRap = normalizeTitleText(finalRap?.selectedTitle);
+      if (fromFinalRap) return fromFinalRap;
+    }
+
+    const proposalDoc = await prisma.thesisDocument.findFirst({
+      where: {
+        thesisId,
+        docType: "PROPOSAL_CHAPTERS",
+        isCurrent: true,
+      },
+      orderBy: { uploadedAt: "desc" },
+      select: { manuscriptTitle: true },
+    });
+    const fromProposalDoc = normalizeTitleText(proposalDoc?.manuscriptTitle);
+    if (fromProposalDoc) return fromProposalDoc;
+
+    const selectedTitleRow = await prisma.thesisTitle.findFirst({
+      where: { thesisId, isSelected: true },
+      select: { titleText: true },
+    });
+    return normalizeTitleText(selectedTitleRow?.titleText);
+  }
+
+  /**
+   * Current Final Defense manuscript uploaded by the student, enabling optional
+   * post-defense carry-over if the manuscript required no further revisions.
+   */
+  async getCurrentFinalManuscriptForThesis(
+    thesisId: string,
+  ): Promise<FinalDefenseManuscriptRef | null> {
+    return prisma.thesisDocument.findFirst({
+      where: {
+        thesisId,
+        docType: "FINAL_MANUSCRIPT",
+        isCurrent: true,
+      },
+      orderBy: { uploadedAt: "desc" },
+      select: {
+        id: true,
+        filePath: true,
+        storageKey: true,
+        originalFilename: true,
+        verifiedMimeType: true,
+        sizeBytes: true,
+        uploadedAt: true,
+      },
+    });
+  }
+
   async getArchiveByThesisId(thesisId: string): Promise<ArchiveRecord | null> {
     return prisma.eLibrary.findUnique({
       where: { thesisId },
@@ -385,6 +486,7 @@ export class DatabankArchiveRepository {
       const updated = await tx.eLibrary.update({
         where: { id },
         data: {
+          ...(data.title !== undefined ? { title: data.title } : {}),
           ...(data.abstract !== undefined ? { abstract: data.abstract } : {}),
           ...(data.keywords !== undefined ? { keywords: data.keywords } : {}),
           ...(data.instrumentTitle !== undefined

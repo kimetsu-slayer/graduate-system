@@ -1636,4 +1636,43 @@ export class ThesisRepository {
       },
     });
   }
+
+  /**
+   * Best-effort in-app notification alerting the student that their Final Defense
+   * passed and they may now submit their approved manuscript & research instrument
+   * to the Research Repository for Graduate School validation.
+   */
+  async notifyStudentFinalDefenseRepositoryReady(
+    scheduleId: string,
+  ): Promise<void> {
+    try {
+      const sched = await prisma.defenseSchedule.findUnique({
+        where: { id: scheduleId },
+        select: {
+          thesisId: true,
+          thesis: {
+            select: {
+              student: { select: { userId: true } },
+            },
+          },
+        },
+      });
+      const studentUserId = sched?.thesis?.student?.userId;
+      if (!studentUserId || !sched?.thesisId) return;
+
+      await prisma.notification.create({
+        data: {
+          userId: studentUserId,
+          title: "Final Defense Passed — Ready for Repository Submission",
+          message:
+            "Congratulations on passing your Final Defense! You can now submit your final approved manuscript and research instrument to the Research Repository for Graduate School validation.",
+          type: "REQUIREMENT_STATUS",
+          relatedRecordType: "ELIBRARY",
+          relatedRecordId: sched.thesisId,
+        },
+      });
+    } catch {
+      // Best-effort notification — never fail the authoritative verdict transaction.
+    }
+  }
 }

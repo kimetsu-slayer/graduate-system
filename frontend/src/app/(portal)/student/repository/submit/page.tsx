@@ -16,7 +16,9 @@ import {
   FileSpreadsheet,
   FileText,
   Globe,
+  Info,
   Lock,
+  RotateCcw,
   ShieldCheck,
   Trash2,
   Upload,
@@ -65,10 +67,18 @@ interface DatabankArchiveContext {
     adviserName: string | null;
     finalDefenseConcludedAt: string | null;
     finalRapFinalizedAt: string | null;
+    finalDefenseManuscript?: {
+      available: boolean;
+      filename: string | null;
+      sizeBytes: number | null;
+      uploadedAt: string | null;
+    } | null;
   } | null;
   archive: {
     id: string;
     officialTitle: string;
+    submittedTitle?: string;
+    titleRevised?: boolean;
     abstract: string | null;
     keywords: string | null;
     registeredAt: string;
@@ -97,7 +107,7 @@ const REASON_MESSAGES: Record<string, string> = {
   FINAL_RAP_NOT_FINALIZED:
     "The Final Defense Rapporteur Report is not yet finalized and signed.",
   OFFICIAL_TITLE_MISSING:
-    "The official research title is not yet recorded from the Title Defense.",
+    "Your official research title is not yet recorded in your defense records.",
   RESEARCH_CONTEXT_MISSING:
     "No completed Final Defense research context was found for your account.",
   RESEARCH_CONTEXT_AMBIGUOUS:
@@ -237,9 +247,17 @@ function UploadSlot({
   );
 }
 
+const MIN_ABSTRACT_WORDS = 50;
+
 export default function DatabankSubmitPage() {
   const queryClient = useQueryClient();
 
+  const [finalTitle, setFinalTitle] = useState("");
+  const [initializedTitleKey, setInitializedTitleKey] = useState<string | null>(
+    null,
+  );
+  const [useFinalDefenseManuscript, setUseFinalDefenseManuscript] =
+    useState(false);
   const [abstract, setAbstract] = useState("");
   const [keywords, setKeywords] = useState("");
   const [instrumentType, setInstrumentType] = useState<ResearchInstrumentType>(
@@ -270,6 +288,27 @@ export default function DatabankSubmitPage() {
   const isRevisionMode =
     Boolean(data?.archive) && data?.archive?.reviewStatus === "REVISION_REQUIRED";
 
+  // Pre-fill Final Approved Research Title from Final Defense authority (or existing revision)
+  useEffect(() => {
+    const ctx = data?.researchContext;
+    const arch = data?.archive;
+    if (!ctx) return;
+
+    const targetKey =
+      arch && arch.reviewStatus === "REVISION_REQUIRED"
+        ? `rev:${arch.id}`
+        : `ctx:${ctx.thesisId}`;
+
+    if (initializedTitleKey !== targetKey) {
+      const seedTitle =
+        arch && arch.reviewStatus === "REVISION_REQUIRED"
+          ? arch.submittedTitle ?? arch.officialTitle
+          : ctx.officialTitle;
+      setFinalTitle(seedTitle ?? "");
+      setInitializedTitleKey(targetKey);
+    }
+  }, [data?.researchContext, data?.archive, initializedTitleKey]);
+
   // Pre-fill existing fields once when entering REVISION_REQUIRED mode
   useEffect(() => {
     const archive = data?.archive;
@@ -278,13 +317,28 @@ export default function DatabankSubmitPage() {
       archive.reviewStatus === "REVISION_REQUIRED" &&
       initializedRevisionId !== archive.id
     ) {
+      setFinalTitle(archive.submittedTitle ?? archive.officialTitle ?? "");
       setAbstract(archive.abstract ?? "");
       setKeywords(archive.keywords ?? "");
       setInstrumentType(archive.instrumentType ?? "SURVEY_QUESTIONNAIRE");
       setInstrumentTitle(archive.instrumentTitle ?? "");
+      setUseFinalDefenseManuscript(false);
       setInitializedRevisionId(archive.id);
     }
   }, [data?.archive, initializedRevisionId]);
+
+  const defendedTitle = data?.researchContext?.officialTitle ?? "";
+  const normalizedFinalTitle = finalTitle.replace(/\s+/g, " ").trim();
+  const isTitleModified = Boolean(
+    defendedTitle &&
+      normalizedFinalTitle &&
+      normalizedFinalTitle.toLowerCase() !==
+        defendedTitle.replace(/\s+/g, " ").trim().toLowerCase(),
+  );
+
+  const canReuseFinalDefenseManuscript = Boolean(
+    !isRevisionMode && data?.researchContext?.finalDefenseManuscript?.available,
+  );
 
   const wordCount = countWords(abstract);
   const keywordList = keywords
@@ -294,14 +348,17 @@ export default function DatabankSubmitPage() {
 
   const instrumentRequired = instrumentType !== "NOT_APPLICABLE";
   const hasEffectiveManuscript = Boolean(
-    manuscriptFile || (isRevisionMode && data?.archive?.hasManuscript),
+    manuscriptFile ||
+      (canReuseFinalDefenseManuscript && useFinalDefenseManuscript) ||
+      (isRevisionMode && data?.archive?.hasManuscript),
   );
   const hasEffectiveInstrument =
     !instrumentRequired ||
     Boolean(instrumentsFile || (isRevisionMode && data?.archive?.hasInstrument));
 
   const isFormValid =
-    wordCount >= 150 &&
+    normalizedFinalTitle.length > 0 &&
+    wordCount >= MIN_ABSTRACT_WORDS &&
     keywordList.length >= 3 &&
     hasEffectiveManuscript &&
     hasEffectiveInstrument &&
@@ -310,6 +367,7 @@ export default function DatabankSubmitPage() {
   const submitMutation = useMutation({
     mutationFn: async () => {
       const formData = new FormData();
+      formData.append("finalTitle", normalizedFinalTitle);
       formData.append("abstract", abstract.trim());
       formData.append("keywords", keywords.trim());
       formData.append("instrumentType", instrumentType);
@@ -318,7 +376,11 @@ export default function DatabankSubmitPage() {
         instrumentRequired ? instrumentTitle.trim() : "",
       );
 
-      if (manuscriptFile) formData.append("manuscript", manuscriptFile);
+      if (manuscriptFile) {
+        formData.append("manuscript", manuscriptFile);
+      } else if (canReuseFinalDefenseManuscript && useFinalDefenseManuscript) {
+        formData.append("useFinalDefenseManuscript", "true");
+      }
       if (instrumentsFile && instrumentRequired) {
         formData.append("instruments", instrumentsFile);
       }
@@ -335,6 +397,7 @@ export default function DatabankSubmitPage() {
       setInstrumentsFile(null);
       setCertificationsFile(null);
       setRespondentDataFile(null);
+      setUseFinalDefenseManuscript(false);
       setInitializedRevisionId(null);
       queryClient.invalidateQueries({ queryKey: ["databank-archive-context"] });
       toast.success(
@@ -531,6 +594,50 @@ export default function DatabankSubmitPage() {
               </CardDescription>
             </CardHeader>
             <CardContent className="space-y-6">
+              {/* Final Approved Research Title (editable if revised post-defense) */}
+              <div className="space-y-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <Label htmlFor="final-title" className="text-sm font-semibold">
+                    Final Approved Research Title{" "}
+                    <span className="text-red-500">*</span>
+                  </Label>
+                  {isTitleModified && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="h-6 px-2 text-xs text-gray-500 hover:text-[#333333]"
+                      onClick={() => setFinalTitle(defendedTitle)}
+                    >
+                      <RotateCcw className="mr-1 h-3 w-3" />
+                      Reset to defended title
+                    </Button>
+                  )}
+                </div>
+                <Input
+                  id="final-title"
+                  placeholder="Enter your final panel-approved research title..."
+                  value={finalTitle}
+                  onChange={(e) => setFinalTitle(e.target.value)}
+                />
+                <p className="text-xs text-gray-500">
+                  Pre-filled from your Final Defense record. Update this only if
+                  your defense committee approved a revised title on your final
+                  approval sheet.
+                </p>
+                {isTitleModified && (
+                  <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50/80 px-3 py-2 text-xs text-amber-900">
+                    <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" />
+                    <span>
+                      <strong>Post-defense title revision detected:</strong> Your
+                      submitted title differs from your defended title. The
+                      Graduate School Administrator will cross-check it against
+                      your uploaded approval sheet during validation.
+                    </span>
+                  </div>
+                )}
+              </div>
+
               {/* Abstract */}
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
@@ -539,17 +646,17 @@ export default function DatabankSubmitPage() {
                   </Label>
                   <span
                     className={`text-xs ${
-                      wordCount >= 150
+                      wordCount >= MIN_ABSTRACT_WORDS
                         ? "font-semibold text-emerald-600"
                         : "text-gray-500"
                     }`}
                   >
-                    {wordCount} / 150 words minimum
+                    {wordCount} / {MIN_ABSTRACT_WORDS} words minimum
                   </span>
                 </div>
                 <Textarea
                   id="abstract"
-                  placeholder="Paste your final research abstract here (minimum 150 words)..."
+                  placeholder={`Paste your final research abstract here (minimum ${MIN_ABSTRACT_WORDS} words)...`}
                   className="min-h-36"
                   value={abstract}
                   onChange={(e) => setAbstract(e.target.value)}
@@ -638,19 +745,58 @@ export default function DatabankSubmitPage() {
                   Archival Files
                 </h4>
 
-                <UploadSlot
-                  id="manuscript"
-                  title="1. Approved Final Manuscript (Chapters 1–5)"
-                  description="Upload your final panel-approved manuscript PDF incorporating all post-defense revisions and signed approval sheet."
-                  accept=".pdf"
-                  acceptLabel="PDF"
-                  file={manuscriptFile}
-                  existingFilename={
-                    isRevisionMode ? archive?.manuscriptFilename : null
-                  }
-                  onFileSelect={setManuscriptFile}
-                  required
-                />
+                {/* Optional carry-over of existing Final Defense manuscript PDF */}
+                {canReuseFinalDefenseManuscript &&
+                  data?.researchContext?.finalDefenseManuscript && (
+                    <label className="flex cursor-pointer items-start gap-3 rounded-xl border border-blue-200 bg-blue-50/60 p-3.5 text-xs text-blue-950">
+                      <input
+                        type="checkbox"
+                        checked={useFinalDefenseManuscript}
+                        onChange={(e) => {
+                          const checked = e.target.checked;
+                          setUseFinalDefenseManuscript(checked);
+                          if (checked) setManuscriptFile(null);
+                        }}
+                        className="mt-0.5 h-4 w-4 rounded border-blue-300 accent-[#e02b20]"
+                      />
+                      <div className="space-y-0.5">
+                        <p className="font-semibold text-blue-950">
+                          Use my existing Final Defense manuscript PDF as-is
+                        </p>
+                        <p className="text-blue-800">
+                          On file:{" "}
+                          <strong>
+                            {data.researchContext.finalDefenseManuscript.filename ??
+                              "Final Defense Manuscript.pdf"}
+                          </strong>
+                          {data.researchContext.finalDefenseManuscript.sizeBytes
+                            ? ` (${formatFileSize(data.researchContext.finalDefenseManuscript.sizeBytes)})`
+                            : ""}
+                          . Leave unchecked if you are uploading a revised
+                          post-defense copy with a signed approval sheet.
+                        </p>
+                      </div>
+                    </label>
+                  )}
+
+                {(!canReuseFinalDefenseManuscript || !useFinalDefenseManuscript) && (
+                  <UploadSlot
+                    id="manuscript"
+                    title="1. Approved Final Manuscript (Chapters 1–5)"
+                    description="Upload your final panel-approved manuscript PDF incorporating all post-defense revisions and signed approval sheet."
+                    accept=".pdf"
+                    acceptLabel="PDF"
+                    file={manuscriptFile}
+                    existingFilename={
+                      isRevisionMode ? archive?.manuscriptFilename : null
+                    }
+                    onFileSelect={(f) => {
+                      setManuscriptFile(f);
+                      if (f) setUseFinalDefenseManuscript(false);
+                    }}
+                    required
+                  />
+                )}
 
                 {instrumentRequired && (
                   <UploadSlot
@@ -702,10 +848,13 @@ export default function DatabankSubmitPage() {
                     Complete the required items before submitting:
                   </p>
                   <ul className="list-disc space-y-0.5 pl-4">
-                    {wordCount < 150 && (
+                    {normalizedFinalTitle.length === 0 && (
+                      <li>Enter your Final Approved Research Title</li>
+                    )}
+                    {wordCount < MIN_ABSTRACT_WORDS && (
                       <li>
-                        Abstract must contain at least 150 words (current:{" "}
-                        {wordCount})
+                        Abstract must contain at least {MIN_ABSTRACT_WORDS} words
+                        (current: {wordCount})
                       </li>
                     )}
                     {keywordList.length < 3 && (
@@ -715,7 +864,12 @@ export default function DatabankSubmitPage() {
                       </li>
                     )}
                     {!hasEffectiveManuscript && (
-                      <li>Attach Approved Final Manuscript (.pdf)</li>
+                      <li>
+                        Attach Approved Final Manuscript (.pdf)
+                        {canReuseFinalDefenseManuscript
+                          ? " or check the option to reuse your Final Defense manuscript PDF"
+                          : ""}
+                      </li>
                     )}
                     {instrumentRequired && !instrumentTitle.trim() && (
                       <li>Enter your Research Instrument Title</li>
@@ -781,11 +935,17 @@ export default function DatabankSubmitPage() {
           <CardContent className="space-y-5 text-sm">
             <div>
               <p className="text-xs font-semibold text-gray-500 uppercase">
-                Official Research Title
+                Final Submitted Research Title
               </p>
               <p className="mt-0.5 text-base font-bold text-[#333333]">
-                {archive.officialTitle}
+                {archive.submittedTitle || archive.officialTitle}
               </p>
+              {archive.titleRevised && archive.officialTitle && (
+                <p className="mt-1 rounded-md border border-amber-200 bg-amber-50/70 px-2.5 py-1.5 text-xs text-amber-900">
+                  <strong>Defended Title (Final Defense):</strong>{" "}
+                  {archive.officialTitle}
+                </p>
+              )}
               <p className="mt-1 text-xs text-gray-500">
                 Submitted {formatDate(archive.registeredAt)}
                 {archive.publishedAt

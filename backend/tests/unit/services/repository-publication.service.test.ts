@@ -222,6 +222,8 @@ describe("DL-10 admin publication list", () => {
       id: "elib-1",
       source: "ADMIN_CATALOG",
       title: "Impact of AI",
+      defendedTitle: null,
+      titleRevised: false,
       author: "Jane Doe",
       adviser: null,
       studentNumber: "2026-0001",
@@ -467,6 +469,115 @@ describe("Objective 4 instruments access gating & Admin validation lifecycle", (
           userId: "student-user-1",
           relatedRecordType: "ELIBRARY",
           relatedRecordId: "elib-1",
+        }),
+      }),
+    );
+  });
+
+  it("flags titleRevised when a student submits a revised post-defense title", async () => {
+    const repo = makeRepo();
+    repo.findAllForAdmin.mockResolvedValue([
+      adminRow({
+        thesisId: "thesis-1",
+        title: "Refined Post-Defense Title for Graduate Analytics",
+        thesis: {
+          id: "thesis-1",
+          student: {
+            studentNumber: "2026-0001",
+            user: { firstName: "Jane", lastName: "Doe" },
+            program: { programName: "MS Computer Science" },
+          },
+          thesisDocuments: [
+            {
+              id: "doc-1",
+              docType: "FINAL_MANUSCRIPT",
+              defenseStage: "FINAL",
+              filePath: "/srv/final.pdf",
+              manuscriptTitle: "Original Defended Title",
+              originalFilename: "final.pdf",
+              verifiedMimeType: "application/pdf",
+              sizeBytes: 1024,
+            },
+          ],
+        },
+      }),
+    ]);
+    const svc = new RepositoryPublicationService(repo as never);
+
+    const [dto] = await svc.listAdminEntries();
+    expect(dto.defendedTitle).toBe("Original Defended Title");
+    expect(dto.titleRevised).toBe(true);
+  });
+
+  it("lists awaiting Final Defense passers and sends reminders with audit log", async () => {
+    const repo = {
+      ...makeRepo(),
+      findAwaitingSubmissionTheses: vi.fn().mockResolvedValue([
+        {
+          id: "thesis-awaiting",
+          student: {
+            userId: "user-awaiting",
+            studentNumber: "241-14212M",
+            user: { firstName: "Aries", lastName: "Castanas", email: "aries@earist.edu.ph" },
+            program: { id: "prog-1", programName: "MSIT", programType: "MASTERS" },
+            adviserAssignments: [],
+          },
+          assignment: null,
+          defenseSchedules: [
+            {
+              id: "sched-1",
+              conclusion: { outcome: "PASSED", concludedAt: new Date("2026-11-22T00:00:00Z") },
+              rapReports: [{ status: "FINALIZED", finalizedAt: new Date("2026-11-22T00:00:00Z"), selectedTitle: null }],
+            },
+          ],
+          thesisDocuments: [
+            {
+              docType: "FINAL_MANUSCRIPT",
+              manuscriptTitle: "AralSync Analytics",
+              storageKey: "thesis/final.pdf",
+              filePath: "/srv/final.pdf",
+            },
+          ],
+          thesisTitles: [],
+        },
+      ]),
+      findAwaitingSubmissionByThesisId: vi.fn().mockResolvedValue({
+        id: "thesis-awaiting",
+        student: {
+          userId: "user-awaiting",
+          studentNumber: "241-14212M",
+          user: { firstName: "Aries", lastName: "Castanas", email: "aries@earist.edu.ph" },
+          program: { id: "prog-1", programName: "MSIT", programType: "MASTERS" },
+          adviserAssignments: [],
+        },
+        assignment: null,
+        defenseSchedules: [],
+        thesisDocuments: [
+          {
+            docType: "FINAL_MANUSCRIPT",
+            manuscriptTitle: "AralSync Analytics",
+            storageKey: "thesis/final.pdf",
+            filePath: "/srv/final.pdf",
+          },
+        ],
+        thesisTitles: [],
+      }),
+    };
+    const svc = new RepositoryPublicationService(repo as never);
+
+    const awaiting = await svc.listAwaitingSubmissions();
+    expect(awaiting).toHaveLength(1);
+    expect(awaiting[0].defendedTitle).toBe("AralSync Analytics");
+    expect(awaiting[0].hasFinalManuscriptOnFile).toBe(true);
+
+    const res = await svc.sendSubmissionReminder("thesis-awaiting", "admin-1");
+    expect(res).toEqual({ reminded: true, studentName: "Aries Castanas" });
+    expect(prismaMock.notification.create).toHaveBeenCalledWith(
+      expect.objectContaining({
+        data: expect.objectContaining({
+          userId: "user-awaiting",
+          relatedRecordType: "ELIBRARY",
+          relatedRecordId: "thesis-awaiting",
         }),
       }),
     );

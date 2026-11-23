@@ -14,6 +14,7 @@ import type { ManagedArtifactSlotInput } from "../repositories/databank-archive.
 import {
   RepositoryPublicationRepository,
   type AdminEntryRow,
+  type AwaitingSubmissionRow,
   type PublishedEntryRow,
   type RepositorySearchFilters,
 } from "../repositories/repository-publication.repository";
@@ -73,6 +74,8 @@ export interface RepositoryAdminEntryDto {
   id: string;
   source: "STUDENT_SUBMISSION" | "ADMIN_CATALOG";
   title: string;
+  defendedTitle: string | null;
+  titleRevised: boolean;
   author: string | null;
   adviser: string | null;
   studentNumber: string | null;
@@ -112,6 +115,20 @@ export interface RepositoryAdminEntryDto {
     publishedAt: string | null;
   };
   artifact: RepositoryArtifactPolicyDto;
+}
+
+export interface RepositoryAwaitingStudentDto {
+  thesisId: string;
+  studentName: string;
+  studentNumber: string | null;
+  email: string | null;
+  program: string | null;
+  degreeLevel: ProgramType | null;
+  adviser: string | null;
+  defendedTitle: string | null;
+  finalDefensePassedAt: string | null;
+  finalRapFinalizedAt: string | null;
+  hasFinalManuscriptOnFile: boolean;
 }
 
 const ARTIFACT_POLICY: RepositoryArtifactPolicyDto = {
@@ -324,6 +341,76 @@ function toPublicDto(
   };
 }
 
+function normalizeTitle(raw: string | null | undefined): string | null {
+  if (!raw) return null;
+  const cleaned = raw.replace(/\s+/g, " ").trim();
+  return cleaned.length > 0 ? cleaned : null;
+}
+
+function resolveDefendedTitleFromThesis(
+  thesis: AdminEntryRow["thesis"],
+): string | null {
+  if (!thesis) return null;
+  const fromFinalDoc = normalizeTitle(
+    thesis.thesisDocuments?.find((d) => d.docType === "FINAL_MANUSCRIPT")
+      ?.manuscriptTitle,
+  );
+  if (fromFinalDoc) return fromFinalDoc;
+  const fromRap = normalizeTitle(thesis.rapReports?.[0]?.selectedTitle);
+  if (fromRap) return fromRap;
+  return normalizeTitle(thesis.thesisTitles?.[0]?.titleText);
+}
+
+function toAwaitingStudentDto(
+  row: AwaitingSubmissionRow,
+): RepositoryAwaitingStudentDto {
+  const user = row.student?.user ?? null;
+  const studentName = user
+    ? `${user.firstName} ${user.lastName}`.trim() || "Unknown Student"
+    : "Unknown Student";
+
+  const adviserUser =
+    row.assignment?.adviser ??
+    row.student?.adviserAssignments?.[0]?.adviser ??
+    null;
+
+  const finalSchedule = row.defenseSchedules?.[0] ?? null;
+  const finalRap = finalSchedule?.rapReports?.[0] ?? null;
+  const finalDoc = row.thesisDocuments?.find(
+    (d) => d.docType === "FINAL_MANUSCRIPT",
+  );
+  const proposalDoc = row.thesisDocuments?.find(
+    (d) => d.docType === "PROPOSAL_CHAPTERS",
+  );
+
+  const defendedTitle =
+    normalizeTitle(finalDoc?.manuscriptTitle) ??
+    normalizeTitle(finalRap?.selectedTitle) ??
+    normalizeTitle(proposalDoc?.manuscriptTitle) ??
+    normalizeTitle(row.thesisTitles?.[0]?.titleText) ??
+    null;
+
+  return {
+    thesisId: row.id,
+    studentName,
+    studentNumber: row.student?.studentNumber ?? null,
+    email: user?.email ?? null,
+    program: row.student?.program?.programName ?? null,
+    degreeLevel: row.student?.program?.programType ?? null,
+    adviser: displayName(adviserUser),
+    defendedTitle,
+    finalDefensePassedAt: finalSchedule?.conclusion?.concludedAt
+      ? finalSchedule.conclusion.concludedAt.toISOString()
+      : null,
+    finalRapFinalizedAt: finalRap?.finalizedAt
+      ? finalRap.finalizedAt.toISOString()
+      : null,
+    hasFinalManuscriptOnFile: Boolean(
+      finalDoc && (finalDoc.storageKey || finalDoc.filePath),
+    ),
+  };
+}
+
 function toAdminDto(row: AdminEntryRow): RepositoryAdminEntryDto {
   const student = row.thesis?.student ?? null;
   const { programId, programName, degreeLevel } = resolveProgram(row);
@@ -341,10 +428,22 @@ function toAdminDto(row: AdminEntryRow): RepositoryAdminEntryDto {
       ? RepositoryReviewStatus.PUBLISHED
       : RepositoryReviewStatus.PENDING_REVIEW);
 
+  const defendedTitle = row.thesisId
+    ? resolveDefendedTitleFromThesis(row.thesis)
+    : null;
+  const normalizedSubmitted = normalizeTitle(row.title);
+  const titleRevised = Boolean(
+    defendedTitle &&
+      normalizedSubmitted &&
+      defendedTitle.toLowerCase() !== normalizedSubmitted.toLowerCase(),
+  );
+
   return {
     id: row.id,
     source: row.thesisId ? "STUDENT_SUBMISSION" : "ADMIN_CATALOG",
     title: row.title,
+    defendedTitle,
+    titleRevised,
     author: resolveAuthor(row),
     adviser: resolveAdviser(row),
     studentNumber: student?.studentNumber ?? null,
@@ -475,6 +574,57 @@ export class RepositoryPublicationService {
   async listAdminEntries(): Promise<RepositoryAdminEntryDto[]> {
     const rows = await this.repo.findAllForAdmin();
     return rows.map(toAdminDto);
+  }
+
+  /**
+   * ADMIN tracker: list Final Defense passers (with finalized Final RAP)
+   * who have not yet submitted their manuscript & instrument to the Repository.
+   */
+  async listAwaitingSubmissions(): Promise<RepositoryAwaitingStudentDto[]> {
+    const rows = await this.repo.findAwaitingSubmissionTheses();
+    return rows.map(toAwaitingStudentDto);
+  }
+
+  /**
+   * ADMIN follow-up reminder: notify an eligible Final Defense passer to
+   * submit their approved manuscript and research instrument.
+   */
+  async sendSubmissionReminder(
+    thesisId: string,
+    adminId: string,
+  ): Promise<{ reminded: true; studentName: string }> {
+    const row = await this.repo.findAwaitingSubmissionByThesisId(thesisId);
+    if (!row || !row.student?.userId) {
+      throw new AppError(
+        "No awaiting Final Defense passer was found for this thesis (they may have already submitted).",
+        404,
+      );
+    }
+
+    const dto = toAwaitingStudentDto(row);
+    await this.notifyAuthor(
+      row.student.userId,
+      row.id,
+      "Reminder: Submit Approved Manuscript to Research Repository",
+      `The Graduate School Office reminds you to submit your final approved manuscript and research instrument${dto.defendedTitle ? ` for "${dto.defendedTitle}"` : ""} to the EARIST Research Repository for validation.`,
+    );
+
+    await prisma.auditLog.create({
+      data: {
+        actorId: adminId,
+        actionType: "REPOSITORY_SUBMISSION_REMINDER_SENT",
+        targetTable: "thesis_records",
+        targetId: row.id,
+        description: `Admin sent a repository submission reminder to ${dto.studentName}.`,
+        newValue: JSON.stringify({
+          thesisId: row.id,
+          studentName: dto.studentName,
+          defendedTitle: dto.defendedTitle,
+        }),
+      },
+    });
+
+    return { reminded: true, studentName: dto.studentName };
   }
 
   /**

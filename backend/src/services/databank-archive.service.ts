@@ -28,6 +28,8 @@ export interface ArchivalFiles {
 export interface DatabankArchiveSummaryDto {
   id: string;
   officialTitle: string;
+  submittedTitle: string;
+  titleRevised: boolean;
   abstract: string | null;
   keywords: string | null;
   registeredAt: string;
@@ -67,6 +69,12 @@ export interface DatabankResearchContextDto {
   adviserName: string | null;
   finalDefenseConcludedAt: string | null;
   finalRapFinalizedAt: string | null;
+  finalDefenseManuscript: {
+    available: boolean;
+    filename: string | null;
+    sizeBytes: number | null;
+    uploadedAt: string | null;
+  } | null;
 }
 
 export interface DatabankArchiveContextDto {
@@ -81,10 +89,12 @@ export interface DatabankArchiveContextDto {
 }
 
 export interface RegisterArchiveMetadata {
+  finalTitle?: unknown;
   abstract?: unknown;
   keywords?: unknown;
   instrumentTitle?: unknown;
   instrumentType?: unknown;
+  useFinalDefenseManuscript?: unknown;
 }
 
 interface ResolvedContext {
@@ -104,6 +114,27 @@ function optionalText(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const trimmed = value.trim();
   return trimmed.length > 0 ? trimmed : null;
+}
+
+function normalizeTitleText(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const cleaned = value.replace(/\s+/g, " ").trim();
+  return cleaned.length > 0 ? cleaned.slice(0, 500) : null;
+}
+
+function parseBoolFlag(value: unknown): boolean {
+  if (typeof value === "boolean") return value;
+  if (typeof value === "string") {
+    const lower = value.trim().toLowerCase();
+    return lower === "true" || lower === "1" || lower === "yes";
+  }
+  return false;
+}
+
+function titlesDiffer(a: string | null | undefined, b: string | null | undefined): boolean {
+  const na = normalizeTitleText(a)?.toLowerCase() ?? "";
+  const nb = normalizeTitleText(b)?.toLowerCase() ?? "";
+  return Boolean(na && nb && na !== nb);
 }
 
 function parseInstrumentType(
@@ -207,10 +238,15 @@ function toArchiveDto(
       ? RepositoryReviewStatus.PUBLISHED
       : RepositoryReviewStatus.PENDING_REVIEW);
 
+  const normalizedOfficial = normalizeTitleText(officialTitle) ?? officialTitle;
+  const submittedTitle = normalizeTitleText(archive.title) ?? normalizedOfficial;
+
   return {
     id: archive.id,
-    // Thesis/Title authority wins over the mutable ELibrary.title snapshot.
-    officialTitle,
+    // Defended authority title remains visible alongside any post-defense revision.
+    officialTitle: normalizedOfficial,
+    submittedTitle,
+    titleRevised: titlesDiffer(submittedTitle, normalizedOfficial),
     abstract: archive.abstract ?? null,
     keywords: archive.keywords ?? null,
     registeredAt: archive.createdAt.toISOString(),
@@ -276,11 +312,17 @@ export class DatabankArchiveService {
   }
 
   /**
-   * Official title from the accepted Title Defense authority. Fails closed on
-   * missing ownership or conflicting selected titles — never newest.
+   * Official defended title resolution:
+   *  1. Legacy conflicting Title Defense selectedTitleId rows still fail closed.
+   *  2. Modern defended title precedence: FINAL_MANUSCRIPT.manuscriptTitle ->
+   *     Finalized Final RAP selectedTitle -> PROPOSAL_CHAPTERS.manuscriptTitle ->
+   *     selected ThesisTitle.
+   *  3. Falls back to legacy Title Defense selectedTitleId when modern sources
+   *     are absent (preserves compatibility with historical records).
    */
   private async resolveOfficialTitle(
     thesisId: string,
+    finalScheduleId?: string,
   ): Promise<
     | { status: "OK"; titleText: string }
     | { status: "MISSING" }
@@ -299,12 +341,24 @@ export class DatabankArchiveService {
       });
     }
 
-    if (valid.length === 0) return { status: "MISSING" };
-
     const distinctIds = new Set(valid.map((v) => v.selectedTitleId));
     if (distinctIds.size > 1) return { status: "AMBIGUOUS" };
 
-    return { status: "OK", titleText: valid[0].titleText };
+    const modernTitle = await (this.repo.getModernOfficialTitleForThesis?.(
+      thesisId,
+      finalScheduleId,
+    ) ?? Promise.resolve(null));
+    const normalizedModern = normalizeTitleText(modernTitle);
+    if (normalizedModern) {
+      return { status: "OK", titleText: normalizedModern };
+    }
+
+    if (valid.length === 0) return { status: "MISSING" };
+
+    const normalizedLegacy = normalizeTitleText(valid[0].titleText);
+    if (!normalizedLegacy) return { status: "MISSING" };
+
+    return { status: "OK", titleText: normalizedLegacy };
   }
 
   /**
@@ -362,7 +416,8 @@ export class DatabankArchiveService {
         };
       }
 
-      const title = await this.resolveOfficialTitle(thesisId);
+      const q = qualified[0];
+      const title = await this.resolveOfficialTitle(thesisId, q.scheduleId);
       if (title.status === "MISSING") {
         return {
           eligible: false,
@@ -376,7 +431,6 @@ export class DatabankArchiveService {
         };
       }
 
-      const q = qualified[0];
       completed.push({
         thesisId,
         scheduleId: q.scheduleId,
@@ -423,9 +477,11 @@ export class DatabankArchiveService {
     }
 
     const { context } = resolved;
-    const [archive, meta] = await Promise.all([
+    const [archive, meta, finalDoc] = await Promise.all([
       this.repo.getArchiveByThesisId(context.thesisId),
       this.repo.getResearchMetaForThesis?.(context.thesisId) ??
+        Promise.resolve(null),
+      this.repo.getCurrentFinalManuscriptForThesis?.(context.thesisId) ??
         Promise.resolve(null),
     ]);
 
@@ -443,6 +499,16 @@ export class DatabankArchiveService {
           : null,
         finalRapFinalizedAt: context.rapFinalizedAt
           ? context.rapFinalizedAt.toISOString()
+          : null,
+        finalDefenseManuscript: finalDoc
+          ? {
+              available: Boolean(finalDoc.storageKey || finalDoc.filePath),
+              filename: finalDoc.originalFilename ?? null,
+              sizeBytes: finalDoc.sizeBytes ?? null,
+              uploadedAt: finalDoc.uploadedAt
+                ? finalDoc.uploadedAt.toISOString()
+                : null,
+            }
           : null,
       },
       archive: archive ? toArchiveDto(archive, context.officialTitle) : null,
@@ -489,6 +555,35 @@ export class DatabankArchiveService {
     const certifications = files?.certifications as SecureMulterFile | undefined;
     const respondentData = files?.respondentData as SecureMulterFile | undefined;
 
+    const submittedFinalTitle =
+      normalizeTitleText(metadata.finalTitle) ?? context.officialTitle;
+    const reuseFinalManuscript =
+      !manuscript && parseBoolFlag(metadata.useFinalDefenseManuscript);
+
+    let inheritedManuscriptPath: string | null = null;
+    let inheritedManuscriptMeta: ManagedArtifactSlotInput | undefined;
+    if (reuseFinalManuscript) {
+      const existingFinalDoc = await (this.repo.getCurrentFinalManuscriptForThesis?.(
+        context.thesisId,
+      ) ?? Promise.resolve(null));
+      if (
+        !existingFinalDoc ||
+        (!existingFinalDoc.storageKey && !existingFinalDoc.filePath)
+      ) {
+        throw new AppError(
+          "No Final Defense manuscript PDF was found on file. Please upload your approved final manuscript.",
+          400,
+        );
+      }
+      inheritedManuscriptPath = existingFinalDoc.filePath ?? null;
+      inheritedManuscriptMeta = {
+        storageKey: existingFinalDoc.storageKey ?? null,
+        filename: existingFinalDoc.originalFilename ?? null,
+        mimeType: existingFinalDoc.verifiedMimeType ?? "application/pdf",
+        sizeBytes: existingFinalDoc.sizeBytes ?? null,
+      };
+    }
+
     const instrumentTitle = optionalText(metadata.instrumentTitle);
     const instrumentType = parseInstrumentType(metadata.instrumentType);
     const meta = await (this.repo.getResearchMetaForThesis?.(context.thesisId) ??
@@ -496,10 +591,10 @@ export class DatabankArchiveService {
 
     const createPayload: CreateArchiveInput = {
       thesisId: context.thesisId,
-      title: context.officialTitle,
+      title: submittedFinalTitle,
       abstract: optionalText(metadata.abstract),
       keywords: optionalText(metadata.keywords),
-      fullPaperPath: manuscript?.path ?? null,
+      fullPaperPath: manuscript?.path ?? inheritedManuscriptPath ?? null,
       respondentDataPath: respondentData?.path ?? null,
       documents,
       certificationsPath: certifications?.path ?? null,
@@ -515,7 +610,7 @@ export class DatabankArchiveService {
     if (context.concludedAt) {
       createPayload.defenseYear = context.concludedAt.getUTCFullYear();
     }
-    const manuscriptMeta = extractSlotMeta(manuscript);
+    const manuscriptMeta = extractSlotMeta(manuscript) ?? inheritedManuscriptMeta;
     const instrumentMeta = extractSlotMeta(instruments);
     const certificationMeta = extractSlotMeta(certifications);
     const respondentDataMeta = extractSlotMeta(respondentData);
@@ -533,11 +628,14 @@ export class DatabankArchiveService {
           actionType: "DATABANK_ARCHIVE_SUBMITTED",
           targetTable: "e_library",
           targetId: created.id,
-          description: `Student submitted research databank archive for "${context.officialTitle}".`,
+          description: `Student submitted research databank archive for "${submittedFinalTitle}".`,
           newValue: JSON.stringify({
             thesisId: context.thesisId,
-            title: context.officialTitle,
-            hasManuscript: Boolean(manuscript),
+            defendedTitle: context.officialTitle,
+            title: submittedFinalTitle,
+            titleRevised: titlesDiffer(submittedFinalTitle, context.officialTitle),
+            hasManuscript: Boolean(manuscript || inheritedManuscriptMeta),
+            reusedFinalDefenseManuscript: Boolean(inheritedManuscriptMeta),
             hasRespondentData: Boolean(respondentData),
             hasInstruments: Boolean(instruments),
             hasCertifications: Boolean(certifications),
@@ -548,7 +646,7 @@ export class DatabankArchiveService {
 
       await this.notifyAdminsOfSubmission(
         created.id,
-        context.officialTitle,
+        submittedFinalTitle,
         false,
       );
 
@@ -602,11 +700,16 @@ export class DatabankArchiveService {
     const instrumentType = parseInstrumentType(metadata.instrumentType);
     const clearInstrumentFile =
       instrumentType === ResearchInstrumentType.NOT_APPLICABLE && !instruments;
+    const revisedTitle =
+      metadata.finalTitle !== undefined
+        ? normalizeTitleText(metadata.finalTitle) ?? context.officialTitle
+        : undefined;
 
     const updated = await this.repo.updateArchiveForRevision(
       existing.id,
       context.thesisId,
       {
+        ...(revisedTitle !== undefined ? { title: revisedTitle } : {}),
         ...(metadata.abstract !== undefined
           ? { abstract: optionalText(metadata.abstract) }
           : {}),
@@ -629,15 +732,19 @@ export class DatabankArchiveService {
       },
     );
 
+    const displayTitle = revisedTitle ?? existing.title ?? context.officialTitle;
+
     await prisma.auditLog.create({
       data: {
         actorId: userId,
         actionType: "DATABANK_ARCHIVE_RESUBMITTED",
         targetTable: "e_library",
         targetId: updated.id,
-        description: `Student resubmitted revised databank archive for "${context.officialTitle}".`,
+        description: `Student resubmitted revised databank archive for "${displayTitle}".`,
         newValue: JSON.stringify({
           id: updated.id,
+          title: displayTitle,
+          titleRevised: titlesDiffer(displayTitle, context.officialTitle),
           reviewStatus: RepositoryReviewStatus.PENDING_REVIEW,
           replacedManuscript: Boolean(manuscript),
           replacedInstrument: Boolean(instruments),
@@ -647,7 +754,7 @@ export class DatabankArchiveService {
       },
     });
 
-    await this.notifyAdminsOfSubmission(updated.id, context.officialTitle, true);
+    await this.notifyAdminsOfSubmission(updated.id, displayTitle, true);
 
     return toArchiveDto(updated, context.officialTitle);
   }

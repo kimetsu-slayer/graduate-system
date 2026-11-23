@@ -954,6 +954,15 @@ export class ThesisService {
         triggeredById: userId,
       });
 
+      if (
+        outcome === "PASSED" &&
+        String(schedule.defenseType) === "FINAL_DEFENSE"
+      ) {
+        await this.thesisRepo.notifyStudentFinalDefenseRepositoryReady?.(
+          scheduleId,
+        );
+      }
+
       return concluded;
     } catch (error: unknown) {
       // CP7-FIX1 Issue 11: unique race → 409, never expose raw Prisma errors.

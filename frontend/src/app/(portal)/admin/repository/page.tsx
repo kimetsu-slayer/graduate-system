@@ -6,6 +6,7 @@ import { toast } from "sonner";
 import {
   AlertCircle,
   AlertTriangle,
+  Bell,
   BookOpen,
   Calendar,
   CheckCircle2,
@@ -20,6 +21,7 @@ import {
   Filter,
   Globe,
   GlobeLock,
+  GraduationCap,
   Library,
   Loader2,
   Lock,
@@ -59,6 +61,7 @@ import {
 } from "@/lib/repository";
 import type {
   RepositoryAdminEntry,
+  RepositoryAwaitingStudent,
   RepositoryReviewStatus,
   ResearchInstrumentType,
 } from "@/types";
@@ -82,10 +85,14 @@ interface ProgramOption {
  */
 export default function AdminRepositoryPage() {
   const queryClient = useQueryClient();
+  const [activeTab, setActiveTab] = useState<
+    "VALIDATION" | "AWAITING" | "CATALOG"
+  >("VALIDATION");
   const [searchQuery, setSearchQuery] = useState("");
   const [statusFilter, setStatusFilter] = useState<RepositoryReviewStatus | "ALL">("ALL");
   const [programFilter, setProgramFilter] = useState("ALL");
   const [selectedEntryId, setSelectedEntryId] = useState<string | null>(null);
+  const [remindingThesisId, setRemindingThesisId] = useState<string | null>(null);
 
   // Return for Revision Modal
   const [revisionModalOpen, setRevisionModalOpen] = useState(false);
@@ -135,6 +142,16 @@ export default function AdminRepositoryPage() {
       )) as RepositoryAdminEntry[],
   });
 
+  const { data: awaitingData = [], isLoading: awaitingLoading } = useQuery<
+    RepositoryAwaitingStudent[]
+  >({
+    queryKey: ["admin-repository-awaiting"],
+    queryFn: async () =>
+      (await apiClientRequest(
+        "/repository/admin/awaiting-submissions",
+      )) as RepositoryAwaitingStudent[],
+  });
+
   const { data: programs = [] } = useQuery<ProgramOption[]>({
     queryKey: ["programs"],
     queryFn: async () => {
@@ -144,6 +161,21 @@ export default function AdminRepositoryPage() {
   });
 
   const entries: RepositoryAdminEntry[] = useMemo(() => data ?? [], [data]);
+
+  const remindMutation = useMutation({
+    mutationFn: (thesisId: string) =>
+      apiClientRequest(`/repository/admin/awaiting-submissions/${thesisId}/remind`, {
+        method: "POST",
+      }) as Promise<{ reminded: true; studentName: string }>,
+    onMutate: (thesisId) => setRemindingThesisId(thesisId),
+    onSuccess: (res) => {
+      toast.success(
+        `Repository submission reminder sent to ${res.studentName}.`,
+      );
+    },
+    onError: (err: Error) => toast.error(err.message || "Failed to send reminder."),
+    onSettled: () => setRemindingThesisId(null),
+  });
 
   const approveMutation = useMutation({
     mutationFn: ({ id, publish }: { id: string; publish: boolean }) =>
@@ -277,6 +309,7 @@ export default function AdminRepositoryPage() {
       setNewManuscriptFile(null);
       setNewInstrumentFile(null);
       setSelectedEntryId(created.id);
+      setActiveTab("CATALOG");
       queryClient.invalidateQueries({ queryKey: ["admin-repository-entries"] });
     },
     onError: (err: Error) => toast.error(err.message || "Failed to add entry."),
@@ -308,17 +341,45 @@ export default function AdminRepositoryPage() {
       total: entries.length,
       pendingReview: entries.filter((e) => e.reviewStatus === "PENDING_REVIEW")
         .length,
+      forValidationCount: entries.filter(
+        (e) =>
+          e.reviewStatus === "PENDING_REVIEW" ||
+          e.reviewStatus === "REVISION_REQUIRED",
+      ).length,
+      catalogCount: entries.filter(
+        (e) =>
+          e.reviewStatus === "PUBLISHED" ||
+          e.reviewStatus === "APPROVED_PRIVATE",
+      ).length,
+      awaitingCount: awaitingData.length,
       published: entries.filter((e) => e.publication.isPublished).length,
       instruments: entries.filter((e) => e.hasInstrument).length,
     };
-  }, [entries]);
+  }, [entries, awaitingData.length]);
 
   const filteredEntries = useMemo(() => {
     return entries.filter((entry) => {
+      if (activeTab === "VALIDATION") {
+        if (
+          entry.reviewStatus !== "PENDING_REVIEW" &&
+          entry.reviewStatus !== "REVISION_REQUIRED"
+        ) {
+          return false;
+        }
+      } else if (activeTab === "CATALOG") {
+        if (
+          entry.reviewStatus !== "PUBLISHED" &&
+          entry.reviewStatus !== "APPROVED_PRIVATE"
+        ) {
+          return false;
+        }
+      }
+
       const q = searchQuery.trim().toLowerCase();
       if (q) {
         const matches =
           entry.title.toLowerCase().includes(q) ||
+          (entry.defendedTitle ?? "").toLowerCase().includes(q) ||
           (entry.author ?? "").toLowerCase().includes(q) ||
           (entry.adviser ?? "").toLowerCase().includes(q) ||
           (entry.instrumentTitle ?? "").toLowerCase().includes(q) ||
@@ -333,21 +394,46 @@ export default function AdminRepositoryPage() {
       }
       return true;
     });
-  }, [entries, searchQuery, statusFilter, programFilter]);
+  }, [entries, activeTab, searchQuery, statusFilter, programFilter]);
+
+  const filteredAwaiting = useMemo(() => {
+    return awaitingData.filter((student) => {
+      const q = searchQuery.trim().toLowerCase();
+      if (q) {
+        const matches =
+          student.studentName.toLowerCase().includes(q) ||
+          (student.studentNumber ?? "").toLowerCase().includes(q) ||
+          (student.defendedTitle ?? "").toLowerCase().includes(q) ||
+          (student.adviser ?? "").toLowerCase().includes(q) ||
+          (student.program ?? "").toLowerCase().includes(q);
+        if (!matches) return false;
+      }
+      if (programFilter !== "ALL" && student.program !== programFilter) {
+        return false;
+      }
+      return true;
+    });
+  }, [awaitingData, searchQuery, programFilter]);
 
   const distinctPrograms = useMemo(
     () =>
       Array.from(
-        new Set(
-          entries
+        new Set([
+          ...entries
             .map((e) => e.program)
             .filter((p): p is string => Boolean(p)),
-        ),
+          ...awaitingData
+            .map((s) => s.program)
+            .filter((p): p is string => Boolean(p)),
+        ]),
       ).sort(),
-    [entries],
+    [entries, awaitingData],
   );
 
-  const selectedEntry = entries.find((e) => e.id === selectedEntryId) ?? null;
+  const selectedEntry =
+    filteredEntries.find((e) => e.id === selectedEntryId) ??
+    entries.find((e) => e.id === selectedEntryId) ??
+    null;
 
   const formatDate = (value: string | null) =>
     value ? new Date(value).toLocaleDateString() : null;
@@ -374,50 +460,176 @@ export default function AdminRepositoryPage() {
     <div className="space-y-6">
       <PageHeader
         title="Research Repository Management"
-        description="Validate student post-defense submissions, catalog approved historical theses & research instruments, and control public publication."
+        description="Validate post-defense student submissions, track Final Defense passers awaiting archival, and manage published manuscripts & research instruments."
         actions={
           <Button
+            type="button"
+            variant="outline"
             onClick={() => setCreateModalOpen(true)}
-            className="bg-[#e02b20] text-white hover:bg-[#b71c1c]"
+            className="border-gray-300 bg-white text-[#333333] hover:bg-gray-50"
           >
-            <Plus className="mr-2 h-4 w-4" />
-            Add Repository Entry
+            <Plus className="mr-2 h-4 w-4 text-[#e02b20]" />
+            Catalog Historical Thesis
           </Button>
         }
       />
 
       {/* 4 Summary KPI Cards */}
       <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <button
+          type="button"
+          onClick={() => {
+            setActiveTab("VALIDATION");
+            setStatusFilter("ALL");
+          }}
+          className="text-left"
+        >
+          <Card className="transition-colors hover:border-blue-300">
+            <CardContent className="p-4">
+              <p className="text-xs font-medium text-gray-500">
+                Pending Validation
+              </p>
+              <p className="mt-1 text-2xl font-bold text-blue-700">
+                {stats.pendingReview}
+              </p>
+            </CardContent>
+          </Card>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setActiveTab("AWAITING");
+            setStatusFilter("ALL");
+          }}
+          className="text-left"
+        >
+          <Card className="transition-colors hover:border-amber-300">
+            <CardContent className="p-4">
+              <p className="text-xs font-medium text-gray-500">
+                Awaiting Student Submission
+              </p>
+              <p className="mt-1 text-2xl font-bold text-amber-700">
+                {stats.awaitingCount}
+              </p>
+            </CardContent>
+          </Card>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setActiveTab("CATALOG");
+            setStatusFilter("ALL");
+          }}
+          className="text-left"
+        >
+          <Card className="transition-colors hover:border-emerald-300">
+            <CardContent className="p-4">
+              <p className="text-xs font-medium text-gray-500">
+                Published Works
+              </p>
+              <p className="mt-1 text-2xl font-bold text-emerald-700">
+                {stats.published}
+              </p>
+            </CardContent>
+          </Card>
+        </button>
+
         <Card>
           <CardContent className="p-4">
-            <p className="text-xs font-medium text-gray-500">Total Archived Works</p>
-            <p className="mt-1 text-2xl font-bold text-[#333333]">{stats.total}</p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <p className="text-xs font-medium text-gray-500">Pending Validation</p>
-            <p className="mt-1 text-2xl font-bold text-blue-700">
-              {stats.pendingReview}
+            <p className="text-xs font-medium text-gray-500">
+              Research Instruments
             </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <p className="text-xs font-medium text-gray-500">Published Works</p>
-            <p className="mt-1 text-2xl font-bold text-emerald-700">
-              {stats.published}
-            </p>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="p-4">
-            <p className="text-xs font-medium text-gray-500">Research Instruments</p>
             <p className="mt-1 text-2xl font-bold text-purple-700">
               {stats.instruments}
             </p>
           </CardContent>
         </Card>
+      </div>
+
+      {/* 3-Tab Pipeline Switcher */}
+      <div className="flex flex-wrap gap-2 border-b border-gray-200 pb-3">
+        <button
+          type="button"
+          onClick={() => {
+            setActiveTab("VALIDATION");
+            setStatusFilter("ALL");
+          }}
+          className={cn(
+            "inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-colors",
+            activeTab === "VALIDATION"
+              ? "bg-[#e02b20] text-white shadow-xs"
+              : "border border-gray-200 bg-white text-gray-700 hover:bg-gray-50",
+          )}
+        >
+          <ShieldCheck className="h-4 w-4" />
+          For Validation
+          <span
+            className={cn(
+              "rounded-full px-1.5 py-0.5 text-[10px] font-bold",
+              activeTab === "VALIDATION"
+                ? "bg-white/20 text-white"
+                : "bg-blue-100 text-blue-800",
+            )}
+          >
+            {stats.forValidationCount}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setActiveTab("AWAITING");
+            setStatusFilter("ALL");
+          }}
+          className={cn(
+            "inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-colors",
+            activeTab === "AWAITING"
+              ? "bg-[#e02b20] text-white shadow-xs"
+              : "border border-gray-200 bg-white text-gray-700 hover:bg-gray-50",
+          )}
+        >
+          <GraduationCap className="h-4 w-4" />
+          Awaiting Student Submission
+          <span
+            className={cn(
+              "rounded-full px-1.5 py-0.5 text-[10px] font-bold",
+              activeTab === "AWAITING"
+                ? "bg-white/20 text-white"
+                : "bg-amber-100 text-amber-800",
+            )}
+          >
+            {stats.awaitingCount}
+          </span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setActiveTab("CATALOG");
+            setStatusFilter("ALL");
+          }}
+          className={cn(
+            "inline-flex items-center gap-2 rounded-lg px-4 py-2 text-xs font-semibold transition-colors",
+            activeTab === "CATALOG"
+              ? "bg-[#e02b20] text-white shadow-xs"
+              : "border border-gray-200 bg-white text-gray-700 hover:bg-gray-50",
+          )}
+        >
+          <Library className="h-4 w-4" />
+          Published &amp; Archived Catalog
+          <span
+            className={cn(
+              "rounded-full px-1.5 py-0.5 text-[10px] font-bold",
+              activeTab === "CATALOG"
+                ? "bg-white/20 text-white"
+                : "bg-emerald-100 text-emerald-800",
+            )}
+          >
+            {stats.catalogCount}
+          </span>
+        </button>
       </div>
 
       {/* Filters & Search */}
@@ -429,28 +641,45 @@ export default function AdminRepositoryPage() {
               <Input
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search title, student/author, adviser, keyword, or instrument..."
+                placeholder={
+                  activeTab === "AWAITING"
+                    ? "Search student name, student number, defended title, adviser, or program..."
+                    : "Search title, student/author, adviser, keyword, or instrument..."
+                }
                 className="pl-9"
               />
             </div>
 
             <div className="flex flex-wrap items-center gap-2">
               <Filter className="h-4 w-4 text-gray-400" />
-              <select
-                value={statusFilter}
-                onChange={(e) =>
-                  setStatusFilter(
-                    e.target.value as RepositoryReviewStatus | "ALL",
-                  )
-                }
-                className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs text-[#333333] outline-none"
-              >
-                <option value="ALL">All Statuses</option>
-                <option value="PENDING_REVIEW">Pending Review</option>
-                <option value="REVISION_REQUIRED">Revision Required</option>
-                <option value="APPROVED_PRIVATE">Verified (Private)</option>
-                <option value="PUBLISHED">Published</option>
-              </select>
+              {activeTab !== "AWAITING" && (
+                <select
+                  value={statusFilter}
+                  onChange={(e) =>
+                    setStatusFilter(
+                      e.target.value as RepositoryReviewStatus | "ALL",
+                    )
+                  }
+                  className="rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs text-[#333333] outline-none"
+                >
+                  <option value="ALL">
+                    {activeTab === "VALIDATION"
+                      ? "All Queue Statuses"
+                      : "All Catalog Statuses"}
+                  </option>
+                  {activeTab === "VALIDATION" ? (
+                    <>
+                      <option value="PENDING_REVIEW">Pending Review</option>
+                      <option value="REVISION_REQUIRED">Revision Required</option>
+                    </>
+                  ) : (
+                    <>
+                      <option value="PUBLISHED">Published</option>
+                      <option value="APPROVED_PRIVATE">Verified (Private)</option>
+                    </>
+                  )}
+                </select>
+              )}
 
               <select
                 value={programFilter}
@@ -469,7 +698,133 @@ export default function AdminRepositoryPage() {
         </CardContent>
       </Card>
 
-      {/* Split Queue & Inspection Workspace */}
+      {/* TAB 2: Passed Final Defense — Awaiting Student Submission */}
+      {activeTab === "AWAITING" ? (
+        <Card>
+          <CardHeader className="pb-3">
+            <CardTitle className="flex items-center gap-2 text-base font-bold text-[#333333]">
+              <GraduationCap className="h-5 w-5 text-amber-600" />
+              Final Defense Passers Awaiting Repository Submission (
+              {filteredAwaiting.length})
+            </CardTitle>
+            <p className="text-xs text-gray-500">
+              These students have formally passed their Final Defense with a
+              finalized Final Rapporteur Report, but have not yet submitted their
+              final approved manuscript and research instrument to the Repository.
+            </p>
+          </CardHeader>
+          <CardContent>
+            {awaitingLoading ? (
+              <div className="flex items-center justify-center py-10 text-sm text-gray-500">
+                <Loader2 className="mr-2 h-4 w-4 animate-spin text-[#e02b20]" />
+                Loading eligible Final Defense passers…
+              </div>
+            ) : filteredAwaiting.length === 0 ? (
+              <div className="rounded-xl border border-dashed border-gray-200 p-10 text-center text-sm text-gray-500">
+                <CheckCircle2 className="mx-auto mb-2 h-8 w-8 text-emerald-500" />
+                <p className="font-semibold text-[#333333]">
+                  All eligible Final Defense passers have submitted
+                </p>
+                <p className="mt-1 text-xs text-gray-500">
+                  No pending post-defense archival submissions match your filter.
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-3">
+                {filteredAwaiting.map((student) => {
+                  const isSending = remindingThesisId === student.thesisId;
+                  return (
+                    <div
+                      key={student.thesisId}
+                      className="flex flex-col justify-between gap-4 rounded-xl border border-gray-200 bg-white p-4 sm:flex-row sm:items-center"
+                    >
+                      <div className="min-w-0 flex-1 space-y-1.5">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="text-sm font-bold text-[#333333]">
+                            {student.studentName}
+                          </span>
+                          {student.studentNumber && (
+                            <Badge variant="outline" className="text-[11px]">
+                              {student.studentNumber}
+                            </Badge>
+                          )}
+                          <Badge className="bg-emerald-100 text-[10px] text-emerald-800 hover:bg-emerald-100">
+                            Final Defense Passed{" "}
+                            {student.finalDefensePassedAt
+                              ? `(${formatDate(student.finalDefensePassedAt)})`
+                              : ""}
+                          </Badge>
+                        </div>
+
+                        <p className="text-xs font-medium text-[#333333]">
+                          {student.defendedTitle || (
+                            <span className="italic text-gray-400">
+                              Title not recorded
+                            </span>
+                          )}
+                        </p>
+
+                        <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-gray-500">
+                          {student.program && (
+                            <span>
+                              Program:{" "}
+                              <strong className="font-medium text-gray-700">
+                                {student.program}
+                              </strong>
+                              {formatDegreeLevel(student.degreeLevel)
+                                ? ` (${formatDegreeLevel(student.degreeLevel)})`
+                                : ""}
+                            </span>
+                          )}
+                          {student.adviser && (
+                            <span>
+                              Adviser:{" "}
+                              <strong className="font-medium text-gray-700">
+                                {student.adviser}
+                              </strong>
+                            </span>
+                          )}
+                          {student.hasFinalManuscriptOnFile && (
+                            <span className="text-blue-700">
+                              • Final Defense PDF on file
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-2">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={isSending}
+                          onClick={() =>
+                            remindMutation.mutate(student.thesisId)
+                          }
+                          className="border-amber-300 bg-amber-50 text-xs text-amber-900 hover:bg-amber-100"
+                        >
+                          {isSending ? (
+                            <>
+                              <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" />
+                              Sending…
+                            </>
+                          ) : (
+                            <>
+                              <Bell className="mr-1.5 h-3.5 w-3.5" />
+                              Notify Student
+                            </>
+                          )}
+                        </Button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </CardContent>
+        </Card>
+      ) : (
+      /* Split Queue & Inspection Workspace (For Validation & Catalog Tabs) */
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         {/* Left Queue */}
         <div className="space-y-3 lg:col-span-1">
@@ -515,6 +870,11 @@ export default function AdminRepositoryPage() {
                         {statusMeta.label}
                       </Badge>
                       <div className="flex items-center gap-1 text-[10px] text-gray-500">
+                        {entry.titleRevised && (
+                          <span className="rounded bg-amber-100 px-1.5 py-0.5 font-medium text-amber-800">
+                            Title Revised
+                          </span>
+                        )}
                         {entry.hasManuscript && (
                           <span className="rounded bg-gray-100 px-1.5 py-0.5 font-medium">
                             PDF
@@ -533,7 +893,9 @@ export default function AdminRepositoryPage() {
             })}
             {filteredEntries.length === 0 && (
               <div className="rounded-xl border border-dashed border-gray-200 p-8 text-center text-sm text-gray-500">
-                No entries match your filters.
+                {activeTab === "VALIDATION"
+                  ? "No student submissions awaiting validation right now."
+                  : "No archived or published works match your filters."}
               </div>
             )}
           </div>
@@ -666,6 +1028,36 @@ export default function AdminRepositoryPage() {
               </CardHeader>
 
               <CardContent className="space-y-4">
+                {selectedEntry.titleRevised && selectedEntry.defendedTitle && (
+                  <div className="flex items-start gap-2.5 rounded-lg border border-amber-300 bg-amber-50/90 p-3.5 text-xs text-amber-950">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                    <div className="space-y-1.5">
+                      <p className="font-bold text-amber-950">
+                        Title Revised Post-Defense — Verify Against Signed
+                        Approval Sheet
+                      </p>
+                      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
+                        <div className="rounded-md border border-amber-200 bg-white/80 p-2">
+                          <p className="text-[10px] font-semibold text-gray-500 uppercase">
+                            Defended Title (Final Defense)
+                          </p>
+                          <p className="mt-0.5 font-medium text-gray-700">
+                            {selectedEntry.defendedTitle}
+                          </p>
+                        </div>
+                        <div className="rounded-md border border-amber-200 bg-white p-2">
+                          <p className="text-[10px] font-semibold text-amber-700 uppercase">
+                            Submitted Final Title
+                          </p>
+                          <p className="mt-0.5 font-semibold text-[#333333]">
+                            {selectedEntry.title}
+                          </p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
                 {selectedEntry.reviewStatus === "REVISION_REQUIRED" &&
                   selectedEntry.reviewRemarks && (
                     <div className="flex items-start gap-2.5 rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-900">
@@ -1017,6 +1409,7 @@ export default function AdminRepositoryPage() {
           </div>
         )}
       </div>
+      )}
 
       {/* Return for Revision Modal */}
       <Dialog open={revisionModalOpen} onOpenChange={setRevisionModalOpen}>
@@ -1252,10 +1645,10 @@ export default function AdminRepositoryPage() {
           <DialogHeader>
             <DialogTitle className="flex items-center gap-2 text-lg font-bold text-[#333333]">
               <Upload className="h-5 w-5 text-[#e02b20]" />
-              Add Approved Manuscript / Research Instrument
+              Catalog Historical Thesis / Research Instrument
             </DialogTitle>
             <DialogDescription className="text-xs text-gray-500">
-              Directly catalog previously approved graduate theses, dissertations, or validated research instruments into the EARIST Repository.
+              For archival cataloging of historical / pre-system approved graduate theses, dissertations, or standalone validated research instruments. Current graduating students submit directly through their Student Portal after passing Final Defense.
             </DialogDescription>
           </DialogHeader>
 

@@ -119,6 +119,34 @@ export class RepositoryController {
     }
   };
 
+  /** ADMIN: list eligible Final Defense passers who have not yet submitted to the Repository. */
+  listAwaitingSubmissions = async (_req: Request, res: Response) => {
+    try {
+      const result = await this.service.listAwaitingSubmissions();
+      res.json(result);
+    } catch (error) {
+      sendRepositoryError(res, error);
+    }
+  };
+
+  /** ADMIN: send in-app reminder to an eligible Final Defense passer. */
+  remindAwaitingSubmission = async (req: AuthenticatedRequest, res: Response) => {
+    try {
+      const adminId = req.user?.userId;
+      if (!adminId) {
+        res.status(401).json({ error: "Unauthorized" });
+        return;
+      }
+      const result = await this.service.sendSubmissionReminder(
+        req.params.thesisId as string,
+        adminId,
+      );
+      res.json(result);
+    } catch (error) {
+      sendRepositoryError(res, error);
+    }
+  };
+
   /** ADMIN: directly catalog an approved historical manuscript and/or research instrument. */
   createAdminEntry = async (req: AuthenticatedRequest, res: Response) => {
     try {

@@ -34,10 +34,16 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import {
   AlertCircle,
   AlertTriangle,
+  ArrowRight,
   CheckCircle2,
+  Clock,
+  Globe,
+  Library,
   Lock,
   Send,
+  ShieldCheck,
 } from "lucide-react";
+import type { RepositoryReviewStatus } from "@/types";
 
 type MissingRequirement = {
   code: string;
@@ -95,6 +101,35 @@ export default function FinalDefensePage() {
         "/thesis/final-adviser-review",
       )) as FinalAdviserReview,
     enabled: state === "CURRENT" || state === "AVAILABLE",
+  });
+
+  const { data: databankContext } = useQuery<{
+    eligible: boolean;
+    reasons: string[];
+    archive: {
+      id: string;
+      officialTitle: string;
+      submittedTitle?: string;
+      reviewStatus: RepositoryReviewStatus;
+      reviewRemarks: string | null;
+      isPublic: boolean;
+    } | null;
+  } | null>({
+    queryKey: ["databank-archive-context"],
+    queryFn: async () =>
+      (await apiClientRequest("/databank/archive/me").catch(() => null)) as {
+        eligible: boolean;
+        reasons: string[];
+        archive: {
+          id: string;
+          officialTitle: string;
+          submittedTitle?: string;
+          reviewStatus: RepositoryReviewStatus;
+          reviewRemarks: string | null;
+          isPublic: boolean;
+        } | null;
+      } | null,
+    enabled: state === "COMPLETED",
   });
 
   const isAdviserCertified =
@@ -206,6 +241,9 @@ export default function FinalDefensePage() {
   }
 
   if (state === "COMPLETED") {
+    const archive = databankContext?.archive ?? null;
+    const reviewStatus = archive?.reviewStatus ?? null;
+
     return (
       <ThesisJourneyShell
         activeStep="FINAL_DEFENSE"
@@ -222,6 +260,160 @@ export default function FinalDefensePage() {
             "Congratulations! Your Final Defense has been officially passed and finalized."
           }
         />
+
+        {/* Post-Defense Next Step: Dedicated Research Repository Submission Page */}
+        <Card className="border-l-4 border-l-[#e02b20]">
+          <CardHeader className="pb-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <CardTitle className="flex items-center gap-2 text-base font-bold text-[#333333]">
+                <Library className="h-5 w-5 text-[#e02b20]" />
+                Post-Defense Next Step: Research Repository Submission
+              </CardTitle>
+              {archive ? (
+                <Badge
+                  variant="outline"
+                  className={
+                    reviewStatus === "PUBLISHED"
+                      ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                      : reviewStatus === "REVISION_REQUIRED"
+                        ? "border-amber-300 bg-amber-50 text-amber-800"
+                        : reviewStatus === "APPROVED_PRIVATE"
+                          ? "border-slate-300 bg-slate-50 text-slate-700"
+                          : "border-blue-200 bg-blue-50 text-blue-700"
+                  }
+                >
+                  {reviewStatus === "PUBLISHED"
+                    ? "Published in Repository"
+                    : reviewStatus === "REVISION_REQUIRED"
+                      ? "Revision Requested"
+                      : reviewStatus === "APPROVED_PRIVATE"
+                        ? "Verified (Private Archive)"
+                        : "Pending Graduate School Validation"}
+                </Badge>
+              ) : databankContext?.eligible ? (
+                <Badge className="bg-amber-100 text-amber-800 hover:bg-amber-100">
+                  Ready to Submit
+                </Badge>
+              ) : (
+                <Badge variant="outline" className="text-gray-600">
+                  Awaiting Final Records
+                </Badge>
+              )}
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-4 text-sm text-gray-600">
+            {archive ? (
+              reviewStatus === "REVISION_REQUIRED" ? (
+                <div className="space-y-2">
+                  <p className="flex items-start gap-2 text-amber-900">
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-600" />
+                    <span>
+                      The Graduate School Office requested revisions on your
+                      repository submission before validation:
+                    </span>
+                  </p>
+                  {archive.reviewRemarks && (
+                    <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-950 whitespace-pre-wrap">
+                      {archive.reviewRemarks}
+                    </div>
+                  )}
+                  <Link
+                    href="/student/repository/submit"
+                    className={buttonVariants({
+                      className:
+                        "bg-[#e02b20] text-white hover:bg-[#b71c1c]",
+                    })}
+                  >
+                    Revise &amp; Resubmit to Repository
+                    <ArrowRight className="ml-1.5 h-4 w-4" />
+                  </Link>
+                </div>
+              ) : reviewStatus === "PUBLISHED" ? (
+                <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
+                  <p className="flex items-center gap-2 text-emerald-800">
+                    <Globe className="h-4 w-4 shrink-0 text-emerald-600" />
+                    Your approved manuscript and research instrument have been
+                    validated and published in the EARIST Research Repository.
+                  </p>
+                  <Link
+                    href="/student/repository/submit"
+                    className={buttonVariants({ variant: "outline", size: "sm" })}
+                  >
+                    View My Archive
+                    <ArrowRight className="ml-1.5 h-4 w-4" />
+                  </Link>
+                </div>
+              ) : reviewStatus === "APPROVED_PRIVATE" ? (
+                <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
+                  <p className="flex items-center gap-2 text-emerald-800">
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600" />
+                    Your archival package has been verified by the Graduate
+                    School Office and safely stored in the Research Databank.
+                  </p>
+                  <Link
+                    href="/student/repository/submit"
+                    className={buttonVariants({ variant: "outline", size: "sm" })}
+                  >
+                    View My Archive
+                    <ArrowRight className="ml-1.5 h-4 w-4" />
+                  </Link>
+                </div>
+              ) : (
+                <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
+                  <p className="flex items-center gap-2 text-blue-900">
+                    <Clock className="h-4 w-4 shrink-0 text-blue-600" />
+                    Your final manuscript and research instrument have been
+                    submitted and are currently queued for Graduate School
+                    validation.
+                  </p>
+                  <Link
+                    href="/student/repository/submit"
+                    className={buttonVariants({ variant: "outline", size: "sm" })}
+                  >
+                    View Submission Status
+                    <ArrowRight className="ml-1.5 h-4 w-4" />
+                  </Link>
+                </div>
+              )
+            ) : databankContext?.eligible ? (
+              <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-center">
+                <p>
+                  Now that you have completed your Final Defense, submit your
+                  panel-approved final manuscript (including any post-defense
+                  title or chapter revisions) and validated research instrument
+                  for Graduate School verification and publication.
+                </p>
+                <Link
+                  href="/student/repository/submit"
+                  className={buttonVariants({
+                    className:
+                      "shrink-0 bg-[#e02b20] text-white hover:bg-[#b71c1c]",
+                  })}
+                >
+                  <ShieldCheck className="mr-1.5 h-4 w-4" />
+                  Submit to Research Repository
+                  <ArrowRight className="ml-1.5 h-4 w-4" />
+                </Link>
+              </div>
+            ) : (
+              <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
+                <p>
+                  Once your Final Rapporteur Report is finalized and signed by
+                  your defense committee, you can submit your approved
+                  manuscript and research instrument to the Research Repository.
+                </p>
+                <Link
+                  href="/student/repository/submit"
+                  className={buttonVariants({ variant: "outline", size: "sm" })}
+                >
+                  Check Repository Eligibility
+                  <ArrowRight className="ml-1.5 h-4 w-4" />
+                </Link>
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
         <DefenseScheduleSummary session={finalStep?.defenseSession} />
       </ThesisJourneyShell>
     );

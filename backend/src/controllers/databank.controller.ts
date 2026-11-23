@@ -39,10 +39,12 @@ export class DatabankController {
       const result = await this.archiveService.registerArchive(
         userId,
         {
+          finalTitle: req.body?.finalTitle,
           abstract: req.body?.abstract,
           keywords: req.body?.keywords,
           instrumentTitle: req.body?.instrumentTitle,
           instrumentType: req.body?.instrumentType,
+          useFinalDefenseManuscript: req.body?.useFinalDefenseManuscript,
         },
         extractArchiveFiles(req),
       );
@@ -78,10 +80,12 @@ export class DatabankController {
       const result = await this.archiveService.registerArchive(
         userId,
         {
+          finalTitle: req.body?.finalTitle,
           abstract: req.body?.abstract,
           keywords: req.body?.keywords,
           instrumentTitle: req.body?.instrumentTitle,
           instrumentType: req.body?.instrumentType,
+          useFinalDefenseManuscript: req.body?.useFinalDefenseManuscript,
         },
         extractArchiveFiles(req),
       );
@@ -102,6 +106,7 @@ export class DatabankController {
       const result = await this.archiveService.resubmitArchive(
         userId,
         {
+          finalTitle: req.body?.finalTitle,
           abstract: req.body?.abstract,
           keywords: req.body?.keywords,
           instrumentTitle: req.body?.instrumentTitle,
