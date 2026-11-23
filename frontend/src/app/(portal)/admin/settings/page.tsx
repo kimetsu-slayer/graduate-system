@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useRef } from "react";
 import { AuditLogItem } from "@/types";
 import { PageHeader } from "@/components/ui/page-header";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -33,14 +33,10 @@ import {
   PaginationPrevious,
 } from "@/components/ui/pagination";
 import {
-  Settings,
   Calendar,
   Save,
-  CheckCircle2,
   BookOpen,
-  GraduationCap,
   FileText,
-  Lock,
   Search,
   Trash2,
   Award,
@@ -113,16 +109,6 @@ const OFFICIAL_ROLE_META: Array<{
 export default function AdminSettingsPage() {
   const queryClient = useQueryClient();
   const [activeTab, setActiveTab] = useState("academic_year");
-  const [showSaveConfirm, setShowSaveConfirm] = useState(false);
-
-  const [enrollmentStart, setEnrollmentStart] = useState("");
-  const [enrollmentEnd, setEnrollmentEnd] = useState("");
-  const [titleDefenseStart, setTitleDefenseStart] = useState("");
-  const [titleDefenseEnd, setTitleDefenseEnd] = useState("");
-  const [proposalDefenseStart, setProposalDefenseStart] = useState("");
-  const [proposalDefenseEnd, setProposalDefenseEnd] = useState("");
-  const [finalDefenseStart, setFinalDefenseStart] = useState("");
-  const [finalDefenseEnd, setFinalDefenseEnd] = useState("");
 
   // Audit Logs filters
   const [auditPage, setAuditPage] = useState(1);
@@ -158,25 +144,10 @@ export default function AdminSettingsPage() {
   const tabs = [
     { id: "programs", label: "Programs", icon: BookOpen },
     { id: "curricula", label: "Curricula", icon: ListChecks },
-    { id: "chatbot", label: "AI Chatbot FAQ", icon: GraduationCap },
     { id: "academic_year", label: "Academic Year", icon: Calendar },
     { id: "officials", label: "Institutional Officials", icon: Award },
-    { id: "session", label: "Session & Security", icon: Lock },
     { id: "audit", label: "Audit Logs", icon: FileText },
   ];
-
-  // 1. Fetch Settings
-  const { data: settingsData } = useQuery({
-    queryKey: ["systemSettings"],
-    queryFn: async () => {
-      const res = await apiClientRequest("/settings");
-      const map: Record<string, string> = {};
-      res.forEach((s: { settingKey: string, settingValue: string }) => {
-        map[s.settingKey] = s.settingValue;
-      });
-      return map;
-    },
-  });
 
   // Fetch Audit Logs (Only when the tab is clicked)
   const { data: auditData, isLoading: auditLoading } = useQuery({
@@ -379,62 +350,6 @@ export default function AdminSettingsPage() {
     }
   };
 
-  // Helper to safely populate state without triggering the useEffect linter
-  const populateForm = (data: Record<string, string>) => {
-    if (data["ENROLLMENT_START"]) setEnrollmentStart(data["ENROLLMENT_START"]);
-    if (data["ENROLLMENT_END"]) setEnrollmentEnd(data["ENROLLMENT_END"]);
-    if (data["TITLE_DEFENSE_START"]) setTitleDefenseStart(data["TITLE_DEFENSE_START"]);
-    if (data["TITLE_DEFENSE_END"]) setTitleDefenseEnd(data["TITLE_DEFENSE_END"]);
-    if (data["PROPOSAL_DEFENSE_START"]) setProposalDefenseStart(data["PROPOSAL_DEFENSE_START"]);
-    if (data["PROPOSAL_DEFENSE_END"]) setProposalDefenseEnd(data["PROPOSAL_DEFENSE_END"]);
-    if (data["FINAL_DEFENSE_START"]) setFinalDefenseStart(data["FINAL_DEFENSE_START"]);
-    if (data["FINAL_DEFENSE_END"]) setFinalDefenseEnd(data["FINAL_DEFENSE_END"]);
-  };
-
-  // 2. Populate form when data loads
-  useEffect(() => {
-    if (settingsData) {
-      setTimeout(() => {
-        populateForm(settingsData);
-      }, 0);
-    }
-  }, [settingsData]);
-
-  // 3. Save Mutation
-  const saveMutation = useMutation({
-    mutationFn: async (payload: Record<string, string>) => {
-      const promises = Object.entries(payload).map(([key, value]) =>
-        apiClientRequest(`/settings/${key}`, {
-          method: "PUT",
-          body: JSON.stringify({ settingValue: value }),
-        })
-      );
-      await Promise.all(promises);
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["systemSettings"] });
-      setShowSaveConfirm(false);
-      toast.success("Settings saved successfully.");
-    },
-    onError: (error: Error) => {
-      toast.error(error.message || "Failed to save settings.");
-      setShowSaveConfirm(false);
-    }
-  });
-
-  const handleSave = () => {
-    saveMutation.mutate({
-      "ENROLLMENT_START": enrollmentStart,
-      "ENROLLMENT_END": enrollmentEnd,
-      "TITLE_DEFENSE_START": titleDefenseStart,
-      "TITLE_DEFENSE_END": titleDefenseEnd,
-      "PROPOSAL_DEFENSE_START": proposalDefenseStart,
-      "PROPOSAL_DEFENSE_END": proposalDefenseEnd,
-      "FINAL_DEFENSE_START": finalDefenseStart,
-      "FINAL_DEFENSE_END": finalDefenseEnd,
-    });
-  };
-
   return (
     <div className="space-y-6">
       <PageHeader
@@ -470,161 +385,6 @@ export default function AdminSettingsPage() {
           {activeTab === "academic_year" && (
             <div className="space-y-4">
               <AcademicYearCycleCard />
-
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-sm font-semibold text-(--earist-secondary)">
-                    Enrollment Period
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                    <div>
-                      <label className="mb-1 block text-xs font-medium text-(--earist-secondary)">
-                        Start Date
-                      </label>
-                      <input
-                        type="date"
-                        value={enrollmentStart}
-                        onChange={(e) => setEnrollmentStart(e.target.value)}
-                        className="w-full rounded-lg border border-(--earist-border-gray) px-3 py-2 text-sm focus:border-(--earist-primary) focus:ring-2 focus:ring-(--earist-primary)/20 focus:outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1 block text-xs font-medium text-(--earist-secondary)">
-                        End Date
-                      </label>
-                      <input
-                        type="date"
-                        value={enrollmentEnd}
-                        onChange={(e) => setEnrollmentEnd(e.target.value)}
-                        className="w-full rounded-lg border border-(--earist-border-gray) px-3 py-2 text-sm focus:border-(--earist-primary) focus:ring-2 focus:ring-(--earist-primary)/20 focus:outline-none"
-                      />
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-sm font-semibold text-(--earist-secondary)">
-                    Defense Period Windows
-                  </CardTitle>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-4">
-                    <div className="rounded-lg border border-(--earist-border-gray) p-4">
-                      <div className="mb-3 flex items-center gap-2">
-                        <div className="flex h-8 w-8 items-center justify-center rounded bg-blue-50">
-                          <FileText className="h-4 w-4 text-blue-600" />
-                        </div>
-                        <div>
-                          <p className="text-sm font-semibold text-(--earist-primary)">
-                            Title Defense
-                          </p>
-                          <p className="text-xs text-(--earist-body-text)">
-                            Period for filing Title Defense applications
-                          </p>
-                        </div>
-                      </div>
-                      <div className="grid grid-cols-2 gap-3">
-                        <div>
-                          <label className="mb-1 block text-[11px] text-(--earist-body-text)">Start Date</label>
-                          <input
-                            type="date"
-                            value={titleDefenseStart}
-                            onChange={(e) => setTitleDefenseStart(e.target.value)}
-                            className="w-full rounded-lg border border-(--earist-border-gray) px-3 py-2 text-sm focus:border-(--earist-primary) focus:outline-none"
-                          />
-                        </div>
-                        <div>
-                          <label className="mb-1 block text-[11px] text-(--earist-body-text)">End Date</label>
-                          <input
-                            type="date"
-                            value={titleDefenseEnd}
-                            onChange={(e) => setTitleDefenseEnd(e.target.value)}
-                            className="w-full rounded-lg border border-(--earist-border-gray) px-3 py-2 text-sm focus:border-(--earist-primary) focus:outline-none"
-                          />
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="rounded-lg border border-(--earist-border-gray) p-4">
-                      <div className="mb-3 flex items-center gap-2">
-                        <div className="flex h-8 w-8 items-center justify-center rounded bg-purple-50">
-                          <FileText className="h-4 w-4 text-purple-600" />
-                        </div>
-                        <div>
-                          <p className="text-sm font-semibold text-(--earist-primary)">
-                            Proposal Defense
-                          </p>
-                        </div>
-                      </div>
-                      <div className="grid grid-cols-2 gap-3">
-                        <div>
-                          <label className="mb-1 block text-[11px] text-(--earist-body-text)">Start Date</label>
-                          <input
-                            type="date"
-                            value={proposalDefenseStart}
-                            onChange={(e) => setProposalDefenseStart(e.target.value)}
-                            className="w-full rounded-lg border border-(--earist-border-gray) px-3 py-2 text-sm focus:border-(--earist-primary) focus:outline-none"
-                          />
-                        </div>
-                        <div>
-                          <label className="mb-1 block text-[11px] text-(--earist-body-text)">End Date</label>
-                          <input
-                            type="date"
-                            value={proposalDefenseEnd}
-                            onChange={(e) => setProposalDefenseEnd(e.target.value)}
-                            className="w-full rounded-lg border border-(--earist-border-gray) px-3 py-2 text-sm focus:border-(--earist-primary) focus:outline-none"
-                          />
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="rounded-lg border border-(--earist-border-gray) p-4">
-                      <div className="mb-3 flex items-center gap-2">
-                        <div className="flex h-8 w-8 items-center justify-center rounded bg-green-50">
-                          <FileText className="h-4 w-4 text-green-600" />
-                        </div>
-                        <div>
-                          <p className="text-sm font-semibold text-(--earist-primary)">
-                            Final Defense
-                          </p>
-                        </div>
-                      </div>
-                      <div className="grid grid-cols-2 gap-3">
-                        <div>
-                          <label className="mb-1 block text-[11px] text-(--earist-body-text)">Start Date</label>
-                          <input
-                            type="date"
-                            value={finalDefenseStart}
-                            onChange={(e) => setFinalDefenseStart(e.target.value)}
-                            className="w-full rounded-lg border border-(--earist-border-gray) px-3 py-2 text-sm focus:border-(--earist-primary) focus:outline-none"
-                          />
-                        </div>
-                        <div>
-                          <label className="mb-1 block text-[11px] text-(--earist-body-text)">End Date</label>
-                          <input
-                            type="date"
-                            value={finalDefenseEnd}
-                            onChange={(e) => setFinalDefenseEnd(e.target.value)}
-                            className="w-full rounded-lg border border-(--earist-border-gray) px-3 py-2 text-sm focus:border-(--earist-primary) focus:outline-none"
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </CardContent>
-              </Card>
-
-              <Button
-                onClick={() => setShowSaveConfirm(true)}
-                className="w-full bg-(--earist-primary) text-white hover:bg-(--earist-primary)/90"
-              >
-                <Save className="mr-2 h-4 w-4" />
-                Save Academic Year Settings
-              </Button>
             </div>
           )}
 
@@ -1405,79 +1165,8 @@ export default function AdminSettingsPage() {
 
           {/* Curricula Tab */}
           {activeTab === "curricula" && <CurriculaSettingsTab />}
-
-          {/* Other Tabs Placeholder */}
-          {activeTab !== "programs" &&
-            activeTab !== "curricula" &&
-            activeTab !== "academic_year" &&
-            activeTab !== "audit" &&
-            activeTab !== "officials" && (
-            <Card>
-              <CardContent className="py-12">
-                <div className="flex flex-col items-center text-center">
-                  <div className="mx-auto mb-4 flex h-16 w-16 items-center justify-center rounded-full bg-(--earist-surface-gray)">
-                    <Settings className="h-8 w-8 text-(--earist-body-text)/40" />
-                  </div>
-                  <h3 className="mb-2 text-lg font-bold text-(--earist-primary)">
-                    {tabs.find((t) => t.id === activeTab)?.label}
-                  </h3>
-                  <p className="text-sm text-(--earist-body-text)">
-                    This settings tab is not yet wired, but the backend architecture is ready!
-                  </p>
-                </div>
-              </CardContent>
-            </Card>
-          )}
         </div>
       </div>
-
-      {showSaveConfirm && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
-          <div className="w-full max-w-md rounded-xl bg-white p-6 shadow-xl">
-            <div className="mb-4 flex items-center justify-between">
-              <h3 className="text-lg font-bold text-(--earist-primary)">
-                Save Settings
-              </h3>
-              <button
-                onClick={() => setShowSaveConfirm(false)}
-                className="rounded-full p-1 text-(--earist-body-text) hover:bg-(--earist-surface-gray)"
-              >
-                <span className="sr-only">Close</span>
-              </button>
-            </div>
-            <div className="mb-4 space-y-3">
-              <div className="rounded-lg bg-green-50 p-4">
-                <div className="flex items-center gap-2">
-                  <CheckCircle2 className="h-5 w-5 text-green-600" />
-                  <p className="text-sm font-semibold text-green-700">
-                    Confirm Save
-                  </p>
-                </div>
-                <p className="mt-2 text-xs text-green-600">
-                  This will update the academic year parameters for all system users.
-                </p>
-              </div>
-            </div>
-            <div className="flex gap-3">
-              <Button
-                variant="outline"
-                onClick={() => setShowSaveConfirm(false)}
-                className="flex-1"
-                disabled={saveMutation.isPending}
-              >
-                Cancel
-              </Button>
-              <Button
-                onClick={handleSave}
-                className="flex-1 bg-(--earist-primary) text-white hover:bg-(--earist-primary)/90"
-                disabled={saveMutation.isPending}
-              >
-                {saveMutation.isPending ? "Saving..." : <><Save className="mr-2 h-4 w-4" /> Save Changes</>}
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   );
 }
