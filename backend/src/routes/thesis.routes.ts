@@ -673,6 +673,15 @@ router.get(
   thesisController.getOfficialEvaluationBundlePdf,
 );
 
+// Committee Report PDF (interim institutional layout until official GS Form No. 22 template is provided).
+// Coarse role gate; exact schedule ownership/committee membership is enforced in OfficialDefenseRecordService.
+router.get(
+  "/defense/:scheduleId/records/committee-report/pdf",
+  authenticateJWT,
+  requireRole(["ADMIN", "PANELIST", "STUDENT"]),
+  thesisController.getCommitteeReportPdf,
+);
+
 // CDW-4 FIX: the detailed Oral Examination Summary is ADMIN-side official-record
 // data. Committee accounts (incl. the session Chairman) are denied.
 router.get(

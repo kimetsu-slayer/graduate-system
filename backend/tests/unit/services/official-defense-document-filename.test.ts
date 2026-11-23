@@ -31,6 +31,7 @@ describe("officialDefenseDocumentFilename", () => {
     ["application", "Application"],
     ["evaluations", "Individual-Evaluations"],
     ["summary", "Oral-Examination-Summary"],
+    ["committee-report", "Committee-Report"],
   ] as const)("uses the canonical document suffix for %s", (kind, suffix) => {
     expect(
       officialDefenseDocumentFilename("Juan Dela Cruz", "TITLE_DEFENSE", kind),

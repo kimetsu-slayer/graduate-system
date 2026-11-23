@@ -26,6 +26,8 @@ import {
 } from "./academic-number.rules";
 import { loadInstitutionalOfficialsAsOf } from "./institutional-officials.service";
 import { formatOfficialProgramDisplay } from "../config/graduate-programs";
+import type { CanonicalReportDocument } from "./report-body.rules";
+import type { RapSigningSnapshot } from "./rap-snapshot.rules";
 
 export const OFFICIAL_DEFENSE_FEE_DISPLAY = "P 900.00";
 
@@ -112,6 +114,71 @@ export interface OralExamSummarySnapshot {
   evaluatorCount: number;
   overallAverage: number;
   generatedAt: string;
+}
+
+export interface OfficialCommitteeReportSignatorySource {
+  readonly userId: string;
+  readonly name: string;
+  readonly roleAtDefense: string;
+  readonly signatureData: string | null;
+  readonly signedAt: string | null;
+}
+
+export interface OfficialCommitteeReportDocumentSource {
+  readonly scheduleId: string;
+  readonly defenseType: string;
+  readonly studentName: string;
+  readonly studentNumber: string | null;
+  readonly programName: string;
+  readonly defenseDate: string | null;
+  readonly defenseTime: string | null;
+  readonly venue: string | null;
+  readonly reportDate: string | null;
+  readonly finalizedAt: string | null;
+  readonly preparedByName: string | null;
+  readonly formalOutcome: string | null;
+  readonly selectedTitle: string | null;
+  readonly body: CanonicalReportDocument | null;
+  readonly legacyText: string | null;
+  readonly signatories: readonly OfficialCommitteeReportSignatorySource[];
+}
+
+const COMMITTEE_REPORT_FINALIZED_STATUSES = new Set([
+  "FINALIZED",
+  "ALL_SIGNED",
+  "DISTRIBUTED",
+]);
+
+const COMMITTEE_ROLE_SORT_ORDER: Record<string, number> = {
+  CHAIRMAN: 0,
+  ADVISER: 1,
+  PANELIST: 2,
+  RAPPORTEUR: 3,
+  FACILITATOR: 4,
+  DEAN: 5,
+};
+
+function formatSignerFullName(user?: {
+  title?: string | null;
+  firstName?: string | null;
+  lastName?: string | null;
+  suffix?: string | null;
+} | null): string {
+  if (!user) return "Committee Member";
+  const parts = [user.title, user.firstName, user.lastName, user.suffix]
+    .map((p) => (typeof p === "string" ? p.trim() : ""))
+    .filter(Boolean);
+  return parts.join(" ") || "Committee Member";
+}
+
+function parseFrozenRapSnapshot(raw: unknown): RapSigningSnapshot | null {
+  if (!raw || typeof raw !== "object") return null;
+  const candidate = raw as Partial<RapSigningSnapshot>;
+  if (candidate.schemaVersion !== 1) return null;
+  if (!candidate.body || candidate.body.type !== "doc" || !Array.isArray(candidate.body.content)) {
+    return null;
+  }
+  return candidate as RapSigningSnapshot;
 }
 
 /**
@@ -1602,6 +1669,206 @@ export class OfficialDefenseRecordService {
             })),
           }
         : null,
+    };
+  }
+
+  /**
+   * Authoritative finalized Committee Report source for PDF generation.
+   *
+   * Authorization (fail-closed):
+   * - ADMIN: any defense schedule;
+   * - PANELIST / FACULTY: only if actively assigned to this exact schedule or listed as a RAP signer;
+   * - STUDENT: only if the schedule belongs to the caller's own thesis/student record.
+   *
+   * Availability: finalized/completed Committee Reports only (`FINALIZED`, `ALL_SIGNED`, `DISTRIBUTED`).
+   */
+  async getCommitteeReportDocumentSource(
+    scheduleId: string,
+    actor: { userId: string; role: string },
+  ): Promise<OfficialCommitteeReportDocumentSource> {
+    const userId = String(actor?.userId ?? "").trim();
+    const role = String(actor?.role ?? "").trim().toUpperCase();
+    const isAdmin = role === "ADMIN";
+    const isFaculty = role === "PANELIST" || role === "FACULTY";
+    const isStudent = role === "STUDENT";
+
+    if (!userId || (!isAdmin && !isFaculty && !isStudent)) {
+      throw new AppError(
+        "You are not authorized to download this Committee Report.",
+        403,
+      );
+    }
+
+    const schedule = await prisma.defenseSchedule.findUnique({
+      where: { id: scheduleId },
+      include: {
+        thesis: {
+          include: {
+            student: {
+              include: {
+                user: { select: { id: true, firstName: true, lastName: true } },
+                program: {
+                  select: {
+                    programName: true,
+                    degreeName: true,
+                    majorName: true,
+                    programType: true,
+                  },
+                },
+              },
+            },
+            thesisTitles: {
+              select: { id: true, titleText: true, isSelected: true },
+            },
+          },
+        },
+        panelAssignments: {
+          where: { isActive: true },
+          select: { userId: true, role: true },
+        },
+        conclusion: {
+          select: {
+            outcome: true,
+            selectedTitleId: true,
+            concludedAt: true,
+          },
+        },
+        rapReports: {
+          include: {
+            generatedBy: {
+              select: { title: true, firstName: true, lastName: true, suffix: true },
+            },
+            frozenBy: {
+              select: { title: true, firstName: true, lastName: true, suffix: true },
+            },
+            signatures: {
+              include: {
+                user: {
+                  select: {
+                    id: true,
+                    title: true,
+                    firstName: true,
+                    lastName: true,
+                    suffix: true,
+                  },
+                },
+              },
+              orderBy: { createdAt: "asc" },
+            },
+          },
+          orderBy: { createdAt: "desc" },
+          take: 1,
+        },
+      },
+    });
+
+    if (!schedule) {
+      throw new AppError("Defense session not found.", 404);
+    }
+
+    const rap = schedule.rapReports[0] ?? null;
+
+    if (isStudent) {
+      if (schedule.thesis?.student?.userId !== userId) {
+        throw new AppError(
+          "You are not authorized to download another student's Committee Report.",
+          403,
+        );
+      }
+    } else if (isFaculty) {
+      const assignedToSchedule = schedule.panelAssignments.some(
+        (p) => p.userId === userId,
+      );
+      const listedAsSigner = Boolean(
+        rap?.signatures.some((s) => s.userId === userId),
+      );
+      if (!assignedToSchedule && !listedAsSigner) {
+        throw new AppError(
+          "You are not authorized to download this Committee Report.",
+          403,
+        );
+      }
+    }
+
+    if (!rap || !COMMITTEE_REPORT_FINALIZED_STATUSES.has(String(rap.status))) {
+      throw new AppError(
+        "The Committee Report PDF is available only after all required signatures are completed.",
+        409,
+      );
+    }
+
+    const snapshot = parseFrozenRapSnapshot(rap.frozenContent);
+    const liveStudentName = schedule.thesis?.student?.user
+      ? `${schedule.thesis.student.user.firstName} ${schedule.thesis.student.user.lastName}`.trim()
+      : "Student";
+    const liveProgramName = schedule.thesis?.student?.program
+      ? formatOfficialProgramDisplay(schedule.thesis.student.program)
+      : "";
+
+    const attemptTitle = schedule.conclusion?.selectedTitleId
+      ? schedule.thesis?.thesisTitles.find(
+          (t) => t.id === schedule.conclusion?.selectedTitleId,
+        )?.titleText ?? null
+      : null;
+
+    const rawBody =
+      snapshot?.body ??
+      (rap.bodyDocument &&
+      typeof rap.bodyDocument === "object" &&
+      (rap.bodyDocument as { type?: unknown }).type === "doc"
+        ? (rap.bodyDocument as unknown as CanonicalReportDocument)
+        : null);
+
+    const preparedByName =
+      snapshot?.preparedBy?.name ??
+      (rap.frozenBy
+        ? formatSignerFullName(rap.frozenBy)
+        : rap.generatedBy
+          ? formatSignerFullName(rap.generatedBy)
+          : null);
+
+    const signatories: OfficialCommitteeReportSignatorySource[] = rap.signatures
+      .filter((s) => s.isSigned === true || s.required !== false)
+      .map((s) => ({
+        userId: s.userId,
+        name: formatSignerFullName(s.user),
+        roleAtDefense: String(s.roleAtDefense ?? "PANELIST").toUpperCase(),
+        signatureData: s.isSigned === true ? (s.signatureData ?? null) : null,
+        signedAt: s.isSigned === true && s.signedAt ? s.signedAt.toISOString() : null,
+      }))
+      .sort((a, b) => {
+        const rankA = COMMITTEE_ROLE_SORT_ORDER[a.roleAtDefense] ?? 99;
+        const rankB = COMMITTEE_ROLE_SORT_ORDER[b.roleAtDefense] ?? 99;
+        if (rankA !== rankB) return rankA - rankB;
+        return a.name.localeCompare(b.name);
+      });
+
+    return {
+      scheduleId: schedule.id,
+      defenseType: String(snapshot?.defenseType ?? schedule.defenseType),
+      studentName: snapshot?.student?.name || liveStudentName,
+      studentNumber:
+        snapshot?.student?.number ?? schedule.thesis?.student?.studentNumber ?? null,
+      programName: snapshot?.program?.name || liveProgramName || "—",
+      defenseDate:
+        snapshot?.defense?.date ?? schedule.defenseDate?.toISOString() ?? null,
+      defenseTime:
+        snapshot?.defense?.time ?? schedule.defenseTime?.toISOString() ?? null,
+      venue: snapshot?.defense?.venue ?? rap.venue ?? schedule.venueOrLink ?? null,
+      reportDate:
+        rap.reportDate?.toISOString() ??
+        rap.frozenAt?.toISOString() ??
+        rap.finalizedAt?.toISOString() ??
+        null,
+      finalizedAt: rap.finalizedAt?.toISOString() ?? null,
+      preparedByName,
+      formalOutcome: schedule.conclusion?.outcome
+        ? String(schedule.conclusion.outcome)
+        : null,
+      selectedTitle: rap.selectedTitle ?? attemptTitle ?? null,
+      body: rawBody,
+      legacyText: rap.decisionsAndRecommendations ?? schedule.rapporteurNotes ?? null,
+      signatories,
     };
   }
 }

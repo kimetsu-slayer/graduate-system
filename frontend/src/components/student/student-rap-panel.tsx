@@ -1,11 +1,14 @@
 "use client";
 
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { toast } from "sonner";
 import { apiClientRequest } from "@/lib/api.client";
+import { downloadOfficialDefensePdf } from "@/lib/official-defense-documents.client";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { FileText, Printer } from "lucide-react";
+import { FileText, Loader2, Printer } from "lucide-react";
 
 interface StudentRapAccess {
   scheduleId: string;
@@ -63,6 +66,7 @@ function formatRole(role: string | null): string | null {
  * Never shows live Rapporteur draft notes or private evaluator score sheets.
  */
 export function StudentRapPanel({ scheduleId }: { scheduleId: string }) {
+  const [downloadingPdf, setDownloadingPdf] = useState(false);
   const { data, isLoading, error } = useQuery({
     queryKey: ["studentRap", scheduleId],
     queryFn: async () =>
@@ -77,6 +81,25 @@ export function StudentRapPanel({ scheduleId }: { scheduleId: string }) {
 
   // Canonical RAP completion is FINALIZED only (ALL_SIGNED/DISTRIBUTED are legacy).
   const finalized = data.rapStatus === "FINALIZED";
+
+  const handleDownloadPdf = async () => {
+    if (downloadingPdf) return;
+    setDownloadingPdf(true);
+    try {
+      await downloadOfficialDefensePdf(
+        `/thesis/defense/${scheduleId}/records/committee-report/pdf`,
+        "Committee-Report.pdf",
+      );
+    } catch (err) {
+      toast.error(
+        err instanceof Error
+          ? err.message
+          : "The Committee Report PDF could not be downloaded.",
+      );
+    } finally {
+      setDownloadingPdf(false);
+    }
+  };
 
   return (
     <Card>
@@ -168,10 +191,17 @@ export function StudentRapPanel({ scheduleId }: { scheduleId: string }) {
             <Button
               size="sm"
               variant="outline"
-              onClick={() => window.print()}
+              disabled={downloadingPdf}
+              onClick={() => void handleDownloadPdf()}
             >
-              <Printer className="mr-2 h-4 w-4" />
-              Print / Download Rapporteur Report
+              {downloadingPdf ? (
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+              ) : (
+                <Printer className="mr-2 h-4 w-4" />
+              )}
+              {downloadingPdf
+                ? "Preparing PDF..."
+                : "Download / Print Committee Report"}
             </Button>
           </div>
         ) : (

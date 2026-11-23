@@ -254,26 +254,6 @@ function CommitteeRoster({
 
 /* ------------------------------------------------------------- skeleton */
 
-/**
- * Committee Report placeholder. GS Form No. 22 is not implemented in this
- * sequence, so this remains a real, semantically disabled button: no href, no
- * no-op click handler, no browser-page printing, no fake PDF.
- */
-function DownloadPrintButton() {
-  return (
-    <Button
-      type="button"
-      variant="outline"
-      size="sm"
-      disabled
-      title="Official Committee Report PDF is not available yet."
-    >
-      <Printer className="mr-1.5 h-4 w-4" aria-hidden="true" />
-      Download / Print
-    </Button>
-  );
-}
-
 interface OfficialPdfButtonProps {
   label: string;
   ariaLabel: string;
@@ -483,6 +463,12 @@ export default function AdminDefenseRecordDetailPage() {
   const recordedTitle = data.rapReport?.selectedTitle ?? null;
   const venue = parseVenueOrLink(o.venueOrLink);
   const summaryReady = data.oralExamSummary.ready;
+  const committeeReportReady = Boolean(
+    data.rapReport &&
+      ["FINALIZED", "ALL_SIGNED", "DISTRIBUTED"].includes(
+        data.rapReport.status,
+      ),
+  );
   // `[].every(...)` is true, so the non-empty guard is mandatory.
   const evaluationsReady =
     data.individualEvaluations.length > 0 &&
@@ -834,7 +820,24 @@ export default function AdminDefenseRecordDetailPage() {
             <CardTitle className="text-sm font-semibold text-(--earist-secondary)">
               Committee Report
             </CardTitle>
-            <DownloadPrintButton />
+            <OfficialPdfButton
+              label="Download / Print"
+              ariaLabel="Download / Print Committee Report"
+              title={
+                committeeReportReady
+                  ? "Download / Print the Committee Report PDF."
+                  : "Available after all required Committee Report signatures are completed."
+              }
+              disabled={!committeeReportReady}
+              loading={pendingPdfKeys.has("committee-report")}
+              onClick={() =>
+                void generateOfficialPdf(
+                  "committee-report",
+                  `/thesis/defense/${scheduleId}/records/committee-report/pdf`,
+                  "Committee-Report.pdf",
+                )
+              }
+            />
           </div>
         </CardHeader>
         <CardContent className="space-y-3 text-sm">

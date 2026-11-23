@@ -23,6 +23,7 @@ const CRITERIA_PDF_PATH = "/defense/:scheduleId/records/criteria/:panelAssignmen
 const SUMMARY_PDF_PATH = "/defense/:scheduleId/records/summary/pdf";
 const APPLICATION_PDF_PATH = "/defense/:scheduleId/records/application/pdf";
 const EVALUATIONS_PDF_PATH = "/defense/:scheduleId/records/evaluations/pdf";
+const COMMITTEE_REPORT_PDF_PATH = "/defense/:scheduleId/records/committee-report/pdf";
 
 function findRoute(path: string, method: string): StackLayer["route"] {
   return layers.find(
@@ -139,5 +140,30 @@ describe("FORM-INT-4 FIX-1 bundled Individual Evaluations PDF route", () => {
   it("keeps Application and Summary PDF routes intact", () => {
     expect(findRoute(APPLICATION_PDF_PATH, "get")).toBeDefined();
     expect(findRoute(SUMMARY_PDF_PATH, "get")).toBeDefined();
+  });
+});
+
+describe("Committee Report PDF route", () => {
+  it("is an authenticated GET route allowing ADMIN, PANELIST, and STUDENT with service-level scoping", () => {
+    const route = findRoute(COMMITTEE_REPORT_PDF_PATH, "get");
+    expect(route).toBeDefined();
+    expect(route?.stack.length).toBe(3);
+    expect(route?.stack[0]?.handle).toBe(authenticateJWT);
+
+    const roleGuard = route?.stack[1]?.handle as (req: any, res: any, next: any) => void;
+    for (const allowedRole of ["ADMIN", "PANELIST", "STUDENT"]) {
+      const next = vi.fn();
+      roleGuard({ user: { userId: "u1", role: allowedRole } }, {} as any, next);
+      expect(next).toHaveBeenCalledTimes(1);
+    }
+
+    const denied = {
+      status: vi.fn().mockReturnThis(),
+      json: vi.fn().mockReturnThis(),
+    } as any;
+    const deniedNext = vi.fn();
+    roleGuard({ user: { userId: "u2", role: "APPLICANT" } }, denied, deniedNext);
+    expect(denied.status).toHaveBeenCalledWith(403);
+    expect(deniedNext).not.toHaveBeenCalled();
   });
 });

@@ -9,7 +9,8 @@ import { AppError } from "../utils/AppError";
 export type OfficialDefenseDocumentKind =
   | "application"
   | "evaluations"
-  | "summary";
+  | "summary"
+  | "committee-report";
 
 const STAGE_LABELS: Record<string, string> = {
   TITLE_DEFENSE: "Title-Defense",
@@ -21,6 +22,7 @@ const KIND_LABELS: Record<OfficialDefenseDocumentKind, string> = {
   application: "Application",
   evaluations: "Individual-Evaluations",
   summary: "Oral-Examination-Summary",
+  "committee-report": "Committee-Report",
 };
 
 const MAX_STUDENT_PART = 60;
