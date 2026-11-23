@@ -77,6 +77,7 @@ export interface StorageHealth {
   references: {
     managedCorUploads: number;
     managedThesisDocuments: number;
+    managedExamMedia?: number;
     legacyCorUploads: number;
     legacyThesisDocuments: number;
   };

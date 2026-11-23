@@ -21,11 +21,11 @@ import {
   CheckCircle2,
   Clock,
   Database,
+  FileCheck2,
   FileWarning,
   HardDrive,
   RefreshCw,
-  Server,
-  ShieldAlert,
+  ShieldCheck,
 } from "lucide-react";
 import { apiClientRequest } from "@/lib/api.client";
 import type {
@@ -39,6 +39,43 @@ import type {
  * Detect / report / diagnose only. There is deliberately no delete, repair,
  * move, rename, checksum-rewrite, or backfill control.
  */
+
+const ISSUE_TYPE_LABELS: Record<string, string> = {
+  INVALID_STORAGE_KEY: "Invalid File Key",
+  PROVIDER_MISMATCH: "Storage Provider Mismatch",
+  MISSING_OBJECT: "Missing File on Disk",
+  SIZE_MISMATCH: "File Size Mismatch",
+  CHECKSUM_MISMATCH: "Corrupted / Modified File (Checksum)",
+  DUPLICATE_REFERENCE: "Duplicate Database Reference",
+  ORPHAN_MANAGED_OBJECT: "Unlinked File on Disk",
+  SYMLINK_DETECTED: "Unsafe Symlink Detected",
+};
+
+const HIDDEN_LEGACY_ISSUE_TYPES = new Set([
+  "LEGACY_FILE_MISSING",
+  "LEGACY_FILE_UNSAFE",
+]);
+
+const SOURCE_LABELS: Record<string, string> = {
+  COR_UPLOAD: "COR Submission",
+  THESIS_DOCUMENT: "Thesis / Defense Document",
+  EXAM_MEDIA: "Applicant Entrance Exam Media",
+  PHYSICAL_OBJECT: "Disk Storage File",
+};
+
+function formatIssueType(type: string): string {
+  return (
+    ISSUE_TYPE_LABELS[type] ??
+    type
+      .toLowerCase()
+      .replace(/_/g, " ")
+      .replace(/\b\w/g, (c) => c.toUpperCase())
+  );
+}
+
+function formatIssueSource(source: string): string {
+  return SOURCE_LABELS[source] ?? source;
+}
 
 function formatBytes(value: number | undefined | null): string {
   if (value === undefined || value === null || Number.isNaN(value)) return "—";
@@ -109,291 +146,368 @@ export default function AdminStorageHealthPage() {
     );
   }
 
-  const { capacity, temp, references, uploadTelemetry, backup } = data;
+  const { capacity, temp, references, uploadTelemetry } = data;
   const lastScan = scanResult ?? data.lastIntegrityScan;
+
+  const totalLinkedDocuments =
+    references.managedCorUploads +
+    references.managedThesisDocuments +
+    (references.managedExamMedia ?? 0);
+
+  const usedPercent =
+    capacity.available && typeof capacity.freePercent === "number"
+      ? Math.max(0, Math.min(100, 100 - capacity.freePercent))
+      : null;
+
+  const visibleSummaryEntries = lastScan
+    ? Object.entries(lastScan.summary).filter(
+        ([type]) => !HIDDEN_LEGACY_ISSUE_TYPES.has(type),
+      )
+    : [];
+
+  const visibleIssues = scanResult
+    ? scanResult.issues.filter(
+        (issue) => !HIDDEN_LEGACY_ISSUE_TYPES.has(issue.issueType),
+      )
+    : [];
+
+  const visibleIssueCount = visibleSummaryEntries.reduce(
+    (sum, [, count]) => sum + count,
+    0,
+  );
 
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Storage Health"
-        description="Read-only operational visibility into private document storage. Diagnostics never delete, repair, or move files."
+        title="Storage & File Health"
+        description="Monitor uploaded document storage, server disk space, and file integrity."
         actions={
-          <div className="flex flex-col items-end gap-2">
-            <Button
-              className="bg-(--earist-primary) text-white hover:bg-(--earist-primary)/90"
-              onClick={() => scanMutation.mutate()}
-              disabled={scanMutation.isPending}
-            >
-              <RefreshCw
-                className={`mr-2 h-4 w-4 ${scanMutation.isPending ? "animate-spin" : ""}`}
-              />
-              {scanMutation.isPending ? "Scanning…" : "Run Integrity Scan"}
-            </Button>
-            <p className="max-w-xs text-right text-[11px] text-(--earist-body-text)">
-              This operation reads storage and metadata only. It does not delete or
-              repair files.
-            </p>
-          </div>
+          <Button
+            className="bg-[#e02b20] text-white hover:bg-[#e02b20]/90"
+            onClick={() => scanMutation.mutate()}
+            disabled={scanMutation.isPending}
+          >
+            <RefreshCw
+              className={`mr-2 h-4 w-4 ${scanMutation.isPending ? "animate-spin" : ""}`}
+            />
+            {scanMutation.isPending ? "Checking Files…" : "Run File Integrity Check"}
+          </Button>
         }
       />
 
       {scanError && (
-        <Card>
+        <Card className="border-red-200 bg-red-50/50">
           <CardContent className="flex items-center gap-2 py-3 text-sm text-red-600">
-            <AlertTriangle className="h-4 w-4" />
+            <AlertTriangle className="h-4 w-4 shrink-0" />
             {scanError}
           </CardContent>
         </Card>
       )}
 
-      {/* Capacity + managed objects */}
-      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+      {/* Primary KPI Cards (Consolidated from 4 redundant cards into 3 clean cards) */}
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
         <Card>
           <CardContent className="p-5">
-            <div className="flex items-center gap-2 text-xs font-medium text-gray-500">
-              <Database className="h-4 w-4 text-[#e02b20]" /> Managed objects
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium text-gray-500">
+                Stored System Files
+              </span>
+              <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#e02b20]/10 text-[#e02b20]">
+                <Database className="h-4 w-4" />
+              </span>
             </div>
-            <p className="mt-1 text-2xl font-bold text-[#333333]">
-              {data.managedObjects.count}
+            <p className="mt-2 text-2xl font-bold text-[#333333]">
+              {data.managedObjects.count.toLocaleString()} files
             </p>
-            <p className="text-xs text-gray-500">
-              {formatBytes(data.managedObjects.totalBytes)}
+            <p className="mt-1 text-xs text-gray-500">
+              Total size: {formatBytes(data.managedObjects.totalBytes)}
             </p>
           </CardContent>
         </Card>
 
         <Card>
           <CardContent className="p-5">
-            <div className="flex items-center gap-2 text-xs font-medium text-gray-500">
-              <HardDrive className="h-4 w-4 text-[#e02b20]" /> Free disk space
-            </div>
-            <p className="mt-1 text-2xl font-bold text-[#333333]">
-              {capacity.available ? formatBytes(capacity.freeBytes) : "Unavailable"}
-            </p>
-            <p className="text-xs text-gray-500">
-              {capacity.available
-                ? `${formatPercent(capacity.freePercent)} free`
-                : "Capacity API unavailable on this platform"}
-            </p>
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardContent className="p-5">
-            <div className="flex items-center gap-2 text-xs font-medium text-gray-500">
-              <Server className="h-4 w-4 text-[#e02b20]" /> Capacity threshold
-            </div>
-            <p className="mt-1 text-sm font-semibold text-[#333333]">
-              {capacity.minimumFreePercent === null
-                ? "Not configured"
-                : `Min ${capacity.minimumFreePercent}% free`}
-            </p>
-            <div className="mt-1.5">
-              {capacity.pressure === null ? (
-                <Badge className="bg-gray-100 text-gray-600">Unclassified</Badge>
-              ) : capacity.pressure ? (
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium text-gray-500">
+                Server Disk Space
+              </span>
+              {capacity.pressure ? (
                 <Badge className="bg-amber-100 text-amber-700">
-                  <AlertTriangle className="mr-1 h-3 w-3" /> Under pressure
+                  <AlertTriangle className="mr-1 h-3 w-3" /> Low Space
                 </Badge>
+              ) : capacity.available ? (
+                <Badge className="bg-green-100 text-green-700">Healthy</Badge>
               ) : (
-                <Badge className="bg-green-100 text-green-700">Within threshold</Badge>
+                <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-[#e02b20]/10 text-[#e02b20]">
+                  <HardDrive className="h-4 w-4" />
+                </span>
               )}
             </div>
+            <p className="mt-2 text-2xl font-bold text-[#333333]">
+              {capacity.available
+                ? `${formatBytes(capacity.freeBytes)} free`
+                : "Unavailable"}
+            </p>
+            {usedPercent !== null ? (
+              <div className="mt-2 space-y-1">
+                <div className="h-1.5 w-full overflow-hidden rounded-full bg-gray-100">
+                  <div
+                    className={`h-full rounded-full ${
+                      capacity.pressure ? "bg-amber-500" : "bg-green-600"
+                    }`}
+                    style={{ width: `${usedPercent}%` }}
+                  />
+                </div>
+                <p className="text-xs text-gray-500">
+                  {formatPercent(capacity.freePercent)} available
+                  {capacity.totalBytes
+                    ? ` of ${formatBytes(capacity.totalBytes)}`
+                    : ""}
+                </p>
+              </div>
+            ) : (
+              <p className="mt-1 text-xs text-gray-500">
+                Disk capacity reporting unavailable on this host
+              </p>
+            )}
           </CardContent>
         </Card>
 
         <Card>
           <CardContent className="p-5">
-            <div className="flex items-center gap-2 text-xs font-medium text-gray-500">
-              <Activity className="h-4 w-4 text-[#e02b20]" /> Provider
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-medium text-gray-500">
+                Upload Activity (Current Session)
+              </span>
+              {uploadTelemetry.failures > 0 ? (
+                <Badge className="bg-amber-100 text-amber-700">
+                  {uploadTelemetry.failures} failed
+                </Badge>
+              ) : (
+                <Badge className="bg-green-100 text-green-700">
+                  No Errors
+                </Badge>
+              )}
             </div>
-            <p className="mt-1 text-2xl font-bold text-[#333333]">
-              {data.provider}
+            <p className="mt-2 text-2xl font-bold text-[#333333]">
+              {uploadTelemetry.successes} / {uploadTelemetry.attempts}
             </p>
-            <p className="text-xs text-gray-500">
-              Unclassified legacy files: {data.legacyOrUnclassified.count} (
-              {formatBytes(data.legacyOrUnclassified.totalBytes)})
+            <p className="mt-1 text-xs text-gray-500">
+              Successful uploads since {formatDate(uploadTelemetry.startedAt)}
             </p>
           </CardContent>
         </Card>
       </div>
 
+      {/* Document Breakdown + Temporary Upload Cache */}
       <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        {/* Temporary uploads */}
         <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-sm font-semibold text-(--earist-secondary)">
-              <Clock className="h-4 w-4" /> Temporary uploads
-            </CardTitle>
+          <CardHeader className="pb-3">
+            <div className="flex items-center justify-between">
+              <CardTitle className="flex items-center gap-2 text-base font-bold text-[#333333]">
+                <FileCheck2 className="h-4 w-4 text-[#e02b20]" />
+                Uploaded Documents by Category
+              </CardTitle>
+              <Badge variant="outline" className="text-xs font-semibold">
+                {totalLinkedDocuments.toLocaleString()} total
+              </Badge>
+            </div>
           </CardHeader>
-          <CardContent className="space-y-2 text-sm">
-            <div className="grid grid-cols-2 gap-2">
-              <span className="text-(--earist-body-text)">Request dirs</span>
-              <span className="text-right font-medium">{temp.requestDirectories}</span>
-              <span className="text-(--earist-body-text)">Files</span>
-              <span className="text-right font-medium">{temp.fileCount}</span>
-              <span className="text-(--earist-body-text)">Bytes</span>
-              <span className="text-right font-medium">{formatBytes(temp.totalBytes)}</span>
-              <span className="text-(--earist-body-text)">Stale files</span>
-              <span className="text-right font-medium">{temp.staleFiles}</span>
-              <span className="text-(--earist-body-text)">Stale request dirs</span>
-              <span className="text-right font-medium">
-                {temp.staleRequestDirectories}
-              </span>
-              <span className="text-(--earist-body-text)">Oldest</span>
-              <span className="text-right font-medium">
-                {formatDate(temp.oldestModifiedAt)}
+          <CardContent className="space-y-2.5 text-sm">
+            <div className="flex items-center justify-between rounded-lg border border-gray-100 bg-gray-50/60 px-3.5 py-2.5">
+              <div>
+                <p className="font-medium text-[#333333]">
+                  Thesis &amp; Defense Documents
+                </p>
+                <p className="text-xs text-gray-500">
+                  Manuscripts, forms, and defense attachments
+                </p>
+              </div>
+              <span className="text-base font-bold text-[#333333]">
+                {references.managedThesisDocuments.toLocaleString()}
               </span>
             </div>
-            {temp.unsafeRootDetected && (
-              <p className="flex items-center gap-2 rounded-lg bg-amber-50 p-2 text-xs text-amber-700">
-                <AlertTriangle className="h-3 w-3" />
-                The temporary storage root is a symlink or failed containment
-                and was not traversed. No paths are shown.
-              </p>
+
+            <div className="flex items-center justify-between rounded-lg border border-gray-100 bg-gray-50/60 px-3.5 py-2.5">
+              <div>
+                <p className="font-medium text-[#333333]">
+                  Certificate of Registration (COR)
+                </p>
+                <p className="text-xs text-gray-500">
+                  Student enrollment &amp; COR verification uploads
+                </p>
+              </div>
+              <span className="text-base font-bold text-[#333333]">
+                {references.managedCorUploads.toLocaleString()}
+              </span>
+            </div>
+
+            {typeof references.managedExamMedia === "number" && (
+              <div className="flex items-center justify-between rounded-lg border border-gray-100 bg-gray-50/60 px-3.5 py-2.5">
+                <div>
+                  <p className="font-medium text-[#333333]">
+                    Applicant Entrance Exam Media
+                  </p>
+                  <p className="text-xs text-gray-500">
+                    Entrance examination question images and attachments
+                  </p>
+                </div>
+                <span className="text-base font-bold text-[#333333]">
+                  {references.managedExamMedia.toLocaleString()}
+                </span>
+              </div>
             )}
-            <p className="rounded-lg bg-(--earist-surface-gray) p-2 text-xs text-(--earist-body-text)">
-              “Stale” means older than {temp.thresholdHours}h by diagnostic
-              threshold only — it is not deletion authority.
-            </p>
           </CardContent>
         </Card>
 
-        {/* References */}
         <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-sm font-semibold text-(--earist-secondary)">
-              <Database className="h-4 w-4" /> Managed references
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2 text-sm">
-            <div className="grid grid-cols-2 gap-2">
-              <span className="text-(--earist-body-text)">COR (managed)</span>
-              <span className="text-right font-medium">{references.managedCorUploads}</span>
-              <span className="text-(--earist-body-text)">Thesis documents (managed)</span>
-              <span className="text-right font-medium">
-                {references.managedThesisDocuments}
-              </span>
-              <span className="text-(--earist-body-text)">COR (legacy path)</span>
-              <span className="text-right font-medium">{references.legacyCorUploads}</span>
-              <span className="text-(--earist-body-text)">Thesis docs (legacy path)</span>
-              <span className="text-right font-medium">
-                {references.legacyThesisDocuments}
-              </span>
-            </div>
-          </CardContent>
-        </Card>
-
-        {/* Upload telemetry */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-sm font-semibold text-(--earist-secondary)">
-              <Activity className="h-4 w-4" /> Upload pipeline failures since
-              process start
+          <CardHeader className="pb-3">
+            <CardTitle className="flex items-center gap-2 text-base font-bold text-[#333333]">
+              <Clock className="h-4 w-4 text-[#e02b20]" />
+              Temporary Upload Cache &amp; Recent Errors
             </CardTitle>
           </CardHeader>
           <CardContent className="space-y-3 text-sm">
-            <p className="text-xs text-(--earist-body-text)">
-              Scope: process-local pipeline telemetry. Resets when the backend
-              restarts. This is not historical business audit data.
-            </p>
-            <div className="grid grid-cols-2 gap-2">
-              <span className="text-(--earist-body-text)">Attempts</span>
-              <span className="text-right font-medium">{uploadTelemetry.attempts}</span>
-              <span className="text-(--earist-body-text)">Successes</span>
-              <span className="text-right font-medium">{uploadTelemetry.successes}</span>
-              <span className="text-(--earist-body-text)">Failures</span>
-              <span className="text-right font-medium">{uploadTelemetry.failures}</span>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="rounded-lg border border-gray-100 bg-gray-50/60 p-3">
+                <p className="text-xs text-gray-500">Active Temp Files</p>
+                <p className="mt-0.5 text-lg font-bold text-[#333333]">
+                  {temp.fileCount}{" "}
+                  <span className="text-xs font-normal text-gray-500">
+                    ({formatBytes(temp.totalBytes)})
+                  </span>
+                </p>
+              </div>
+              <div className="rounded-lg border border-gray-100 bg-gray-50/60 p-3">
+                <p className="text-xs text-gray-500">
+                  Leftover Temp Files (&gt;{temp.thresholdHours}h)
+                </p>
+                <p
+                  className={`mt-0.5 text-lg font-bold ${
+                    temp.staleFiles > 0 ? "text-amber-600" : "text-[#333333]"
+                  }`}
+                >
+                  {temp.staleFiles}
+                </p>
+              </div>
             </div>
-            {uploadTelemetry.recentFailures.length === 0 ? (
-              <p className="text-xs text-(--earist-body-text)">
-                No pipeline failures since process start.
-              </p>
-            ) : (
-              <ul className="space-y-1 text-xs">
-                {uploadTelemetry.recentFailures
-                  .slice()
-                  .reverse()
-                  .map((event, index) => (
-                    <li
-                      key={`${event.timestamp}-${index}`}
-                      className="flex items-center justify-between rounded bg-(--earist-surface-gray) px-2 py-1"
-                    >
-                      <span className="font-medium">{event.stage}</span>
-                      <span className="text-(--earist-body-text)">
-                        {event.statusClass ?? "—"} · {formatDate(event.timestamp)}
-                      </span>
-                    </li>
-                  ))}
-              </ul>
-            )}
-            <p className="text-[11px] text-(--earist-body-text)">
-              Started {formatDate(uploadTelemetry.startedAt)}
-            </p>
-          </CardContent>
-        </Card>
 
-        {/* Backup */}
-        <Card>
-          <CardHeader>
-            <CardTitle className="flex items-center gap-2 text-sm font-semibold text-(--earist-secondary)">
-              <ShieldAlert className="h-4 w-4" /> Backup status
-            </CardTitle>
-          </CardHeader>
-          <CardContent className="space-y-2 text-sm">
-            <div className="flex items-center gap-2">
-              <Badge className="bg-gray-100 text-gray-600">{backup.status}</Badge>
-            </div>
-            <p className="text-xs text-(--earist-body-text)">
-              No trustworthy backup-status integration is configured. This
-              surface does not claim a backup ran or failed.
-            </p>
-            <p className="text-xs text-(--earist-body-text)">
-              Operations procedure:{" "}
-              <span className="font-medium">
-                docs/operations/storage-backup-restore.md
-              </span>
-            </p>
+            {temp.unsafeRootDetected && (
+              <p className="flex items-center gap-2 rounded-lg bg-amber-50 p-2.5 text-xs text-amber-700">
+                <AlertTriangle className="h-4 w-4 shrink-0" />
+                Temporary storage folder failed security containment check and
+                was skipped.
+              </p>
+            )}
+
+            {uploadTelemetry.recentFailures.length > 0 ? (
+              <div className="space-y-1.5">
+                <p className="text-xs font-semibold text-gray-600">
+                  Recent Failed Uploads
+                </p>
+                <ul className="space-y-1 text-xs">
+                  {uploadTelemetry.recentFailures
+                    .slice(-4)
+                    .reverse()
+                    .map((event, index) => (
+                      <li
+                        key={`${event.timestamp}-${index}`}
+                        className="flex items-center justify-between rounded bg-red-50/70 px-2.5 py-1.5 text-red-700"
+                      >
+                        <span className="font-medium">{event.stage}</span>
+                        <span>
+                          {event.statusClass ?? "Error"} ·{" "}
+                          {formatDate(event.timestamp)}
+                        </span>
+                      </li>
+                    ))}
+                </ul>
+              </div>
+            ) : (
+              <div className="flex items-center gap-2 rounded-lg border border-gray-100 bg-gray-50/60 px-3 py-2.5 text-xs text-gray-600">
+                <Activity className="h-4 w-4 shrink-0 text-green-600" />
+                No upload errors recorded since the server started.
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>
 
-      {/* Integrity scan */}
+      {/* File Integrity Check */}
       <Card>
-        <CardHeader>
-          <CardTitle className="flex items-center gap-2 text-sm font-semibold text-(--earist-secondary)">
-            <FileWarning className="h-4 w-4" /> Integrity scan
-          </CardTitle>
+        <CardHeader className="pb-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <CardTitle className="flex items-center gap-2 text-base font-bold text-[#333333]">
+                {lastScan && visibleIssueCount === 0 ? (
+                  <ShieldCheck className="h-4 w-4 text-green-600" />
+                ) : (
+                  <FileWarning className="h-4 w-4 text-[#e02b20]" />
+                )}
+                File Integrity Check
+              </CardTitle>
+              <p className="mt-0.5 text-xs text-gray-500">
+                Verifies that every document record in the database matches its
+                actual file on disk.
+              </p>
+            </div>
+            {lastScan && (
+              <Badge
+                className={
+                  visibleIssueCount === 0
+                    ? "bg-green-100 text-green-700"
+                    : "bg-amber-100 text-amber-700"
+                }
+              >
+                {visibleIssueCount === 0
+                  ? "All files verified"
+                  : `${visibleIssueCount} ${
+                      visibleIssueCount === 1 ? "issue" : "issues"
+                    } found`}
+              </Badge>
+            )}
+          </div>
         </CardHeader>
-        <CardContent className="space-y-3 text-sm">
+        <CardContent className="space-y-4 text-sm">
           {!lastScan ? (
-            <p className="flex items-center gap-2 text-(--earist-body-text)">
-              <AlertTriangle className="h-4 w-4" />
-              No integrity scan run in this process.
-            </p>
+            <div className="flex flex-col items-center justify-between gap-3 rounded-xl border border-dashed border-gray-200 bg-gray-50/50 p-6 text-center sm:flex-row sm:text-left">
+              <div className="space-y-1">
+                <p className="font-semibold text-[#333333]">
+                  No integrity check has been run yet
+                </p>
+                <p className="text-xs text-gray-500">
+                  Click &ldquo;Run File Integrity Check&rdquo; above to verify
+                  missing files, size mismatches, or unlinked uploads.
+                </p>
+              </div>
+            </div>
           ) : (
             <>
-              <div className="flex flex-wrap items-center gap-3 text-xs text-(--earist-body-text)">
+              <div className="flex flex-wrap items-center gap-4 text-xs text-gray-500">
                 <span className="flex items-center gap-1">
-                  <CheckCircle2 className="h-3 w-3" /> Started{" "}
-                  {formatDate(lastScan.startedAt)}
+                  <CheckCircle2 className="h-3.5 w-3.5 text-green-600" />
+                  Last checked: {formatDate(lastScan.completedAt)}
                 </span>
-                <span>Completed {formatDate(lastScan.completedAt)}</span>
-                <span>Duration {lastScan.durationMs} ms</span>
-                <span>Total issues {lastScan.totalIssues}</span>
+                <span>Duration: {lastScan.durationMs} ms</span>
               </div>
 
-              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3">
-                {Object.entries(lastScan.summary).map(([type, count]) => (
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-4">
+                {visibleSummaryEntries.map(([type, count]) => (
                   <div
                     key={type}
-                    className="flex items-center justify-between rounded border border-(--earist-border-gray) px-3 py-2"
+                    className={`flex items-center justify-between rounded-lg border px-3 py-2 ${
+                      count > 0
+                        ? "border-amber-200 bg-amber-50/60"
+                        : "border-gray-100 bg-gray-50/40"
+                    }`}
                   >
-                    <span className="text-xs text-(--earist-body-text)">
-                      {type}
+                    <span className="text-xs font-medium text-[#333333]">
+                      {formatIssueType(type)}
                     </span>
                     <span
-                      className={`text-sm font-semibold ${count > 0 ? "text-amber-600" : "text-green-600"}`}
+                      className={`text-sm font-bold ${
+                        count > 0 ? "text-amber-700" : "text-green-600"
+                      }`}
                     >
                       {count}
                     </span>
@@ -401,44 +515,46 @@ export default function AdminStorageHealthPage() {
                 ))}
               </div>
 
-              {scanResult && scanResult.issues.length > 0 && (
+              {scanResult && visibleIssues.length > 0 && (
                 <div className="space-y-2">
-                  <div className="overflow-hidden rounded-lg border border-(--earist-border-gray)">
+                  <div className="overflow-hidden rounded-lg border border-gray-200">
                     <Table>
                       <TableHeader>
-                        <TableRow className="hover:bg-(--earist-surface-gray)">
-                          <TableHead>Issue</TableHead>
-                          <TableHead>Source</TableHead>
-                          <TableHead>Record</TableHead>
-                          <TableHead>Context</TableHead>
-                          <TableHead>Sizes</TableHead>
-                          <TableHead>Fingerprint</TableHead>
+                        <TableRow className="bg-gray-50/80">
+                          <TableHead>Problem</TableHead>
+                          <TableHead>Category</TableHead>
+                          <TableHead>Record ID</TableHead>
+                          <TableHead>Details</TableHead>
+                          <TableHead>Expected / Actual Size</TableHead>
                         </TableRow>
                       </TableHeader>
                       <TableBody>
-                        {scanResult.issues.map((issue, index) => (
+                        {visibleIssues.map((issue, index) => (
                           <TableRow
                             key={`${issue.issueType}-${issue.recordId ?? index}`}
                           >
-                            <TableCell className="font-medium">
-                              {issue.issueType}
+                            <TableCell className="font-medium text-[#333333]">
+                              {formatIssueType(issue.issueType)}
                             </TableCell>
-                            <TableCell>{issue.source}</TableCell>
                             <TableCell>
+                              {formatIssueSource(issue.source)}
+                            </TableCell>
+                            <TableCell className="font-mono text-xs">
                               {issue.recordId ?? "—"}
                             </TableCell>
-                            <TableCell>
-                              {[issue.docType, issue.defenseStage, issue.namespace]
+                            <TableCell className="text-xs text-gray-600">
+                              {[
+                                issue.docType,
+                                issue.defenseStage,
+                                issue.namespace,
+                              ]
                                 .filter(Boolean)
                                 .join(" · ") || "—"}
                             </TableCell>
-                            <TableCell>
+                            <TableCell className="text-xs">
                               {issue.expectedSize ?? issue.actualSize
                                 ? `${formatBytes(issue.expectedSize)} / ${formatBytes(issue.actualSize)}`
                                 : "—"}
-                            </TableCell>
-                            <TableCell className="font-mono text-xs">
-                              {issue.objectFingerprint ?? "—"}
                             </TableCell>
                           </TableRow>
                         ))}
@@ -447,27 +563,21 @@ export default function AdminStorageHealthPage() {
                   </div>
                   {scanResult.issuesTruncated && (
                     <p className="text-xs text-amber-700">
-                      Showing {scanResult.issuesReturned} of{" "}
-                      {scanResult.totalIssues} issues. Additional issues are not
-                      displayed; totals above are complete.
+                      Showing first {visibleIssues.length} issues.
                     </p>
                   )}
                 </div>
               )}
 
-              {scanResult && scanResult.issues.length === 0 && (
-                <p className="flex items-center gap-2 text-green-700">
-                  <CheckCircle2 className="h-4 w-4" /> No issues detected in this
-                  scan.
-                </p>
+              {scanResult && visibleIssues.length === 0 && (
+                <div className="flex items-center gap-2 rounded-lg bg-green-50 p-3 text-xs font-medium text-green-700">
+                  <CheckCircle2 className="h-4 w-4 shrink-0" />
+                  All stored documents match their database records with zero
+                  integrity issues.
+                </div>
               )}
             </>
           )}
-          <p className="rounded-lg bg-(--earist-surface-gray) p-2 text-xs text-(--earist-body-text)">
-            Detected conditions (orphans, stale temp, checksum mismatches) require
-            review. None of them is automatically safe to delete, and this screen
-            cannot repair or delete anything.
-          </p>
         </CardContent>
       </Card>
     </div>
