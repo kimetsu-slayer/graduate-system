@@ -14,7 +14,7 @@ Repository:
 
 Active primary branch:
 
-`main` (latest merged HEAD: `939afc0e` — PR #52)
+`main` (latest HEAD: `32ccd12f` — PR #76 + standalone defense seeder)
 
 Living master status & pending-work index:
 
@@ -24,13 +24,21 @@ Living master status & pending-work index:
 
 - **Defense Workflow & Collaborative Defense Workspace** (PR #33, PR #35)
 - **Adviser Workflow / My Advisees** (PR #36)
-- **Document Lifecycle Infrastructure (`DL-0` through `DL-12`, except `DL-5` EARIST COR template parser which awaits official COR sample)** (PR #34 and operations guides)
+- **Document Lifecycle Infrastructure (`DL-0` through `DL-12`) & COR OCR Extraction / UI Redesign** (PR #34, PR #70, and operations guides)
 - **Official Defense Document Forms, Pre-Defense Document Integrity (`PREDEF`), Schedule & Committee Correction (`DEF-CORR-1`), and Official Adviser Request (`GS-020`)** (PR #37, PR #40, PR #41, PR #42, PR #43)
 - **Entrance Examination Mixed-Content Integration (Phase A), Exam Engine & Scheduling Lifecycle (Phase B), and Schedule Booking Visibility** (PR #45, PR #46, PR #47, PR #48)
 - **Faculty & Administrator Role Access (`UserRole.FACULTY`, Essay Evaluation capability, Full/Restricted Administrator permissions, `/faculty/*` routes)** (PR #49)
-- **Portal UI/UX Design System & Reusable Component Overhaul** (PR #50)
-- **Public Landing Page Redesign V2** (PR #51, PR #52)
-- **Institutional Officials Config + Defense O.R. No./Amount Paid + Reusable E-Signature Profile Vault** (`feat/institutional-officials-and-or-number` → `feat/reusable-esignature-profile`)
+- **Portal UI/UX Design System, Public Landing Page V2, Admin Defense Scheduling Overhaul & Responsive Grids** (PR #50, PR #51, PR #52, PR #56, PR #57, PR #58)
+- **Institutional Officials Config, Defense O.R. No./Amount Paid, Reusable E-Signature Profile Vault & Effective Office-Holder Term History** (PR #54, PR #55, PR #66)
+- **Program Master Data (16 Authoritative Programs), Pre-Exam Bridging Waiver Cleanup, Schema/Seed Cleanup & Auth/Exam UX Alignment** (PR #59, PR #60, PR #61, PR #62)
+- **Curriculum Checklist / Plan of Coursework** (PR #65)
+- **Transactional Email Integration Manager, MySQL Email Queue & Password Reset** (PR #67)
+- **RAG AI Chatbot (DeepSeek/Ollama), Live Academic Analytics & Essay Grammar Analysis + AI Evaluation Suite** (PR #68, PR #69, PR #71, PR #72)
+- **STRIKE Plagiarism & AI Content Detection Integration (V2)** (PR #73)
+- **Official Announcements/Memos Attachments & Research Databank / Repository Publication Workflow** (PR #74)
+- **Versioned Terms & Conditions and Data Privacy Acceptance Gate** (PR #75)
+- **Interim Official Committee Report PDF Export** (PR #76)
+- **Standalone Capstone Defense Demo Seeder & Playbook PDF Generator** (`32ccd12f`)
 
 Do not resume old WP/CP/DL/Phase-A/Phase-B roadmaps as if they were pending work. They are accepted implementation history unless a current canonical plan explicitly references them. Always check `docs/superpowers/GSIS_IMPLEMENTATION_CHECKLIST.md` for current pending workstreams.
 
