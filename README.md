@@ -338,6 +338,24 @@ This is also the migration command intended for staging and production deploymen
 | `npx prisma db push` | Pushes the schema directly to a database without creating migration history. Do not use this as a replacement for committed migrations in shared repository work. |
 | `npx prisma studio` | Opens Prisma's data browser/editor. It is not a migration command. |
 
+## Capstone Defense Seeding & Playbook
+
+Alongside the default development seed (`npx prisma db seed`), the backend provides a standalone Capstone Defense demo seeder (`backend/prisma/seed-defense.ts`) that prepares 31 realistic role-based accounts across Admissions, Entrance Exam, COR OCR Verification, WCE, Title/Proposal/Final Defenses, GS-020/GS-017/GS-011/Committee Report PDFs, STRIKE Plagiarism, and the Research Repository, and auto-generates a printable 5-page accounts & GoLogin playbook at `docs/defense/GSIS_Defense_Accounts_Playbook.pdf`.
+
+| Command (from `backend/`) | Purpose |
+| --- | --- |
+| `npm run seed:defense` | Idempotently upserts the 31 defense demo accounts and regenerates the Playbook PDF without removing existing dev/QA accounts. |
+| `npm run seed:defense:fresh` | Cleanly wipes non-admin QA accounts and workflow records (preserving `admin@earist.edu.ph`, the 16 programs, curricula, imported exam questions/revisions, email templates, and official announcements), reseeds all defense accounts, and regenerates the Playbook PDF. |
+| `npm run seed:defense:pdf` | Regenerates `docs/defense/GSIS_Defense_Accounts_Playbook.pdf` without touching the database. |
+
+Set `DEFENSE_MANUSCRIPT_SAMPLE_PATH` in `backend/.env` if you want seeded Proposal/Final/Repository records to copy a specific local multi-page PDF manuscript sample (falls back cleanly to synthetic PDFs when unset or unavailable).
+
+## Operations Runbooks
+
+- [Storage Backup & Restore](docs/operations/storage-backup-restore.md)
+- [Document Lifecycle Production Readiness](docs/operations/document-lifecycle-production-readiness.md)
+- [Cloudflare Tunnel Troubleshooting & Single-Node Host Migration](docs/operations/cloudflare-tunnel-and-host-migration.md)
+
 ## Contributing
 
 The current shared integration baseline is `main`. Unless the team explicitly chooses another target for a specific workstream, new feature/fix branches should start from the latest `main` and open Pull Requests back into `main`.

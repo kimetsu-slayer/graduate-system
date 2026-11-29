@@ -24,7 +24,10 @@
     "exam-emphasis:preflight": "node dist/cli/exam-emphasis.js --dry-run",
     "exam-emphasis:apply": "node dist/cli/exam-emphasis.js --apply",
     "exam-content:preflight": "node dist/cli/exam-content-import.js --dry-run",
-    "exam-content:import": "node dist/cli/exam-content-import.js --apply"
+    "exam-content:import": "node dist/cli/exam-content-import.js --apply",
+    "seed:defense": "ts-node --transpile-only prisma/seed-defense.ts",
+    "seed:defense:fresh": "ts-node --transpile-only prisma/seed-defense.ts --fresh",
+    "seed:defense:pdf": "ts-node --transpile-only prisma/generate-defense-accounts-pdf.ts"
   },
   "keywords": [],
   "author": "",
