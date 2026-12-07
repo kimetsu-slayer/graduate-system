@@ -1,0 +1,19 @@
+Metric,Unit,Model,Selected,SampleCount,HoldoutPeriods,MAE,RMSE,MAPE (%),R2,NextTermLabel,NextTermForecast,NextTermLower95,NextTermUpper95
+Total Enrolled Students,count,Holt's Double Exponential Smoothing,YES,12,8,33.11,41.27,6.27,-0.59,AY 2026-2027 · 1st Sem,508,426.6,589.5
+Total Enrolled Students,count,Linear Regression with Trend,NO,12,8,43.08,45.39,8.38,-0.92,AY 2026-2027 · 1st Sem,,,
+Total Enrolled Students,count,Naive Last-Term Baseline,NO,12,8,62.75,63.41,12.26,-2.75,AY 2026-2027 · 1st Sem,,,
+Entrance Exam Applicants,count,Holt's Double Exponential Smoothing,YES,12,8,18.10,21.27,8.15,-0.39,AY 2026-2027 · 1st Sem,234.2,187,281.5
+Entrance Exam Applicants,count,Linear Regression with Trend,NO,12,8,21.85,23.89,9.55,-0.75,AY 2026-2027 · 1st Sem,,,
+Entrance Exam Applicants,count,Naive Last-Term Baseline,NO,12,8,32.50,33.25,14.27,-2.39,AY 2026-2027 · 1st Sem,,,
+Entrance Exam Pass Rate (%),percent,Holt's Double Exponential Smoothing,YES,12,8,1.03,1.27,1.21,0.00,AY 2026-2027 · 1st Sem,86.7,84.5,89
+Entrance Exam Pass Rate (%),percent,Linear Regression with Trend,NO,12,8,1.26,1.45,1.48,-0.31,AY 2026-2027 · 1st Sem,,,
+Entrance Exam Pass Rate (%),percent,Naive Last-Term Baseline,NO,12,8,1.70,1.94,1.99,-1.32,AY 2026-2027 · 1st Sem,,,
+Comprehensive Exam (WCE) Takers,count,Holt's Double Exponential Smoothing,YES,12,8,4.22,5.11,2.50,0.72,AY 2026-2027 · 1st Sem,189.2,176.6,201.9
+Comprehensive Exam (WCE) Takers,count,Linear Regression with Trend,NO,12,8,4.78,5.35,2.80,0.70,AY 2026-2027 · 1st Sem,,,
+Comprehensive Exam (WCE) Takers,count,Naive Last-Term Baseline,NO,12,8,5.63,6.31,3.30,0.58,AY 2026-2027 · 1st Sem,,,
+Comprehensive Exam (WCE) Pass Rate (%),percent,Holt's Double Exponential Smoothing,YES,12,8,1.89,2.25,1.99,-0.18,AY 2026-2027 · 1st Sem,97,92,100
+Comprehensive Exam (WCE) Pass Rate (%),percent,Linear Regression with Trend,NO,12,8,2.45,3.01,2.54,-1.11,AY 2026-2027 · 1st Sem,,,
+Comprehensive Exam (WCE) Pass Rate (%),percent,Naive Last-Term Baseline,NO,12,8,2.49,2.89,2.59,-0.95,AY 2026-2027 · 1st Sem,,,
+Completed Theses & Dissertations,count,Holt's Double Exponential Smoothing,YES,12,8,6.94,9.52,6.28,0.29,AY 2026-2027 · 1st Sem,126.5,109.5,143.4
+Completed Theses & Dissertations,count,Linear Regression with Trend,NO,12,8,9.11,12.28,8.16,-0.18,AY 2026-2027 · 1st Sem,,,
+Completed Theses & Dissertations,count,Naive Last-Term Baseline,NO,12,8,11.50,14.47,10.18,-0.63,AY 2026-2027 · 1st Sem,,,

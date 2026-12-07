@@ -26,7 +26,8 @@ export type AnalyticsFocusTab =
   | "overview"
   | "entrance"
   | "comprehensive"
-  | "thesis";
+  | "thesis"
+  | "predictive";
 
 export interface AcademicYearCycleConfig {
   startMonth: number | null;
@@ -249,6 +250,150 @@ export interface AnalyticsAiAnswerResponse {
 export type AnalyticsAiResponse =
   | AnalyticsAiSummaryResponse
   | AnalyticsAiAnswerResponse;
+
+export type PredictiveMetricKey =
+  | "entranceApplicants"
+  | "enrolledStudents"
+  | "entrancePassRate"
+  | "wceTakers"
+  | "wcePassRate"
+  | "completedTheses";
+
+export type ForecastingModelId =
+  | "HOLT_DOUBLE_EXPONENTIAL"
+  | "LINEAR_REGRESSION_TREND"
+  | "NAIVE_PERSISTENCE";
+
+export interface PredictiveForecastPoint {
+  periodKey: string;
+  label: string;
+  actual: number | null;
+  fitted: number | null;
+  forecast: number | null;
+  lower95: number | null;
+  upper95: number | null;
+  isForecast: boolean;
+  source: "CALIBRATED_BASELINE" | "CUSTOM_CSV" | "LIVE_MYSQL" | "FORECAST";
+}
+
+export interface PredictiveModelEvaluation {
+  modelId: ForecastingModelId;
+  modelLabel: string;
+  parameters: Record<string, number>;
+  sampleCount: number;
+  holdoutCount: number;
+  mae: number;
+  rmse: number;
+  mape: number;
+  rSquared: number | null;
+}
+
+export interface PredictiveMetricForecastBundle {
+  metricKey: PredictiveMetricKey;
+  label: string;
+  unit: "count" | "percent";
+  selectedModel: PredictiveModelEvaluation;
+  modelComparison: PredictiveModelEvaluation[];
+  series: PredictiveForecastPoint[];
+  lastActual: number | null;
+  lastActualLabel: string | null;
+  nextTermForecast: {
+    label: string;
+    value: number;
+    lower95: number;
+    upper95: number;
+  } | null;
+  followingTermForecast: {
+    label: string;
+    value: number;
+    lower95: number;
+    upper95: number;
+  } | null;
+  projectedChangePercent: number | null;
+}
+
+export interface ProgramGrowthOutlookRow {
+  programCode: string;
+  programName: string;
+  degreeLevel: AnalyticsDegreeLevel;
+  lastTermEnrolled: number;
+  forecastNextTermEnrolled: number;
+  enrolledGrowthPercent: number;
+  lastTermApplicants: number;
+  forecastNextTermApplicants: number;
+  forecastWcePassRate: number;
+  forecastCompletedTheses: number;
+  demandSignal: "GROWING" | "STABLE" | "MODERATING";
+}
+
+export type ResidencyRiskLevel = "LOW" | "MODERATE" | "HIGH";
+
+export interface ProgramResidencyRiskAggregateRow {
+  programCode: string;
+  programName: string;
+  degreeLevel: AnalyticsDegreeLevel;
+  maxResidencyYears: number;
+  evaluatedCount: number;
+  highRiskCount: number;
+  moderateRiskCount: number;
+  lowRiskCount: number;
+  earlyWarningCount: number;
+  avgYearsElapsed: number;
+  avgProjectedTotalYears: number;
+  avgRiskScore: number;
+  topRiskDrivers: string[];
+}
+
+export interface StageResidencyRiskAggregateRow {
+  stage: string;
+  evaluatedCount: number;
+  highRiskCount: number;
+  moderateRiskCount: number;
+  lowRiskCount: number;
+  earlyWarningCount: number;
+  avgYearsElapsed: number;
+  avgProjectedTotalYears: number;
+  avgRiskScore: number;
+}
+
+export interface PredictiveAnalyticsPayload {
+  meta: {
+    datasetMode: "CALIBRATED_BASELINE" | "CUSTOM_CSV";
+    datasetLabel: string;
+    datasetNotice: string;
+    liveMergedPeriodsCount: number;
+    historicalPeriodsCount: number;
+    forecastHorizonTerms: number;
+    totalBaselineRows: number;
+    lastDatasetUpdatedAt: string;
+    calibrationParameters: {
+      enrolleesPerSemesterTarget: string;
+      entranceApplicantsTarget: string;
+      wceMaxTakersCap: number;
+      wceExpectedPassRatePercent: number;
+      thesisPolicyNote: string;
+    };
+    appliedFilters: {
+      degreeLevel: "ALL" | AnalyticsDegreeLevel;
+      programId: string;
+      programCode: string;
+      programLabel: string;
+    };
+    generatedAt: string;
+  };
+  forecasts: Record<PredictiveMetricKey, PredictiveMetricForecastBundle>;
+  programOutlook: ProgramGrowthOutlookRow[];
+  residencyRisk: {
+    totalActiveStudentsEvaluated: number;
+    highRiskCount: number;
+    moderateRiskCount: number;
+    lowRiskCount: number;
+    earlyWarningCount: number;
+    averageRiskScore: number;
+    byProgram: ProgramResidencyRiskAggregateRow[];
+    byStage: StageResidencyRiskAggregateRow[];
+  };
+}
 
 export const ANALYTICS_REPORT_CATALOG: ReadonlyArray<{
   key: AnalyticsReportKey;

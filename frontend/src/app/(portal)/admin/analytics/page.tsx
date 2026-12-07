@@ -2,7 +2,13 @@
 
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { BookOpen, FileCheck2, FileText, GraduationCap } from "lucide-react";
+import {
+  BookOpen,
+  FileCheck2,
+  FileText,
+  GraduationCap,
+  TrendingUp,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Card, CardContent } from "@/components/ui/card";
@@ -15,12 +21,14 @@ import { EntranceEvaluationTab } from "@/components/admin/analytics/entrance-eva
 import { ComprehensiveExamTab } from "@/components/admin/analytics/comprehensive-exam-tab";
 import { ThesisProgressTab } from "@/components/admin/analytics/thesis-progress-tab";
 import { ReportsTab } from "@/components/admin/analytics/reports-tab";
+import { PredictiveAnalyticsTab } from "@/components/admin/analytics/predictive-analytics-tab";
 import type {
   AnalyticsDashboardPayload,
   AnalyticsDegreeLevel,
   AnalyticsFocusTab,
   AnalyticsReportKey,
   AnalyticsReportPayload,
+  PredictiveAnalyticsPayload,
   ThesisMasterlistStatusFilter,
 } from "@/types/analytics";
 
@@ -62,8 +70,9 @@ export default function AdminAnalyticsPage() {
   >("ALL");
   const [selectedProgramId, setSelectedProgramId] = useState("ALL");
   const [activeTab, setActiveTab] = useState<
-    "entrance" | "comprehensive" | "thesis" | "reports"
+    "entrance" | "comprehensive" | "thesis" | "predictive" | "reports"
   >("entrance");
+  const [forecastHorizon, setForecastHorizon] = useState<number>(2);
   const [isAiAssistantOpen, setIsAiAssistantOpen] = useState(false);
 
   // Reports tab state
@@ -129,6 +138,34 @@ export default function AdminAnalyticsPage() {
       )) as AnalyticsReportPayload;
     },
     enabled: activeTab === "reports",
+  });
+
+  const {
+    data: predictiveData,
+    isLoading: predictiveLoading,
+    isError: predictiveError,
+    refetch: refetchPredictive,
+  } = useQuery<PredictiveAnalyticsPayload>({
+    queryKey: [
+      "adminAnalyticsPredictive",
+      selectedDegreeLevel,
+      selectedProgramId,
+      forecastHorizon,
+    ],
+    queryFn: async () => {
+      const qs = new URLSearchParams();
+      if (selectedDegreeLevel !== "ALL") {
+        qs.set("degreeLevel", selectedDegreeLevel);
+      }
+      if (selectedProgramId !== "ALL") {
+        qs.set("programId", selectedProgramId);
+      }
+      qs.set("horizon", String(forecastHorizon));
+      return (await apiClientRequest(
+        `/admin/analytics/predictive?${qs.toString()}`,
+      )) as PredictiveAnalyticsPayload;
+    },
+    enabled: activeTab === "predictive",
   });
 
   const handleDegreeLevelChange = (next: "ALL" | AnalyticsDegreeLevel) => {
@@ -310,6 +347,40 @@ export default function AdminAnalyticsPage() {
       return;
     }
 
+    if (activeTab === "predictive" && predictiveData) {
+      downloadUtf8Csv(
+        `EARIST_Predictive_Program_Outlook_${safePeriod}.csv`,
+        [
+          "Program Code",
+          "Program Name",
+          "Degree Level",
+          "Last Term Enrolled",
+          "Forecast Next Term Enrolled",
+          "Enrolled Growth (%)",
+          "Last Term Applicants",
+          "Forecast Next Term Applicants",
+          "Forecast WCE Pass Rate (%)",
+          "Forecast Completed Theses",
+          "Demand Signal",
+        ],
+        predictiveData.programOutlook.map((p) => [
+          p.programCode,
+          p.programName,
+          p.degreeLevel === "DOCTORAL" ? "Doctoral" : "Master's",
+          p.lastTermEnrolled,
+          p.forecastNextTermEnrolled,
+          p.enrolledGrowthPercent.toFixed(1),
+          p.lastTermApplicants,
+          p.forecastNextTermApplicants,
+          p.forecastWcePassRate.toFixed(1),
+          p.forecastCompletedTheses,
+          p.demandSignal,
+        ]),
+      );
+      toast.success("Downloaded Predictive Program Growth Outlook (CSV).");
+      return;
+    }
+
     downloadUtf8Csv(
       `EARIST_Thesis_Progress_${safePeriod}.csv`,
       [
@@ -412,12 +483,17 @@ export default function AdminAnalyticsPage() {
           {/* 4 Truthful Top KPI Cards */}
           <AnalyticsKpiRow kpis={analytics.kpis} />
 
-          {/* 4 Clean Tabs */}
+          {/* 5 Clean Tabs */}
           <Tabs
             value={activeTab}
             onValueChange={(v) =>
               setActiveTab(
-                v as "entrance" | "comprehensive" | "thesis" | "reports",
+                v as
+                  | "entrance"
+                  | "comprehensive"
+                  | "thesis"
+                  | "predictive"
+                  | "reports",
               )
             }
             className="space-y-6"
@@ -449,6 +525,14 @@ export default function AdminAnalyticsPage() {
                 </TabsTrigger>
 
                 <TabsTrigger
+                  value="predictive"
+                  className="h-9 gap-1.5 rounded-lg px-3.5 text-xs font-semibold data-[state=active]:bg-(--earist-primary) data-[state=active]:text-white"
+                >
+                  <TrendingUp className="h-3.5 w-3.5" />
+                  Predictive Analytics
+                </TabsTrigger>
+
+                <TabsTrigger
                   value="reports"
                   className="h-9 gap-1.5 rounded-lg px-3.5 text-xs font-semibold data-[state=active]:bg-(--earist-primary) data-[state=active]:text-white"
                 >
@@ -470,6 +554,19 @@ export default function AdminAnalyticsPage() {
               <ThesisProgressTab
                 data={analytics.thesisProgress}
                 onOpenReport={handleOpenReport}
+              />
+            </TabsContent>
+
+            <TabsContent value="predictive" className="mt-0">
+              <PredictiveAnalyticsTab
+                data={predictiveData}
+                isLoading={predictiveLoading}
+                isError={predictiveError}
+                horizon={forecastHorizon}
+                onHorizonChange={setForecastHorizon}
+                onDatasetChanged={() => {
+                  void refetchPredictive();
+                }}
               />
             </TabsContent>
 

@@ -42,6 +42,22 @@ router.use(requireRole(["ADMIN"]));
 router.use(requireAdminCapability("analytics.view"));
 
 router.get("/", controller.getAnalytics.bind(controller));
+router.get(
+  "/predictive",
+  controller.getPredictiveAnalytics.bind(controller),
+);
+router.get(
+  "/predictive/baseline.csv",
+  controller.downloadPredictiveBaselineCsv.bind(controller),
+);
+router.post(
+  "/predictive/import-csv",
+  controller.importPredictiveBaselineCsv.bind(controller),
+);
+router.post(
+  "/predictive/reset-baseline",
+  controller.resetPredictiveBaseline.bind(controller),
+);
 router.get("/reports/:reportKey/pdf", controller.downloadReportPdf.bind(controller));
 router.get("/reports/:reportKey", controller.getReport.bind(controller));
 router.post(

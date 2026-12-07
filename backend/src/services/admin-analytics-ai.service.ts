@@ -3,6 +3,8 @@ import {
   type AnalyticsDashboardPayload,
   type AnalyticsQueryFilters,
 } from "./admin-analytics.service";
+import { PredictiveAnalyticsService } from "./predictive-analytics.service";
+import type { PredictiveAnalyticsPayload } from "./predictive-analytics.types";
 import { getChatbotLlmConfig } from "./chatbot-llm.service";
 import { cleanAssistantReply } from "./chatbot-rag.service";
 
@@ -13,7 +15,8 @@ export type AnalyticsFocusTab =
   | "overview"
   | "entrance"
   | "comprehensive"
-  | "thesis";
+  | "thesis"
+  | "predictive";
 
 export interface AnalyticsAiRequest {
   filters?: AnalyticsQueryFilters;
@@ -323,14 +326,177 @@ export function buildDeterministicAnswer(
   };
 }
 
+function buildCompactPredictiveContext(predictive: PredictiveAnalyticsPayload) {
+  const f = predictive.forecasts;
+  return {
+    scope: {
+      datasetMode: predictive.meta.datasetLabel,
+      programScope: predictive.meta.appliedFilters.programLabel,
+      historicalPeriodsCount: predictive.meta.historicalPeriodsCount,
+      forecastHorizonTerms: predictive.meta.forecastHorizonTerms,
+      activeSection: "Predictive Analytics",
+    },
+    macroForecasts: {
+      entranceApplicants: {
+        lastActual: f.entranceApplicants.lastActual,
+        nextTerm: f.entranceApplicants.nextTermForecast,
+        followingTerm: f.entranceApplicants.followingTermForecast,
+        projectedChangePercent: f.entranceApplicants.projectedChangePercent,
+        model: f.entranceApplicants.selectedModel.modelLabel,
+        validationMapePercent: f.entranceApplicants.selectedModel.mape,
+        validationRmse: f.entranceApplicants.selectedModel.rmse,
+      },
+      enrolledStudents: {
+        lastActual: f.enrolledStudents.lastActual,
+        nextTerm: f.enrolledStudents.nextTermForecast,
+        followingTerm: f.enrolledStudents.followingTermForecast,
+        projectedChangePercent: f.enrolledStudents.projectedChangePercent,
+        model: f.enrolledStudents.selectedModel.modelLabel,
+        validationMapePercent: f.enrolledStudents.selectedModel.mape,
+      },
+      entrancePassRatePercent: {
+        lastActual: f.entrancePassRate.lastActual,
+        nextTerm: f.entrancePassRate.nextTermForecast,
+        model: f.entrancePassRate.selectedModel.modelLabel,
+        validationMapePercent: f.entrancePassRate.selectedModel.mape,
+      },
+      wceTakers: {
+        lastActual: f.wceTakers.lastActual,
+        nextTerm: f.wceTakers.nextTermForecast,
+        model: f.wceTakers.selectedModel.modelLabel,
+        validationMapePercent: f.wceTakers.selectedModel.mape,
+      },
+      wcePassRatePercent: {
+        lastActual: f.wcePassRate.lastActual,
+        nextTerm: f.wcePassRate.nextTermForecast,
+        model: f.wcePassRate.selectedModel.modelLabel,
+        validationMapePercent: f.wcePassRate.selectedModel.mape,
+      },
+      completedTheses: {
+        lastActual: f.completedTheses.lastActual,
+        nextTerm: f.completedTheses.nextTermForecast,
+        followingTerm: f.completedTheses.followingTermForecast,
+        model: f.completedTheses.selectedModel.modelLabel,
+        validationMapePercent: f.completedTheses.selectedModel.mape,
+      },
+    },
+    topGrowingPrograms: predictive.programOutlook.slice(0, 5).map((p) => ({
+      program: p.programName,
+      code: p.programCode,
+      lastTermEnrolled: p.lastTermEnrolled,
+      forecastNextTermEnrolled: p.forecastNextTermEnrolled,
+      growthPercent: p.enrolledGrowthPercent,
+      forecastNextTermApplicants: p.forecastNextTermApplicants,
+      demandSignal: p.demandSignal,
+    })),
+    liveStudentResidencyDelayRisk: {
+      totalActiveStudentsEvaluated:
+        predictive.residencyRisk.totalActiveStudentsEvaluated,
+      highRiskCount: predictive.residencyRisk.highRiskCount,
+      moderateRiskCount: predictive.residencyRisk.moderateRiskCount,
+      lowRiskCount: predictive.residencyRisk.lowRiskCount,
+      earlyWarningBefore80PercentMrrCount:
+        predictive.residencyRisk.earlyWarningCount,
+      averageRiskScore: predictive.residencyRisk.averageRiskScore,
+      elevatedRiskPrograms: predictive.residencyRisk.byProgram
+        .filter((p) => p.highRiskCount > 0 || p.moderateRiskCount > 0)
+        .slice(0, 5)
+        .map((p) => ({
+          program: p.programCode,
+          evaluatedCount: p.evaluatedCount,
+          highRiskCount: p.highRiskCount,
+          moderateRiskCount: p.moderateRiskCount,
+          earlyWarningCount: p.earlyWarningCount,
+          avgProjectedTotalYears: p.avgProjectedTotalYears,
+          maxResidencyYears: p.maxResidencyYears,
+        })),
+      byResearchStage: predictive.residencyRisk.byStage,
+    },
+  };
+}
+
+export function buildDeterministicPredictiveSummary(
+  predictive: PredictiveAnalyticsPayload,
+): AnalyticsAiSummaryResponse {
+  const f = predictive.forecasts;
+  const scopeLabel = `${predictive.meta.datasetLabel} · ${predictive.meta.appliedFilters.programLabel}`;
+  const nextLabel = f.enrolledStudents.nextTermForecast?.label ?? "the next term";
+  const nextEnrolled = f.enrolledStudents.nextTermForecast?.value ?? 0;
+  const nextApplicants = f.entranceApplicants.nextTermForecast?.value ?? 0;
+  const nextWcePass = f.wcePassRate.nextTermForecast?.value ?? 0;
+  const nextTheses = f.completedTheses.nextTermForecast?.value ?? 0;
+  const risk = predictive.residencyRisk;
+
+  const summary = `For ${nextLabel} (${predictive.meta.appliedFilters.programLabel}), statistical forecasting projects ${Math.round(nextEnrolled)} enrolled students (95% interval ${Math.round(f.enrolledStudents.nextTermForecast?.lower95 ?? nextEnrolled)}–${Math.round(f.enrolledStudents.nextTermForecast?.upper95 ?? nextEnrolled)}), ${Math.round(nextApplicants)} entrance applicants, a ${nextWcePass.toFixed(1)}% Comprehensive Examination pass rate, and ${Math.round(nextTheses)} completed theses/dissertations. Walk-forward backtesting recorded ${f.enrolledStudents.selectedModel.mape.toFixed(2)}% MAPE on enrollment using ${f.enrolledStudents.selectedModel.modelLabel}.`;
+
+  const topProgram = predictive.programOutlook[0];
+  const interpParts: string[] = [];
+  if (topProgram) {
+    interpParts.push(
+      `${topProgram.programName} carries the highest projected enrollment at ${topProgram.forecastNextTermEnrolled} students (${topProgram.enrolledGrowthPercent >= 0 ? "+" : ""}${topProgram.enrolledGrowthPercent.toFixed(1)}% vs. last term).`,
+    );
+  }
+  interpParts.push(
+    `Across ${risk.totalActiveStudentsEvaluated} live enrolled students evaluated for residency pace, ${risk.highRiskCount} are projected at High Risk and ${risk.moderateRiskCount} at Moderate Risk of exceeding Maximum Residence Rule limits, including ${risk.earlyWarningCount} early-warning students flagged before reaching 80% elapsed residency.`,
+  );
+
+  return {
+    kind: "summary",
+    mode: "local-summary",
+    generatedAt: new Date().toISOString(),
+    scopeLabel,
+    focusTab: "predictive",
+    summary,
+    interpretation: interpParts.join(" "),
+  };
+}
+
+export function buildDeterministicPredictiveAnswer(
+  predictive: PredictiveAnalyticsPayload,
+  question: string,
+): AnalyticsAiAnswerResponse {
+  const scopeLabel = `${predictive.meta.datasetLabel} · ${predictive.meta.appliedFilters.programLabel}`;
+  const lower = question.toLowerCase();
+  const f = predictive.forecasts;
+  const risk = predictive.residencyRisk;
+
+  let answer = "";
+  if (/(accuracy|mape|rmse|mae|model|validation|backtest)/i.test(lower)) {
+    answer = `Walk-forward backtesting across ${predictive.meta.historicalPeriodsCount} historical terms achieved ${f.enrolledStudents.selectedModel.mape.toFixed(2)}% MAPE (RMSE ${f.enrolledStudents.selectedModel.rmse}) for Enrolled Students using ${f.enrolledStudents.selectedModel.modelLabel}, ${f.entranceApplicants.selectedModel.mape.toFixed(2)}% MAPE for Entrance Applicants, ${f.wcePassRate.selectedModel.mape.toFixed(2)}% MAPE for WCE Pass Rate, and ${f.completedTheses.selectedModel.mape.toFixed(2)}% MAPE for Completed Theses.`;
+  } else if (/(risk|residency|overstay|delay|early|student)/i.test(lower)) {
+    answer = `Based on live GS-IS records for ${risk.totalActiveStudentsEvaluated} active enrolled students, ${risk.highRiskCount} are flagged High Risk, ${risk.moderateRiskCount} Moderate Risk, and ${risk.lowRiskCount} Low Risk of residency delay (average risk score ${risk.averageRiskScore}/100). Of the elevated-risk group, ${risk.earlyWarningCount} were detected early before reaching 80% of their Maximum Residence Rule limit.`;
+  } else if (/(program|demand|grow|slot|capacity|highest)/i.test(lower)) {
+    const top3 = predictive.programOutlook.slice(0, 3);
+    answer =
+      top3.length > 0
+        ? `The highest projected next-term enrollments are in ${top3.map((p) => `${p.programCode} (${p.forecastNextTermEnrolled} enrolled, ${p.forecastNextTermApplicants} applicants)`).join(", ")}. Total institutional entrance exam demand is projected at ${Math.round(f.entranceApplicants.nextTermForecast?.value ?? 0)} applicants for ${f.entranceApplicants.nextTermForecast?.label ?? "next term"}.`
+        : "No program-level forecast rows are available in the current filter scope.";
+  } else {
+    const fallback = buildDeterministicPredictiveSummary(predictive);
+    answer = `${fallback.summary} ${fallback.interpretation}`.trim();
+  }
+
+  return {
+    kind: "answer",
+    mode: "local-summary",
+    generatedAt: new Date().toISOString(),
+    scopeLabel,
+    focusTab: "predictive",
+    question,
+    answer,
+  };
+}
+
 export class AdminAnalyticsAiService {
   private analyticsService = new AdminAnalyticsService();
+  private predictiveService = new PredictiveAnalyticsService();
 
   async interpret(request: AnalyticsAiRequest): Promise<AnalyticsAiResponse> {
     const focusTab: AnalyticsFocusTab =
       request.focusTab === "entrance" ||
       request.focusTab === "comprehensive" ||
-      request.focusTab === "thesis"
+      request.focusTab === "thesis" ||
+      request.focusTab === "predictive"
         ? request.focusTab
         : "overview";
 
@@ -338,6 +504,43 @@ export class AdminAnalyticsAiService {
       typeof request.question === "string"
         ? request.question.trim().slice(0, 500)
         : "";
+
+    if (focusTab === "predictive") {
+      const predictive = await this.predictiveService.getPredictiveAnalytics({
+        degreeLevel: request.filters?.degreeLevel,
+        programId: request.filters?.programId,
+      });
+      const scopeLabel = `${predictive.meta.datasetLabel} · ${predictive.meta.appliedFilters.programLabel}`;
+      const metricsJson = JSON.stringify(buildCompactPredictiveContext(predictive));
+      const { apiKey, model, baseUrl } = getChatbotLlmConfig();
+
+      if (!apiKey) {
+        return question
+          ? buildDeterministicPredictiveAnswer(predictive, question)
+          : buildDeterministicPredictiveSummary(predictive);
+      }
+
+      if (question) {
+        return this.callLlmForPredictiveAnswer({
+          apiKey,
+          model,
+          baseUrl,
+          predictive,
+          metricsJson,
+          scopeLabel,
+          question,
+        });
+      }
+
+      return this.callLlmForPredictiveSummary({
+        apiKey,
+        model,
+        baseUrl,
+        predictive,
+        metricsJson,
+        scopeLabel,
+      });
+    }
 
     // Always recompute authoritative metrics server-side from MySQL.
     const analytics = await this.analyticsService.getAnalytics(
@@ -505,6 +708,121 @@ STRICT RULES:
       generatedAt: new Date().toISOString(),
       scopeLabel: params.scopeLabel,
       focusTab: params.focusTab,
+      question: params.question,
+      answer: cleaned,
+    };
+  }
+
+  private async callLlmForPredictiveSummary(params: {
+    apiKey: string;
+    model: string;
+    baseUrl: string;
+    predictive: PredictiveAnalyticsPayload;
+    metricsJson: string;
+    scopeLabel: string;
+  }): Promise<AnalyticsAiSummaryResponse> {
+    const systemPrompt = `You are the EARIST Graduate School AI Analytics Assistant helping Graduate School administrators interpret backend-verified statistical forecasts and live student residency risk projections.
+
+STRICT RULES:
+1. Cite ONLY exact forecasted numbers, confidence intervals, MAPE/RMSE validation metrics, program codes/names, and live residency risk counts present in <PREDICTIVE_ANALYTICS_JSON>. Never invent or alter forecast numbers.
+2. Output strictly valid raw JSON with this exact 2-field shape and NO markdown code fences or bullet lists:
+   {"summary":"2 to 3 concise sentences summarizing the next-term forecasts and walk-forward validation accuracy.","interpretation":"2 to 3 concise sentences objectively interpreting projected program demand and live student residency delay risk without repeating the summary verbatim."}
+3. Respect EARIST Graduate School policy: students do not permanently fail thesis/dissertation defenses (re-defenses extend residency duration), and 3rd-attempt dismissal applies ONLY to the Written Comprehensive Examination.
+4. Plain institutional English only (no Markdown **, *, #, or backticks). Never echo JSON property names, vendor/AI model names, or "Capstone".`;
+
+    const userPrompt = `<PREDICTIVE_ANALYTICS_JSON>\n${params.metricsJson}\n</PREDICTIVE_ANALYTICS_JSON>\n\nReturn ONLY the raw JSON object {"summary":"...","interpretation":"..."} for the Predictive Analytics view.`;
+
+    const raw = await this.fetchCompletion(
+      params.baseUrl,
+      params.apiKey,
+      params.model,
+      systemPrompt,
+      userPrompt,
+    );
+
+    if (!raw) {
+      return buildDeterministicPredictiveSummary(params.predictive);
+    }
+
+    try {
+      const stripped = raw
+        .replace(/^```(?:json)?\s*/i, "")
+        .replace(/\s*```$/i, "")
+        .trim();
+      const firstBrace = stripped.indexOf("{");
+      const lastBrace = stripped.lastIndexOf("}");
+      const jsonText =
+        firstBrace !== -1 && lastBrace > firstBrace
+          ? stripped.slice(firstBrace, lastBrace + 1)
+          : stripped;
+      const parsed = JSON.parse(jsonText) as {
+        summary?: unknown;
+        interpretation?: unknown;
+      };
+      const summary =
+        typeof parsed.summary === "string" ? sanitizeProse(parsed.summary) : "";
+      const interpretation =
+        typeof parsed.interpretation === "string"
+          ? sanitizeProse(parsed.interpretation)
+          : "";
+      if (!summary || !interpretation) {
+        return buildDeterministicPredictiveSummary(params.predictive);
+      }
+      return {
+        kind: "summary",
+        mode: "llm",
+        generatedAt: new Date().toISOString(),
+        scopeLabel: params.scopeLabel,
+        focusTab: "predictive",
+        summary,
+        interpretation,
+      };
+    } catch {
+      return buildDeterministicPredictiveSummary(params.predictive);
+    }
+  }
+
+  private async callLlmForPredictiveAnswer(params: {
+    apiKey: string;
+    model: string;
+    baseUrl: string;
+    predictive: PredictiveAnalyticsPayload;
+    metricsJson: string;
+    scopeLabel: string;
+    question: string;
+  }): Promise<AnalyticsAiAnswerResponse> {
+    const systemPrompt = `You are the EARIST Graduate School AI Analytics Assistant helping Graduate School administrators interpret backend-verified statistical forecasts and live student residency risk projections.
+
+STRICT RULES:
+1. Answer ONLY using exact forecast numbers, 95% confidence intervals, MAPE/RMSE accuracy figures, program names, and live residency risk counts in <PREDICTIVE_ANALYTICS_JSON>. Never invent figures.
+2. If the administrator asks for a metric not present in <PREDICTIVE_ANALYTICS_JSON>, politely state that it is not available in the current forecast snapshot.
+3. Plain text only (no Markdown **, *, #, or backticks). Keep the answer concise, objective, and formal (2 to 5 sentences).`;
+
+    const userPrompt = `<PREDICTIVE_ANALYTICS_JSON>\n${params.metricsJson}\n</PREDICTIVE_ANALYTICS_JSON>\n\nAdministrator Question: ${params.question}`;
+
+    const raw = await this.fetchCompletion(
+      params.baseUrl,
+      params.apiKey,
+      params.model,
+      systemPrompt,
+      userPrompt,
+    );
+
+    if (!raw) {
+      return buildDeterministicPredictiveAnswer(params.predictive, params.question);
+    }
+
+    const cleaned = sanitizeProse(raw);
+    if (!cleaned) {
+      return buildDeterministicPredictiveAnswer(params.predictive, params.question);
+    }
+
+    return {
+      kind: "answer",
+      mode: "llm",
+      generatedAt: new Date().toISOString(),
+      scopeLabel: params.scopeLabel,
+      focusTab: "predictive",
       question: params.question,
       answer: cleaned,
     };

@@ -1,0 +1,136 @@
+{
+  "generatedAt": "2026-12-07T00:27:14.592Z",
+  "branchNote": "demo/predictive-analytics (Demonstration Only — Not Merged to main)",
+  "datasetSummary": {
+    "academicYears": "AY 2020-2021 to AY 2025-2026",
+    "periodsCount": 12,
+    "programsCount": 16,
+    "totalRows": 192,
+    "avgEnrolledPerTerm": 495.8,
+    "avgEntranceApplicantsPerTerm": 224.3,
+    "maxWceTakersPerTerm": 186,
+    "avgWcePassRatePercent": 95.46
+  },
+  "metrics": [
+    {
+      "metricKey": "enrolledStudents",
+      "label": "Total Enrolled Students",
+      "selectedModel": "Holt's Double Exponential Smoothing",
+      "mae": 33.11,
+      "rmse": 41.27,
+      "mape": 6.27,
+      "nextTermForecast": {
+        "label": "AY 2026-2027 · 1st Sem",
+        "value": 508,
+        "lower95": 426.6,
+        "upper95": 589.5
+      },
+      "followingTermForecast": {
+        "label": "AY 2026-2027 · 2nd Sem",
+        "value": 508.6,
+        "lower95": 425.4,
+        "upper95": 591.8
+      }
+    },
+    {
+      "metricKey": "entranceApplicants",
+      "label": "Entrance Exam Applicants",
+      "selectedModel": "Holt's Double Exponential Smoothing",
+      "mae": 18.1,
+      "rmse": 21.27,
+      "mape": 8.15,
+      "nextTermForecast": {
+        "label": "AY 2026-2027 · 1st Sem",
+        "value": 234.2,
+        "lower95": 187,
+        "upper95": 281.5
+      },
+      "followingTermForecast": {
+        "label": "AY 2026-2027 · 2nd Sem",
+        "value": 234.6,
+        "lower95": 185.3,
+        "upper95": 283.8
+      }
+    },
+    {
+      "metricKey": "entrancePassRate",
+      "label": "Entrance Exam Pass Rate (%)",
+      "selectedModel": "Holt's Double Exponential Smoothing",
+      "mae": 1.03,
+      "rmse": 1.27,
+      "mape": 1.21,
+      "nextTermForecast": {
+        "label": "AY 2026-2027 · 1st Sem",
+        "value": 86.7,
+        "lower95": 84.5,
+        "upper95": 89
+      },
+      "followingTermForecast": {
+        "label": "AY 2026-2027 · 2nd Sem",
+        "value": 87,
+        "lower95": 84.7,
+        "upper95": 89.3
+      }
+    },
+    {
+      "metricKey": "wceTakers",
+      "label": "Comprehensive Exam (WCE) Takers",
+      "selectedModel": "Holt's Double Exponential Smoothing",
+      "mae": 4.22,
+      "rmse": 5.11,
+      "mape": 2.5,
+      "nextTermForecast": {
+        "label": "AY 2026-2027 · 1st Sem",
+        "value": 189.2,
+        "lower95": 176.6,
+        "upper95": 201.9
+      },
+      "followingTermForecast": {
+        "label": "AY 2026-2027 · 2nd Sem",
+        "value": 194.9,
+        "lower95": 177.5,
+        "upper95": 212.4
+      }
+    },
+    {
+      "metricKey": "wcePassRate",
+      "label": "Comprehensive Exam (WCE) Pass Rate (%)",
+      "selectedModel": "Holt's Double Exponential Smoothing",
+      "mae": 1.89,
+      "rmse": 2.25,
+      "mape": 1.99,
+      "nextTermForecast": {
+        "label": "AY 2026-2027 · 1st Sem",
+        "value": 97,
+        "lower95": 92,
+        "upper95": 100
+      },
+      "followingTermForecast": {
+        "label": "AY 2026-2027 · 2nd Sem",
+        "value": 97.3,
+        "lower95": 92.2,
+        "upper95": 100
+      }
+    },
+    {
+      "metricKey": "completedTheses",
+      "label": "Completed Theses & Dissertations",
+      "selectedModel": "Holt's Double Exponential Smoothing",
+      "mae": 6.94,
+      "rmse": 9.52,
+      "mape": 6.28,
+      "nextTermForecast": {
+        "label": "AY 2026-2027 · 1st Sem",
+        "value": 126.5,
+        "lower95": 109.5,
+        "upper95": 143.4
+      },
+      "followingTermForecast": {
+        "label": "AY 2026-2027 · 2nd Sem",
+        "value": 128.5,
+        "lower95": 111.2,
+        "upper95": 145.8
+      }
+    }
+  ]
+}

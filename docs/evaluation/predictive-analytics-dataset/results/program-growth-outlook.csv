@@ -1,0 +1,17 @@
+ProgramCode,ProgramName,DegreeLevel,LastTermEnrolled,ForecastNextTermEnrolled,GrowthPercent,LastTermApplicants,ForecastNextTermApplicants,ForecastWcePassRatePercent,ForecastCompletedTheses,DemandSignal
+MBA,Master in Business Administration (MBA),MASTERS,67,73,9.0,29,32,98.7,18,GROWING
+MAEd-AS,Master of Arts in Education major in Administration and Supervision (MAEd),MASTERS,64,64,0.0,28,30,97.9,16,STABLE
+MPA,Master in Public Administration (MPA),MASTERS,51,55,7.8,22,25,94.6,14,GROWING
+MAEd-SpEd,Master of Arts in Education major in Special Education (MAEd),MASTERS,33,35,6.1,15,16,97.0,9,GROWING
+MAEd-GC,Master of Arts in Education major in Guidance and Counseling (MAEd),MASTERS,35,35,0.0,15,16,97.9,8,STABLE
+MAT-Math,Master of Arts in Teaching major in Mathematics (MAT),MASTERS,32,34,6.3,14,15,93.4,8,GROWING
+MAT-Sci,Master of Arts in Teaching major in Science (MAT),MASTERS,30,33,10.0,13,14,98.0,8,GROWING
+Ed.D.-EM,Doctor of Education major in Educational Management (Ed.D.-EM),DOCTORAL,29,29,0.0,12,13,97.6,8,STABLE
+MAIE-HRM,"Master of Arts in Industrial Education major in Hotel, Restaurant and Management (MAIE)",MASTERS,26,26,0.0,11,12,97.0,6,STABLE
+MAIP,Master of Arts in Industrial Psychology (MAIP),MASTERS,23,23,0.0,10,11,94.1,6,STABLE
+MAT-Elex,Master of Arts in Teaching major in Electronics Technology (MAT),MASTERS,22,22,0.0,10,10,98.6,5,STABLE
+MAT-Elec,Master of Arts in Teaching major in Electrical Technology (MAT),MASTERS,22,22,0.0,10,10,96.7,5,STABLE
+DBA,Doctor of Business Administration (DBA),DOCTORAL,21,21,0.0,9,10,95.8,6,STABLE
+DPA,Doctor of Public Administration (DPA),DOCTORAL,19,19,0.0,8,8,96.2,5,STABLE
+PhD-IP,Doctor of Philosophy in Industrial Psychology (PhD-IP),DOCTORAL,15,17,13.3,7,7,97.8,4,GROWING
+MSM,Master of Science in Mathematics (MSM),MASTERS,16,17,6.3,7,7,95.7,4,GROWING

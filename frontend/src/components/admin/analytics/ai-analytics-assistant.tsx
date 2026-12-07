@@ -58,6 +58,11 @@ const QUICK_PROMPTS_BY_TAB: Record<AnalyticsFocusTab, readonly string[]> = {
     "How are students performing in the Comprehensive Examination?",
     "Summarize current thesis stage distribution and pending requirements.",
   ],
+  predictive: [
+    "Summarize next-term enrollment and entrance applicant forecasts.",
+    "What is the walk-forward MAPE and RMSE accuracy of the forecasting models?",
+    "How many active students are flagged early for residency delay risk?",
+  ],
 };
 
 export function AiAnalyticsAssistant({

@@ -27,3 +27,4 @@ docs/EARIST_GS_*.pdf
 dist/
 *.traineddata
 *.traineddata.gz
+backend/data/predictive-analytics/custom-uploaded-tier1.csv
